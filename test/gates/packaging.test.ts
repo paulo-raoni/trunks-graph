@@ -22,6 +22,8 @@ interface Configuration {
 
 interface VersionInformation {
   readonly ProductName?: string;
+  readonly CompanyName?: string;
+  readonly LegalCopyright?: string;
   readonly ProductVersion?: string;
   readonly FileVersion?: string;
 }
@@ -66,7 +68,7 @@ describe('the include file writes and removes exactly the context-menu keys', ()
   it('a key written beyond the two verbs is refused', () => {
     const extra = `${includeText}\n!macro customInstall\n  WriteRegStr HKCU "Software\\Classes\\Drive\\shell\\TrunksGraph" "" "x"\n!macroend\n`;
     expect(gate.includeFindings(extra, configuration)).toEqual([
-      'resources/installer.nsh holds `customInstall: WriteRegStr | HKCU | Software\\Classes\\Drive\\shell\\TrunksGraph |  | x`, which is not a key of the context-menu entry',
+      'resources/installer.nsh holds `customInstall: WriteRegStr | HKCU | Software\\Classes\\Drive\\shell\\TrunksGraph |  | x`, which is not an instruction the gate expects',
     ]);
   });
 
@@ -84,14 +86,14 @@ describe('the include file writes and removes exactly the context-menu keys', ()
     );
     expect(gate.includeFindings(machine, configuration)).toEqual([
       `resources/installer.nsh does not hold \`customInstall: WriteRegStr | HKCU | ${FOLDER_VERB} |  | Open in Trunks Graph\``,
-      `resources/installer.nsh holds \`customInstall: WriteRegStr | HKLM | ${FOLDER_VERB} |  | Open in Trunks Graph\`, which is not a key of the context-menu entry`,
+      `resources/installer.nsh holds \`customInstall: WriteRegStr | HKLM | ${FOLDER_VERB} |  | Open in Trunks Graph\`, which is not an instruction the gate expects`,
     ]);
   });
 
   it('a removal made at install rather than at uninstall is refused', () => {
     const moved = `${includeText}\n!macro customInstall\n  DeleteRegKey HKCU "${FOLDER_VERB}"\n!macroend\n`;
     expect(gate.includeFindings(moved, configuration)).toEqual([
-      `resources/installer.nsh holds \`customInstall: DeleteRegKey | HKCU | ${FOLDER_VERB}\`, which is not a key of the context-menu entry`,
+      `resources/installer.nsh holds \`customInstall: DeleteRegKey | HKCU | ${FOLDER_VERB}\`, which is not an instruction the gate expects`,
     ]);
   });
 
@@ -124,6 +126,23 @@ describe("the include file removes the installer's copy of itself, and only at a
       'resources/installer.nsh does not hold `customUnInstall: ${ifNot} | ${isUpdated}`',
       'resources/installer.nsh does not hold `customUnInstall: ${endIf}`',
     ]);
+  });
+
+  it('the guard inverted, to ${if} or by an ${else} before the removal, is refused', () => {
+    const inverted = (guard: string): string[] =>
+      gate.includeFindings(includeText.replace('${ifNot} ${isUpdated}\n', guard), configuration);
+    expect(inverted('${if} ${isUpdated}\n')).toEqual([
+      'resources/installer.nsh does not hold `customUnInstall: ${ifNot} | ${isUpdated}`',
+      'resources/installer.nsh holds `customUnInstall: ${if} | ${isUpdated}`, which is not an instruction the gate expects',
+    ]);
+    expect(inverted('${ifNot} ${isUpdated}\n  ${else}\n')).toEqual([
+      'resources/installer.nsh holds `customUnInstall: ${else}`, which is not an instruction the gate expects',
+    ]);
+  });
+
+  it('a LogicLib statement, a compiler conditional and each NSIS jump are read', () => {
+    const lines = '${Unless} $0|!ifdef X|IfErrors 2|StrCmp a b 2|IntCmp 0 0 2|Goto 2'.split('|');
+    expect(gate.registryInstructions(`!macro m\n${lines.join('\n')}\n!macroend`)).toHaveLength(6);
   });
 });
 
@@ -211,8 +230,10 @@ describe('the archive holds package.json and dist/, and nothing else', () => {
   });
 });
 
-describe('each executable names the product and the release', () => {
-  const right = { ProductName: 'Trunks Graph', ProductVersion: '0.4.0', FileVersion: '0.4.0.0' };
+describe('each executable names the product, the release, the company and the copyright', () => {
+  const owner = { CompanyName: 'Trunks Graph', LegalCopyright: 'Copyright © 2026 Paulo Raoni' };
+  const versions = { ProductVersion: '0.4.0', FileVersion: '0.4.0.0' };
+  const right = { ProductName: 'Trunks Graph', ...owner, ...versions };
 
   it('the release is 0.4.0 of Trunks Graph', () => {
     expect(gate.RELEASE).toEqual({ productName: 'Trunks Graph', version: '0.4.0' });
@@ -221,6 +242,16 @@ describe('each executable names the product and the release', () => {
   it('the right name and version, in three numbers or four, have no finding', () => {
     expect(gate.versionFindings('the installer', right)).toEqual([]);
     expect(gate.versionFindings('the installer', { ...right, FileVersion: '0.4.0' })).toEqual([]);
+  });
+
+  it("the copyright is LICENSE's, and Electron's own company and copyright are refused", () => {
+    const license = readFileSync(join(root, 'LICENSE'), 'utf8');
+    expect(license).toContain(owner.LegalCopyright.replace('©', '(c)'));
+    const electron = { CompanyName: 'GitHub, Inc.', LegalCopyright: 'Copyright (C) 2015 GitHub' };
+    expect(gate.versionFindings('the portable', { ...right, ...electron })).toEqual([
+      'the portable names the company "GitHub, Inc.", not "Trunks Graph"',
+      'the portable has the copyright "Copyright (C) 2015 GitHub", not "Copyright © 2026 Paulo Raoni"',
+    ]);
   });
 
   it('a wrong version is refused in each field', () => {
@@ -240,9 +271,9 @@ describe('each executable names the product and the release', () => {
     expect(
       gate.versionFindings('the installer', { ...right, ProductName: 'trunks-graph' }),
     ).toEqual(['the installer names the product "trunks-graph", not "Trunks Graph"']);
-    expect(
-      gate.versionFindings('the installer', { ProductVersion: '0.4.0', FileVersion: '0.4.0.0' }),
-    ).toEqual(['the installer names the product "undefined", not "Trunks Graph"']);
+    expect(gate.versionFindings('the installer', { ...owner, ...versions })).toEqual([
+      'the installer names the product "undefined", not "Trunks Graph"',
+    ]);
   });
 });
 
