@@ -169,9 +169,12 @@ const NOT_A_FILE_ACTION =
 /** The separator the platform's paths are written with. */
 const SEPARATOR = process.platform === 'win32' ? '\\' : '/';
 
-/** A failure the window shows in the files pane. */
+/**
+ * A failure the window shows in the files pane: a refusal of this application's
+ * own, whether or not git was asked anything first, and never git's failure.
+ */
 function refused(message: string): FileActionResponse {
-  return { ok: false, kind: FailureKind.GitFailed, message };
+  return { ok: false, kind: FailureKind.BadRequest, message };
 }
 
 /** Whether a file or a folder exists at `path`. */

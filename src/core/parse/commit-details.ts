@@ -151,7 +151,7 @@ export function finishCommitDetails(
   if (header?.hash !== asked) {
     return {
       ok: false,
-      kind: FailureKind.GitFailed,
+      kind: FailureKind.BadRequest,
       message: `${asked} is not a commit of this repository.`,
     };
   }

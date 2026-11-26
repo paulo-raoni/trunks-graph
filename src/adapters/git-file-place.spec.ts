@@ -167,7 +167,10 @@ describe('a request that names no target', () => {
   it('is refused without starting a git process', async () => {
     for (const what of [{ kind: 'commit', hash: '--output=x' }, null, 'HEAD', { kind: 'x' }]) {
       const { reply, commands } = await ask('keep.txt', true, what);
-      expect(reply, JSON.stringify(what)).toMatchObject({ ok: false, kind: FailureKind.GitFailed });
+      expect(reply, JSON.stringify(what)).toMatchObject({
+        ok: false,
+        kind: FailureKind.BadRequest,
+      });
       expect(commands).toEqual([]);
     }
   });

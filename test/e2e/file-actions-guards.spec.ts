@@ -91,7 +91,7 @@ test('a file that leads out of the working tree through a junction is refused by
       for (const action of ['open-file', 'copy-absolute-path']) {
         expect(await ask(page, { action, target, path: 'link/secret.txt' }), action).toEqual({
           ok: false,
-          kind: 'git-failed',
+          kind: 'bad-request',
           message: "`link/secret.txt` leads out of the repository's working tree.",
         });
         // A file that does not exist below the junction leads out as well.

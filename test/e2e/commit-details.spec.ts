@@ -192,7 +192,7 @@ test('the page is answered with a failure for what is not a commit of the reposi
   await withWindow(repository, async (page) => {
     expect((await page.evaluate(ask, { kind: 'commit', hash: tree })).reply).toEqual({
       ok: false,
-      kind: FailureKind.GitFailed,
+      kind: FailureKind.BadRequest,
       message: `${tree} is not a commit of this repository.`,
     });
     for (const target of [{ kind: 'commit', hash: 'HEAD' }, { kind: 'commit' }, null]) {
