@@ -325,7 +325,12 @@ test('refresh is usable again after its own reply, whatever is answered after it
   test.setTimeout(SLOW_TEST_MS);
   const large = fixture('large', 'large', 10_000);
   await withWindow(large, async (page, application) => {
-    await expect(page.locator('.bar__path')).toHaveText(large);
+    // The first page's arrival, waited for with no limit of its own: the case's is the bound.
+    // E07-M01's review round 03 read this case red once under load (C-21). E04-M02-S03 timed
+    // each of its waits in three runs beside a busy thread on every processor (load 100 %):
+    // this one took 6.1 to 8.5 s of `expect`'s 10 s, and none of the others more than 5.3 s
+    // of its 60 s, so this is the wait that ran out (an inference: round 03's own log is gone).
+    await expect(page.locator('.bar__path')).toHaveText(large, { timeout: 0 });
     await expect(page.locator(REFRESH)).toBeEnabled();
     await pressAndAwait(page, REFRESH, { busy: 'Refreshing…', resting: 'Refresh' });
     await expectRefreshUsable(page);
