@@ -41,6 +41,8 @@ Scope and boundary of each slice live **only** in its task file (`AGENTS.md` §3
   - C-18, keeping Electron past ADR-0001's trigger, is the owner's decision.
   - C-24 joins owner decision 7 in `docs/PLAN.md` §7.
   - C-17 and C-15 are the owner's look at the Explorer menu and the taskbar button.
+- C-35 and C-36 are closed without a lane: they name deviations of E07-M01-FIX-05 that review round 06 covered by
+  running every gate, and no file is left to repair.
 - The diff view is the application's own. The reference extension shows a diff in the editor that hosts it, so it
   has no view to observe; the behaviour a person meets is the owner's request of 2026-11-17 (`docs/PLAN.md` §5).
 - The diff is shown against the commit's first parent, as the changed-files list already is.
