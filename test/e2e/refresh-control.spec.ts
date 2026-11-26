@@ -240,7 +240,8 @@ async function answerTheDialog(application: ElectronApplication, chosen: string)
  * Load More was answered while the Refresh was unanswered.
  */
 async function loadMoreThenRefresh(page: Page, large: string): Promise<boolean | null> {
-  await expect(page.locator('.bar__path')).toHaveText(large);
+  // The first page's arrival, with no limit of its own, as in the case below (C-21).
+  await expect(page.locator('.bar__path')).toHaveText(large, { timeout: 0 });
   await expect(page.locator(MORE)).toBeVisible();
   await expect(page.locator(REFRESH)).toBeEnabled();
   expect(await page.evaluate(tableRows, ROW_HEIGHT)).toBe(FIRST_PAGE_COMMITS);
