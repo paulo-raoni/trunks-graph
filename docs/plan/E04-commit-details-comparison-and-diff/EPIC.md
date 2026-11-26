@@ -24,8 +24,8 @@ The behaviour inventory of E04 in `docs/PLAN.md` §2: the Commit Details View (M
 
 | ID | title | state |
 | --- | --- | --- |
-| E04-M01 | Commit Details View | in flight |
-| E04-M02 | Diff and file viewer | planned |
+| E04-M01 | Commit Details View | delivered, v0.3.0 |
+| E04-M02 | Diff and file viewer | in flight |
 | E04-M03 | Commit comparison | planned |
 | E04-M04 | Code review | planned |
 | E04-M05 | Rich details | planned |

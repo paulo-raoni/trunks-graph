@@ -1,0 +1,69 @@
+# E04-M02 · Diff and file viewer
+
+**Epic:** E04 · Commit details, comparison and diff
+**Base tag:** v0.4.0
+**State:** in flight
+
+## Goal
+
+Clicking a changed file in the Commit Details View shows what changed in it, one file at a time, in a plain view that
+is light to open and to close. From a file, a person can also see it as it was at that revision, compare it with the
+file in the working folder, read it in another text encoding, and open the repository's own diff tool. The milestone is
+promoted as **v0.5.0**.
+
+Before that, the first wave takes every finding E07-M01's reviews carried to the next milestone (`docs/PLAN.md`,
+*Carried past E07-M01 from its reviews*, `AGENTS.md` §7).
+
+Approved by the owner on 2026-11-26, with the repair of an open that a path names (C-19, below) included.
+
+## Slices
+
+| ID | title | wave | outcome |
+| --- | --- | --- | --- |
+| S01 | carried: opening, refusals and stopping git | 1 | A repository opened from the command line or from Explorer shows the opening notice and can be cancelled; refusals no longer call themselves git failures; the stop of a cancelled run is measured at its edges. |
+| S02 | carried: the builds and the installer | 1 | The builds name Trunks Graph as their company and the owner in their copyright; the installer's leftovers, its comment and the packaging gate's blind spot repaired. |
+| S03 | carried: suites, gates and sentences | 1 | E07-M01's carried findings in the end-to-end suites, the budgets and mutation gates and the committed sentences repaired or measured. |
+| S04 | reading a file's diff | 2 | The application reads from git the changes of one file at a commit, a stash or the uncommitted changes, parsed into a shape the window can draw. |
+| S05 | the diff view | 3 | Clicking a changed file shows its diff: added and removed lines coloured, line numbers on both sides, one file at a time, closed with Escape. |
+| S06 | the file at a revision and against the working file | 4 | From a file's menu, a person sees the file as it was at that revision, or its diff with the file in the working folder. |
+| S07 | encodings and the external diff tool | 5 | A file's text can be read in another encoding, remembered for the repository, and a commit's changes open in the user's configured `diff.tool` or `diff.guitool`. |
+
+Scope and boundary of each slice live **only** in its task file (`AGENTS.md` §3). Waves 2 to 5 share
+`src/app/handlers.ts`, the contracts index and the file pane, so they run one after another.
+
+**The orchestrator's choices, for the owner to overrule:**
+
+- E07-M01's dropped slice, branch labels as the reference shows them (C-26), moves to E01-M02, *Graph fidelity*,
+  which draws the branch labels anyway. It still needs the reference extension observed first.
+- These carried items stay open and are not given to a lane, because no lane can close them:
+  - C-07 and C-13 need a free or reference machine to read the absolute limits.
+  - C-10, the paired verdict's blind spot under load, is a question about the method, for the owner.
+  - C-18, keeping Electron past ADR-0001's trigger, is the owner's decision.
+  - C-24 joins owner decision 7 in `docs/PLAN.md` §7.
+  - C-17 and C-15 are the owner's look at the Explorer menu and the taskbar button.
+- The diff view is the application's own. The reference extension shows a diff in the editor that hosts it, so it
+  has no view to observe; the behaviour a person meets is the owner's request of 2026-11-17 (`docs/PLAN.md` §5).
+- The diff is shown against the commit's first parent, as the changed-files list already is.
+
+## Gates
+
+Every gate of `docs/ADR-0003-quality-gates-and-ci.md` §2, run through the tiered scripts of `AGENTS.md` §11:
+`npm run gates:static`, `npm run gates:quick` and `npm run gates`. The wall-clock budgets are a gate of their own,
+`npm run gates:budgets`, read as paired series against each lane's Base (`AGENTS.md` §11). Each task names its lane's
+tier. The reviewer runs `npm run gates`, `npm run gates:budgets` and `npm run gates:packaging` at every round
+(`AGENTS.md` §7, §11).
+
+Always, for every slice (`TASK_TEMPLATE.md`): the boundary check, the commit check, the placeholder check,
+and `git status --short` printing nothing.
+
+## Delivery record
+
+Filled in before promotion (`AGENTS.md` §8.5).
+
+| field | value |
+| --- | --- |
+| base tag | v0.4.0 |
+| reviewed commit | |
+| review rounds | |
+| tasks | |
+| tag created | |
