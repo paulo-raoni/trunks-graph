@@ -49,8 +49,8 @@ const CANCEL_AFTER_MS = 200;
  * How much more than ten completed opens the utility process may hold after ten
  * cancelled ones. Measured by E04-M02-S01 on 2026-11-26, by this case and by the
  * script it was written from, on the shared machine with the load not sampled: in
- * six launches ten cancelled opens left it 21.1 to 23.9 MiB, and in eight ten
- * completed ones left it 22.7 to 27.3. The highest cancelled reading is 1.2 MiB over
+ * six launches ten cancelled opens left it 21.1 to 23.9 MiB, and in ten launches
+ * ten completed ones left it 22.7 to 27.3. The highest cancelled reading is 1.2 MiB over
  * the lowest completed one, and this is that with room for a launch neither met.
  */
 const HEADROOM_BYTES = 4 * 1_048_576;
