@@ -1,7 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { spawn } from 'node:child_process';
 import type { ChildProcess, ChildProcessWithoutNullStreams } from 'node:child_process';
-import { win32 } from 'node:path';
 
 import { FailureKind } from '../contracts/index';
 import type { Result } from '../contracts/index';
@@ -164,7 +163,7 @@ export function taskkillPath(environment: NodeJS.ProcessEnv): string | null {
   if (windows === undefined || windows === '') {
     return null;
   }
-  return win32.join(windows, 'System32', 'taskkill.exe');
+  return `${windows}\\System32\\taskkill.exe`;
 }
 
 /**
