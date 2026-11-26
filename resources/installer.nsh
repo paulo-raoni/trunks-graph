@@ -17,7 +17,7 @@
 ; the application as `D:\\.`, and `path.resolve` makes that `D:\`. Any other folder gains a `\.`
 ; that `path.resolve` removes.
 ;
-; The one-click installer also copies itself to %LOCALAPPDATA%	runks-graph-updaterinstaller.exe
+; The one-click installer also copies itself to %LOCALAPPDATA%\trunks-graph-updater\installer.exe
 ; (electron-builder, installer.nsh of app-builder-lib), and its own uninstaller never removes
 ; that folder. customUnInstall does, but not when the uninstaller runs for an upgrade (it is
 ; then started with --updated, which isUpdated reads): the new installer copies itself there
