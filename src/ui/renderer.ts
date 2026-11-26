@@ -17,7 +17,7 @@ import type { BranchEntry, BranchMenu, Failure, GraphPage, Refs, Result } from '
 import { connectKept, showStoredOptions } from './details-controls';
 import { mountGraphTable } from './graph-table';
 import type { GraphTableView } from './graph-table';
-import { connectOpenings } from './opening';
+import { connectOpenings, startupPath } from './opening';
 import { mountShell, OPEN_LABEL, REFRESH_LABEL } from './shell';
 import type { Shell } from './shell';
 
@@ -273,20 +273,21 @@ function showBranches(shell: Shell, session: Session): void {
  * is drawn, so no page under another selection is ever drawn first.
  *
  * From its start until its page is drawn or its failure shown, the open's notice
- * is shown, unless `withNotice` is false (`./opening.ts`, E07-M01-S06). A cancel ends
- * the wait at once and no reply after it is drawn, and it leaves the window as it
- * was, because nothing here changes the session, the view or the bar before the
- * task that draws.
+ * is shown (`./opening.ts`, E07-M01-S06); it is in the page before this returns. A
+ * cancel ends the wait at once and no reply after it is drawn, and it leaves the
+ * window as it was, because nothing here changes the session, the view or the bar
+ * before the task that draws. Nothing is drawn before `ready` has settled.
  */
 async function open(
   shell: Shell,
   view: GraphTableView,
   session: Session,
   path: string,
-  withNotice = true,
+  ready: Promise<void> = Promise.resolve(),
 ): Promise<void> {
-  await session.opening(path, withNotice, async (answer) => {
+  await session.opening(path, async (answer) => {
     const opened = await answer(window.gitGraphical.openRepository({ path }));
+    await answer(ready);
     let reply: Result<GraphPage> = opened;
     if (opened.ok) {
       const { selection, refs } = opened.value;
@@ -455,22 +456,24 @@ function connect(shell: Shell, view: GraphTableView, session: Session): void {
   });
 }
 
-/** Ask what the application was started with, and open it if it was given one. */
+/**
+ * Open the folder the application was started with, if it was given one
+ * (`startupPath` of `./opening.ts`).
+ *
+ * Its open starts, and its notice is shown, in the task that calls this, before
+ * anything is awaited, so the window's first frame already shows the notice
+ * (E04-M02-S01, carried finding C-19). The stored options are asked at once beside
+ * it and are in place before the first page is drawn, so the first area a person
+ * opens is already where it was left. The Open control waits as it does for an
+ * open it started, so one open is in progress at a time.
+ */
 async function begin(shell: Shell, view: GraphTableView, session: Session): Promise<void> {
-  // Before the first page, so the first area a person opens is already where it was left.
-  await showStoredOptions(view, (failure) => {
+  const ready = showStoredOptions(view, (failure) => {
     report(shell, failure);
   });
-  const started = await window.gitGraphical.startupRepository();
-  if (!started.ok) {
-    report(shell, started);
-    return;
-  }
-  const path = started.value.path;
-  if (path === null) return;
-  // The Open control waits as it does for an open it started, so one open is in progress at a time;
-  // the notice is not shown, as before this slice (`Open` of `./opening.ts` says why).
-  await whileBusy(session, shell.open, OPEN_LABELS, () => open(shell, view, session, path, false));
+  const path = startupPath();
+  if (path === null) return ready;
+  await whileBusy(session, shell.open, OPEN_LABELS, () => open(shell, view, session, path, ready));
 }
 
 function start(): void {

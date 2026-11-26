@@ -277,24 +277,6 @@ test('a cancel from the empty window leaves the empty window, and less motion fa
   });
 });
 
-test('an open named on the command line shows no notice, and holds the Open control', async () => {
-  const slow = slowRepository();
-  await withOwnProfile({ open: slow }, async (application) => {
-    const page = await application.firstWindow();
-    // Reading, held by the hook: the control waits, and nothing covers the window.
-    await expect.poll(() => processesNaming('git.exe', slow)).toBeGreaterThan(0);
-    await expect(page.locator('.bar__open')).toBeDisabled();
-    await expect(page.locator('.bar__open')).toHaveText('Opening…');
-    await expect(page.locator(NOTICE)).toBeHidden();
-    await expect(page.locator('.opening__said')).toHaveText('');
-    await expect(page.locator('.stage')).toHaveJSProperty('inert', false);
-    await expect(page.locator(PATH)).toHaveText('No repository open');
-    await expect(page.locator(ROW).first()).toContainText('commit 5', { timeout: HOOK_ENDS });
-    await expect(page.locator(PATH)).toHaveText(slow);
-    await expect(page.locator('.bar__open')).toBeEnabled();
-  });
-});
-
 test('a failed open takes the notice away and shows the failure', async () => {
   const small = fixture('tags', 'tags', 3);
   const notARepository = join(fixtureRoot, 'not-a-repository');

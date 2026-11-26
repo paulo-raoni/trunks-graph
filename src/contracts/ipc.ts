@@ -47,6 +47,16 @@ export const CHANNELS = /* @__PURE__ */ Object.freeze({
   unkeptChoice: 'application:unkept-choice',
 } as const);
 
+/**
+ * The parameter of the window's address that carries the folder the application
+ * was started with, when it was given one (E04-M02-S01). The main process puts it
+ * there as it loads the page, and the page reads it as its script starts, so the
+ * open's notice is in the page before anything of it is drawn. The reply of
+ * {@link CHANNELS.startupRepository} carries the same folder, but it is a round
+ * trip that the page's first frame does not wait for.
+ */
+export const STARTUP_PATH_PARAMETER = 'open';
+
 /** One of the channel names in {@link CHANNELS}. */
 export type ChannelName = (typeof CHANNELS)[keyof typeof CHANNELS];
 
