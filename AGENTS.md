@@ -180,6 +180,14 @@ so **each task file is written for a context that has no memory of anything else
    be written while an earlier wave runs, and each is checked against every task of the milestone not yet
    merged. (Amended 2026-10-23: E03-M01's later slices need the reference extension observed first, and its
    first wave shares no file with them; holding the first wave for that observation bought nothing.)
+   **Before a task is dispatched, a fresh context that did not write it critiques it** and writes a verdict:
+   accept, accept with changes, or rework. It checks above all that each claim about existing code and outside
+   tools is true, that the boundary holds every file the scope needs (the tests that assert what the task changes
+   among them), and that nothing is built beyond what the slice's outcome needs. The orchestrator revises the task
+   from the critique, which is a working note and is not committed. A task is spared the critique, never the
+   review, when it changes one file, uses no outside tool, changes nothing other code uses and claims nothing about
+   code outside that file. (Owner's request, 2026-11-26, adopting the harness canon's rule C-74: E04-M02-S01's
+   first executor stopped on a boundary that left out four tests its own scope turned red.)
 2. When it creates a lane's worktree, the orchestrator **copies** the task file into the worktree root. A new
    worktree is a clean checkout, so ignored files do not exist in it.
 3. The executor writes its audit at the worktree root as its last act. It does not edit or delete the task.
