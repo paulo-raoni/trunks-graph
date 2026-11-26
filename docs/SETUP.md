@@ -130,10 +130,15 @@ if (Test-Path $vswhere) {
 
 ## Traps met while building
 
-- **`npm ci` does not fetch the Electron binary. The first run does, from a cache shared by every worktree
-  of the same user on the machine.** After a clean install, `node_modules/electron/` has no `dist/` and no `path.txt`. That is normal
-  and not a broken install: this version of the package has no post-install step at all, and its entry point
-  fetches the binary the first time it is required, without any manual step.
+- **`npm ci` does not fetch the Electron binary. The first `require` of the package does, from a cache shared by
+  every worktree of the same user on the machine; `node node_modules/electron/install.js` does it by hand.** After
+  a clean install, `node_modules/electron/` has no `dist/` and no `path.txt`. That is the package's design, not a
+  broken install: Electron 44.3.0's `package.json` has no `scripts`, so npm has no install step of it to run (and
+  the one package npm warned about for install scripts on 2026-11-26 was `electron-winstaller@5.4.0`, which
+  `allowScripts` does not list). Its entry point, `node_modules/electron/index.js`, finds no `path.txt` the first
+  time it is required and runs `install.js` with the same Node, which extracts the cached zip into `dist/` and
+  writes `path.txt`. Anything that reads `node_modules/electron/dist/` by its path before the package has been
+  required once, such as a script that starts `dist/electron.exe` directly, finds nothing.
 
   The cache is **one directory per machine and user account**, `%LOCALAPPDATA%\electron\Cache` on Windows,
   keyed by Electron version, platform and architecture, holding one zip per key. It is **not** per worktree.
@@ -153,33 +158,21 @@ if (Test-Path $vswhere) {
   total. Budget for that when cutting a wave: three lanes at once cost about **1.6 GB** of disk in
   `.worktrees/`, two thirds of it the Electron runtime.
 
-  **What `node node_modules/electron/install.js` repairs, and what is not known.** E07-M01's review carried
-  (C-34) that `npm ci` in a fresh worktree left Electron without its binary and that running `install.js` by
-  hand repaired it. E04-M02-S03's executor measured the following on 2026-11-26, in that lane's own worktree,
-  a fresh checkout with no `node_modules`, while other projects' agents held the machine (one sample taken
-  during the install read 100 % processor load and 852 MB of memory free):
-
-  - `npm ci` took 12 min 33 s and left `node_modules/electron/` with no `dist/` and no `path.txt`. That part is
-    the package's design, not a failed install: Electron 44.3.0's `package.json` has no `scripts` at all, so
-    npm has no install step of it to run, and its only warning about install scripts named
-    `electron-winstaller@5.4.0`, which `allowScripts` does not list.
-  - The binary arrives the first time the package's entry point is required: `node_modules/electron/index.js`
-    finds no `path.txt` and runs `install.js` with the same Node, which extracts the cached zip into `dist/` and
-    writes `path.txt`. Each of these, started with no `dist/`, did that and ended with `electron.exe` in place:
-    `node -e "require('electron')"` (12.6 s); the same inside `npm exec`, as an npm script runs it (70.9 s); the
-    same after an extraction ended part-way by `taskkill /t /f`, which had left 19 entries in `dist/` and no
-    `path.txt` (16.5 s); and one end-to-end case, `window.spec.ts`'s empty-window case through
-    `npx playwright test`, whose launch requires the package (Playwright 1.63.0's `coreBundle.js`,
-    `require("electron/index.js")`), which printed `Downloading Electron binary...` and passed in 45.0 s. The
-    cached zip's last-write time stayed 2026-09-11 throughout, so each was an extraction.
-  - **Why C-34's worktree needed the repair is not known**: no route this lane tried left the binary missing
-    after the package was required. What does find nothing is anything that reads `node_modules/electron/dist/`
-    by its path before the package has been required once, such as a script that starts
-    `node_modules/electron/dist/electron.exe` directly; that this is what C-34 met is an inference.
-
-  **The repair**, whichever the cause: run `node node_modules/electron/install.js` once after `npm ci`. It does
-  nothing when the binary of the package's version is already in `dist/` (`isInstalled` in that file), and
-  otherwise extracts it from the cache above, or downloads it into the cache first.
+  Measured again by E04-M02-S03's executor on 2026-11-26 (E07-M01's review had carried, as C-34, that `npm ci`
+  left a fresh worktree without the binary and that `install.js` run by hand repaired it), in that lane's own
+  worktree, a fresh checkout with no `node_modules`, while other projects' agents held the machine (one sample
+  during the install read 100 % processor load and 852 MB free). `npm ci` took 12 min 33 s and left no `dist/`
+  and no `path.txt`. Each of these, started with no `dist/`, then fetched the binary and ended with
+  `electron.exe` in place: `node -e "require('electron')"` (12.6 s); the same inside `npm exec`, as an npm
+  script runs it (70.9 s); the same after an extraction ended part-way by `taskkill /t /f`, which had left 19
+  entries in `dist/` and no `path.txt` (16.5 s); and `window.spec.ts`'s empty-window case through
+  `npx playwright test`, whose launch requires the package (`require("electron/index.js")` in Playwright
+  1.63.0's `coreBundle.js`), which passed in 45.0 s. The cached zip's last-write time stayed 2026-09-11, so each
+  was an extraction. **Why C-34's worktree needed the repair is not known**: no route tried left the binary
+  missing once the package had been required. That C-34 met a path read before any require is an inference.
+  The repair, whatever the cause, is `node node_modules/electron/install.js` once after `npm ci`: it does nothing
+  when the binary of the package's version is already in `dist/` (`isInstalled` in that file), and otherwise
+  extracts it from the cache, or downloads it into the cache first.
 
 - **A shell can silently re-encode a source file, and no gate here would notice.** PowerShell's
   `Set-Content` rewrote a UTF-8 source as mojibake while planting a probe, in a lane that then ran a full
