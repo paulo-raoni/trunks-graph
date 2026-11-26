@@ -25,8 +25,9 @@ import { repositoryRoot, report } from './tree.js';
  * fails unless:
  *
  * - the installer and the portable executable both exist;
- * - each of them, and the application executable they carry, names the product
- *   and the release below in its file version information;
+ * - each of them, and the application executable they carry, names the product,
+ *   the release, the company and the copyright below in its file version
+ *   information;
  * - the archive the application runs from holds `package.json` and files under
  *   `dist/`, and no other path, and nothing sits beside it. It is read in
  *   `win-unpacked/`, the folder the packager compresses into both targets: on
@@ -49,6 +50,14 @@ import { repositoryRoot, report } from './tree.js';
  * Moving the version moves this line in the same commit.
  */
 export const RELEASE = { productName: 'Trunks Graph', version: '0.4.0' };
+
+/**
+ * The company and the copyright the files must name (owner's ruling, 2026-11-26),
+ * the copyright as `LICENSE` writes it. Without them the builds carried the
+ * Electron executable's own, `GitHub, Inc.`. Written here, not read from
+ * `package.json`, for the same reason as {@link RELEASE}.
+ */
+export const OWNER = { companyName: 'Trunks Graph', legalCopyright: 'Copyright © 2026 Paulo Raoni' };
 
 /** The include file, as `build.nsis.include` in `package.json` must name it. */
 export const INCLUDE_FILE = 'resources/installer.nsh';
@@ -205,15 +214,26 @@ export function resourcesFindings(names) {
 }
 
 /**
- * One executable's file version information against {@link RELEASE}: the
- * product name, and the product and file versions, which Windows may carry as
- * three numbers or as four with a zero last.
+ * One executable's file version information against {@link RELEASE} and
+ * {@link OWNER}: the product name, the company, the copyright, and the product
+ * and file versions, which Windows may carry as three numbers or as four with a
+ * zero last.
  */
 export function versionFindings(label, information) {
   const findings = [];
   if (information.ProductName !== RELEASE.productName) {
     findings.push(
       `${label} names the product "${String(information.ProductName)}", not "${RELEASE.productName}"`,
+    );
+  }
+  if (information.CompanyName !== OWNER.companyName) {
+    findings.push(
+      `${label} names the company "${String(information.CompanyName)}", not "${OWNER.companyName}"`,
+    );
+  }
+  if (information.LegalCopyright !== OWNER.legalCopyright) {
+    findings.push(
+      `${label} has the copyright "${String(information.LegalCopyright)}", not "${OWNER.legalCopyright}"`,
     );
   }
   for (const field of ['ProductVersion', 'FileVersion']) {
@@ -225,11 +245,17 @@ export function versionFindings(label, information) {
   return findings;
 }
 
-/** Windows' own reading of a file's version information. The path goes by the environment, not quoted into the script. */
+/**
+ * Windows' own reading of a file's version information. The path goes by the environment, not quoted
+ * into the script. The output is put in UTF-8 first, because Windows PowerShell writes in the console's
+ * code page and the copyright's `©` would otherwise not arrive as itself.
+ */
 function versionInformation(path) {
   const script =
+    '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; ' +
     '[System.Diagnostics.FileVersionInfo]::GetVersionInfo($env:PACKAGING_GATE_FILE) | ' +
-    'Select-Object ProductName, ProductVersion, FileVersion | ConvertTo-Json -Compress';
+    'Select-Object ProductName, CompanyName, LegalCopyright, ProductVersion, FileVersion | ' +
+    'ConvertTo-Json -Compress';
   const output = execFileSync(
     'powershell.exe',
     ['-NoProfile', '-NonInteractive', '-Command', script],

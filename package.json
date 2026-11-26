@@ -6,6 +6,7 @@
   "type": "module",
   "description": "A standalone desktop application that draws a git repository's commit graph, reimplemented clean-room from observable behaviour.",
   "license": "MIT",
+  "author": "Trunks Graph",
   "main": "dist/main.cjs",
   "engines": {
     "node": "24.18.0"
@@ -73,6 +74,7 @@
   },
   "build": {
     "appId": "io.github.paulo-raoni.trunks-graph",
+    "copyright": "Copyright © 2026 Paulo Raoni",
     "directories": {
       "output": "release"
     },

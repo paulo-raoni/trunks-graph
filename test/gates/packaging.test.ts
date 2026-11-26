@@ -22,12 +22,15 @@ interface Configuration {
 
 interface VersionInformation {
   readonly ProductName?: string;
+  readonly CompanyName?: string;
+  readonly LegalCopyright?: string;
   readonly ProductVersion?: string;
   readonly FileVersion?: string;
 }
 
 interface Packaging {
   readonly RELEASE: { readonly productName: string; readonly version: string };
+  readonly OWNER: { readonly companyName: string; readonly legalCopyright: string };
   readonly EXPECTED_REGISTRY: readonly string[];
   readonly registryInstructions: (text: string) => string[];
   readonly includeFindings: (text: string, configuration: Configuration) => string[];
@@ -244,11 +247,52 @@ describe('the archive holds package.json and dist/, and nothing else', () => {
   });
 });
 
-describe('each executable names the product and the release', () => {
-  const right = { ProductName: 'Trunks Graph', ProductVersion: '0.4.0', FileVersion: '0.4.0.0' };
+describe('each executable names the product, the release, the company and the copyright', () => {
+  const owner = { CompanyName: 'Trunks Graph', LegalCopyright: 'Copyright © 2026 Paulo Raoni' };
+  const right = {
+    ProductName: 'Trunks Graph',
+    ...owner,
+    ProductVersion: '0.4.0',
+    FileVersion: '0.4.0.0',
+  };
 
   it('the release is 0.4.0 of Trunks Graph', () => {
     expect(gate.RELEASE).toEqual({ productName: 'Trunks Graph', version: '0.4.0' });
+  });
+
+  it('the company is Trunks Graph and the copyright the one LICENSE states', () => {
+    expect(gate.OWNER).toEqual({
+      companyName: 'Trunks Graph',
+      legalCopyright: 'Copyright © 2026 Paulo Raoni',
+    });
+    const license = readFileSync(join(root, 'LICENSE'), 'utf8');
+    expect(license).toContain('Copyright (c) 2026 Paulo Raoni');
+  });
+
+  it("Electron's own company and copyright are refused", () => {
+    expect(
+      gate.versionFindings('the portable', {
+        ...right,
+        CompanyName: 'GitHub, Inc.',
+        LegalCopyright: 'Copyright (C) 2015 GitHub, Inc. All rights reserved.',
+      }),
+    ).toEqual([
+      'the portable names the company "GitHub, Inc.", not "Trunks Graph"',
+      'the portable has the copyright "Copyright (C) 2015 GitHub, Inc. All rights reserved.", not "Copyright © 2026 Paulo Raoni"',
+    ]);
+  });
+
+  it('a missing company or copyright is refused', () => {
+    expect(
+      gate.versionFindings('the installer', {
+        ProductName: 'Trunks Graph',
+        ProductVersion: '0.4.0',
+        FileVersion: '0.4.0.0',
+      }),
+    ).toEqual([
+      'the installer names the company "undefined", not "Trunks Graph"',
+      'the installer has the copyright "undefined", not "Copyright © 2026 Paulo Raoni"',
+    ]);
   });
 
   it('the right name and version, in three numbers or four, have no finding', () => {
@@ -274,7 +318,11 @@ describe('each executable names the product and the release', () => {
       gate.versionFindings('the installer', { ...right, ProductName: 'trunks-graph' }),
     ).toEqual(['the installer names the product "trunks-graph", not "Trunks Graph"']);
     expect(
-      gate.versionFindings('the installer', { ProductVersion: '0.4.0', FileVersion: '0.4.0.0' }),
+      gate.versionFindings('the installer', {
+        ...owner,
+        ProductVersion: '0.4.0',
+        FileVersion: '0.4.0.0',
+      }),
     ).toEqual(['the installer names the product "undefined", not "Trunks Graph"']);
   });
 });
