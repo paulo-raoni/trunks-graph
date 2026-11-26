@@ -50,7 +50,7 @@ const SERVICE_NAME = 'trunks-graph-repository';
 /**
  * How much more than ten completed opens the utility process may hold after ten
  * cancelled ones. Measured by E04-M02-S01 on 2026-11-26 with this case on the shared
- * machine: in seven launches ten cancelled opens left it 22.3 to 26.0 MiB, and in nine
+ * machine: in eight launches ten cancelled opens left it 22.3 to 26.0 MiB, and in ten
  * ten completed ones 23.1 to 26.7 (the slice document has each reading). The highest cancelled
  * reading is 2.9 MiB over the lowest completed one, and this is that with room for a
  * launch neither series met.
