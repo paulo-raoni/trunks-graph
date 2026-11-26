@@ -66,7 +66,7 @@ describe('the include file writes and removes exactly the context-menu keys', ()
   it('a key written beyond the two verbs is refused', () => {
     const extra = `${includeText}\n!macro customInstall\n  WriteRegStr HKCU "Software\\Classes\\Drive\\shell\\TrunksGraph" "" "x"\n!macroend\n`;
     expect(gate.includeFindings(extra, configuration)).toEqual([
-      'resources/installer.nsh holds `customInstall: WriteRegStr | HKCU | Software\\Classes\\Drive\\shell\\TrunksGraph |  | x`, which is not a key of the context-menu entry',
+      'resources/installer.nsh holds `customInstall: WriteRegStr | HKCU | Software\\Classes\\Drive\\shell\\TrunksGraph |  | x`, which is not an instruction the gate expects',
     ]);
   });
 
@@ -84,14 +84,14 @@ describe('the include file writes and removes exactly the context-menu keys', ()
     );
     expect(gate.includeFindings(machine, configuration)).toEqual([
       `resources/installer.nsh does not hold \`customInstall: WriteRegStr | HKCU | ${FOLDER_VERB} |  | Open in Trunks Graph\``,
-      `resources/installer.nsh holds \`customInstall: WriteRegStr | HKLM | ${FOLDER_VERB} |  | Open in Trunks Graph\`, which is not a key of the context-menu entry`,
+      `resources/installer.nsh holds \`customInstall: WriteRegStr | HKLM | ${FOLDER_VERB} |  | Open in Trunks Graph\`, which is not an instruction the gate expects`,
     ]);
   });
 
   it('a removal made at install rather than at uninstall is refused', () => {
     const moved = `${includeText}\n!macro customInstall\n  DeleteRegKey HKCU "${FOLDER_VERB}"\n!macroend\n`;
     expect(gate.includeFindings(moved, configuration)).toEqual([
-      `resources/installer.nsh holds \`customInstall: DeleteRegKey | HKCU | ${FOLDER_VERB}\`, which is not a key of the context-menu entry`,
+      `resources/installer.nsh holds \`customInstall: DeleteRegKey | HKCU | ${FOLDER_VERB}\`, which is not an instruction the gate expects`,
     ]);
   });
 
@@ -124,6 +124,39 @@ describe("the include file removes the installer's copy of itself, and only at a
       'resources/installer.nsh does not hold `customUnInstall: ${ifNot} | ${isUpdated}`',
       'resources/installer.nsh does not hold `customUnInstall: ${endIf}`',
     ]);
+  });
+
+  it('the guard inverted to ${if} is refused both ways', () => {
+    const inverted = includeText.replace('${ifNot} ${isUpdated}', '${if} ${isUpdated}');
+    expect(inverted).not.toBe(includeText);
+    expect(gate.includeFindings(inverted, configuration)).toEqual([
+      'resources/installer.nsh does not hold `customUnInstall: ${ifNot} | ${isUpdated}`',
+      'resources/installer.nsh holds `customUnInstall: ${if} | ${isUpdated}`, which is not an instruction the gate expects',
+    ]);
+  });
+
+  it('the guard inverted by an ${else} before the removal is refused', () => {
+    const inverted = includeText.replace(
+      '  ${ifNot} ${isUpdated}\n',
+      '  ${ifNot} ${isUpdated}\n  ${else}\n',
+    );
+    expect(inverted).not.toBe(includeText);
+    expect(gate.includeFindings(inverted, configuration)).toEqual([
+      'resources/installer.nsh holds `customUnInstall: ${else}`, which is not an instruction the gate expects',
+    ]);
+  });
+
+  it.each([
+    ['a LogicLib statement', '${Unless} ${isUpdated}'],
+    ['a compiler conditional', '!ifdef BUILD_UNINSTALLER'],
+    ['a native test', 'IfFileExists "$INSTDIR" +2'],
+    ['a string comparison', 'StrCmp $0 "" +2'],
+    ['a number comparison', 'IntCmp $0 0 +2'],
+    ['a jump', 'Goto +2'],
+  ])('%s is read as a conditional line', (_name, line) => {
+    expect(gate.registryInstructions(`!macro customUnInstall\n  ${line}\n!macroend\n`)).toHaveLength(
+      1,
+    );
   });
 });
 

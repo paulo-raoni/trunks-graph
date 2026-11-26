@@ -97,8 +97,17 @@ function isInstruction(line) {
 }
 
 /**
- * Every instruction of `text` that writes or deletes a registry entry or a folder, or guards one, as
- * `<macro>: <instruction> | <argument> | …`. A comment line is skipped.
+ * The heads of every line that decides whether the lines after it run: each of LogicLib's statements
+ * (`${If}`, `${IfNot}`, `${Else}`, `${EndIf}`, `${Unless}` and the rest all start with `${`), the
+ * compiler's `!if…`, `!else` and `!endif`, and NSIS's own jumps (`If…`, `StrCmp…`, `IntCmp…`,
+ * `IntPtrCmp…`, `Goto`). Every such line is read, so a guard inverted or added by any of them is a
+ * line the gate does not expect.
+ */
+const CONDITIONAL = /^(\$\{|!if|!else|!endif|if|strcmp|intcmp|intptrcmp|goto)/;
+
+/**
+ * Every instruction of `text` that writes or deletes a registry entry or a folder, or is a conditional
+ * line ({@link CONDITIONAL}), as `<macro>: <instruction> | <argument> | …`. A comment line is skipped.
  */
 export function registryInstructions(text) {
   let macro = '(outside every macro)';
@@ -109,7 +118,7 @@ export function registryInstructions(text) {
     const head = (words[0] ?? '').toLowerCase();
     if (head === '!macro') macro = words[1] ?? '';
     else if (head === '!macroend') macro = '(outside every macro)';
-    else if (/^(writereg|deletereg|rmdir|\$\{ifnot\}|\$\{endif\})/.test(head)) {
+    else if (/^(writereg|deletereg|rmdir)/.test(head) || CONDITIONAL.test(head)) {
       found.push(`${macro}: ${words.join(' | ')}`);
     }
   }
@@ -124,7 +133,7 @@ export function includeFindings(text, configuration) {
   const findings = [
     ...missing.map((each) => `${INCLUDE_FILE} does not hold \`${each}\``),
     ...extra.map(
-      (each) => `${INCLUDE_FILE} holds \`${each}\`, which is not a key of the context-menu entry`,
+      (each) => `${INCLUDE_FILE} holds \`${each}\`, which is not an instruction the gate expects`,
     ),
   ];
   if (configuration.nsis?.include !== INCLUDE_FILE) {
