@@ -110,6 +110,57 @@ test('docked: a drag never moves the kept height against its own direction', asy
   });
 });
 
+/**
+ * E07-M01's review carried that the rule above was unmeasured for a drag that crosses the
+ * docked room from above (C-04): one press, the kept height above the room, the pointer
+ * taken up, then down in steps past the room's edge, then up again. After every move the
+ * kept height and the panel's height may only have gone the way the pointer went: down
+ * lowers or keeps them, up raises or keeps them. Under the room the panel is the drag's
+ * own, so the release leaves the press's kept height less the pointer's distance.
+ */
+test('docked: a drag that crosses the room from above moves the kept height only its own way', async () => {
+  await withBudgeted({ open: fixture('details', 'script', 6) }, async ({ page }) => {
+    await ready(page);
+    await openRow(page, MOVE);
+    await drag(page, EDGE, 3000);
+    const kept = await keptHeight(page);
+    await choose(page, 'Location', 'Docked to Bottom');
+    const room = (await box(page, '.graph')).h - 4 * ROW_HEIGHT;
+    expect(kept).toBeGreaterThan(room + 24);
+    const at = await box(page, EDGE);
+    const [x, y] = [at.x + at.w / 2, at.y + at.h / 2];
+    // Offsets of the pointer from the press: up, back, then down by 40 a move until 80
+    // under the room's edge, and up by 40 once more before the release.
+    const under = kept - room + 80;
+    const down = Array.from({ length: Math.ceil(under / 40) }, (_, step) =>
+      Math.min((step + 1) * 40, under),
+    );
+    const offsets = [-40, -20, 0, ...down, under - 40];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    let before = { offset: 0, kept, shown: (await box(page, AREA)).h };
+    for (const offset of offsets) {
+      await page.mouse.move(x, y + offset);
+      await painted(page);
+      const now = { offset, kept: await keptHeight(page), shown: (await box(page, AREA)).h };
+      const seen = `from ${JSON.stringify(before)} to ${JSON.stringify(now)}`;
+      if (offset > before.offset) {
+        expect(now.kept, seen).toBeLessThanOrEqual(before.kept);
+        expect(now.shown, seen).toBeLessThanOrEqual(before.shown + 1);
+      } else {
+        expect(now.kept, seen).toBeGreaterThanOrEqual(before.kept);
+        expect(now.shown, seen).toBeGreaterThanOrEqual(before.shown - 1);
+      }
+      before = now;
+    }
+    await page.mouse.up();
+    await painted(page);
+    // Under the room the panel follows the pointer: the press's kept height less its distance.
+    expect(Math.abs((await keptHeight(page)) - (kept - (under - 40)))).toBeLessThanOrEqual(1);
+    expect(Math.abs((await box(page, AREA)).h - (kept - (under - 40)))).toBeLessThanOrEqual(1);
+  });
+});
+
 /** Set the window's height, and wait until the view has taken another height of it. */
 async function resizeTo(
   application: ElectronApplication,
