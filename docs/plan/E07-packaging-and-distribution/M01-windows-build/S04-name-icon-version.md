@@ -10,11 +10,12 @@ across the settings a person chose under the old name. None of this is behaviour
 - `package.json` has `"name": "trunks-graph"`, `"productName": "Trunks Graph"` and `"version": "0.4.0"`; the root
   entries of `package-lock.json` carry the same name and version and nothing else of the lockfile moved.
 - Read from a probe application with each `package.json` (2026-11-18, Electron 44.3.0, Windows): the old one gave
-  `app.getName()` `git-graphical-standalone`, `app.getVersion()` `0.1.0`, user data `%APPDATA%\git-graphical-standalone`;
-  the new one gave `Trunks Graph`, `0.4.0` and `%APPDATA%\Trunks Graph`.
+  `app.getName()` `git-graphical-standalone`, `app.getVersion()` `0.1.0`, user data
+  `%APPDATA%\git-graphical-standalone`; the new one gave `Trunks Graph`, `0.4.0` and `%APPDATA%\Trunks Graph`.
 - The window title (`src/ui/index.html`), the empty screen's title (`src/ui/graph-table.ts`) and the utility
-  process's service name (`trunks-graph-repository`, `src/app/repository-client.ts`) follow. Internal identifiers a
-  person never reads (`GitGraphicalBridge`, `BRIDGE_GLOBAL_NAME`, `VIEW_GLOBAL_NAME`, test folder prefixes) are unchanged.
+  process's service name (`trunks-graph-repository`, `src/app/repository-client.ts`) follow. Internal identifiers
+  a person never reads (`GitGraphicalBridge`, `BRIDGE_GLOBAL_NAME`, `VIEW_GLOBAL_NAME`, test folder prefixes) are
+  unchanged.
 
 ## The icon, for slice S05
 
@@ -60,24 +61,27 @@ read 2353, 2138, 2046, 2320 and 2349 ms (median 2320, spread 307) against `77481
 **Method.** Every reading is the figure of `cold start to a painted window, empty repository` (the fastest of ten
 launches, `test/e2e/budgets-start.spec.ts`), run as `npx playwright test --project=budgets -g "empty repository"` from
 PowerShell in a built tree. A series alternates two arms, `A` first, five readings of each, the number fixed before it
-started and never extended. Load is the processor's `_Total` percentage read through `Win32_PerfFormattedData_PerfOS_Processor`
-every two seconds or so for the whole of each reading; it counts everything on the machine, the reading's own
-processes included, which the rule of `AGENTS.md` section 11 excludes, so it is an upper bound on other work. No reading is
-discarded. Each verdict is `AGENTS.md` section 11's: the head is red when its median is worse than the other arm's median by
-more than that arm's spread. Every reading also failed the absolute limit of 1500 ms, as every reading of the case does on
-this machine at 65 to 97 % load; that is carried (REVIEW-05 C-13) and is not what these series decide.
+started and never extended. Load is the processor's `_Total` percentage read through
+`Win32_PerfFormattedData_PerfOS_Processor` every two seconds or so for the whole of each reading; it counts everything
+on the machine, the reading's own processes included, which the rule of `AGENTS.md` section 11 excludes, so it is an
+upper bound on other work. No reading is discarded. Each verdict is `AGENTS.md` section 11's: the head is red when its
+median is worse than the other arm's median by more than that arm's spread. Every reading of the series below also
+failed the absolute limit of 1500 ms (the lowest read 1702 ms); none was taken on a free machine, so they say nothing of
+a reading on one. That is carried (REVIEW-05 C-13) and is not what these series decide.
 
 **Which pieces run in the case.** The case launches with `--user-data-dir=<its own folder>`
-(`test/e2e/support/budgets.ts`, `launchBudgeted`), so `carryFormerSettings` refuses to copy (it lists the two folders and
-returns) and the settings copy never does file work in it. `setAppUserModelId` and the window `icon` run. The open of
-the empty folder runs the `endedBy` scope added by S06, whose first step is `reader.describe()` (`repository-host.ts`,
-`endable`). Read from the diff `v0.3.0..7748123`, not measured, is that the renderer also grew (`src/ui/opening.ts`,
-`shell.ts`, CSS), which is outside this lane's boundary and which none of the probes below removes.
+(`test/e2e/support/budgets.ts`, `launchBudgeted`), so `carryFormerSettings` refuses to copy (it lists the two folders
+and returns) and the settings copy never does file work in it. `setAppUserModelId` and the window `icon` run. The
+open of the empty folder runs the `endedBy` scope added by S06, whose first step is `reader.describe()`
+(`repository-host.ts`, `endable`). Read from the diff `v0.3.0..7748123`, not measured, is that the renderer also grew
+(`src/ui/opening.ts`, `shell.ts`, CSS), which is outside this lane's boundary and which none of the probes below
+removes.
 
 **1. Can the case tell identical products apart?** Both arms the same build (`7748123`, the Base tree): A 2303, 2202,
 2157, 2390, 1970 (median 2202, spread 420); B 2132, 2222, 2080, 2274, 1992 (median 2132). B is 70 ms *faster*: green.
 Load 67 to 80 % on average per reading, 96 to 100 % at the highest sample. This one series did not read red on
-identical products; it does not show that none would, since the spread of five readings of one product here is 282 to 420 ms.
+identical products; it does not show that none would, since the spread of five readings of one product here is 282 to
+420 ms.
 
 **2. Each piece taken out.** The head against the head with one piece skipped by a switch in an uncommitted probe build
 (never committed, reverted), five readings of each, the order A (head), B (piece out):
@@ -106,9 +110,10 @@ it started:
   (median 2009). B is 14 ms slower: green. Load 65 to 89 % on average per reading.
 
 **What this establishes, and what it does not.** The reviewer's red series was not reproduced in two series of the same
-design, which read the head 129 and 14 ms slower than the tag where the reviewer read 387. The medians of five readings of
-the same build (the head arms above) range from 2009 to 2426 ms across these series, 417 ms, so a real cost under about
-0.3 s is not visible to this verdict at this load (an inference from that range), and the reviewer's 387 ms is just beyond it. Whether
-the milestone's start-up work costs a person about 0.4 s for an empty window is therefore **not established either way**;
-what is established is that no piece in this lane's boundary was found to account for it and that the red did not
-come back. The absolute limits were not read on a free machine (none was available; REVIEW-05 C-13 stands).
+design, which read the head 129 and 14 ms slower than the tag where the reviewer read 387. The medians of five readings
+of the same build (the head arms above) range from 2009 to 2426 ms across these series, 417 ms, so a real cost under
+about 0.3 s is not visible to this verdict at this load (an inference from that range), and the reviewer's 387 ms is
+just beyond it. Whether the milestone's start-up work costs a person about 0.4 s for an empty window is therefore
+**not established either way**; what is established is that no piece in this lane's boundary was found to account for
+it and that the red did not come back. The absolute limits were not read on a free machine (none was available;
+REVIEW-05 C-13 stands).

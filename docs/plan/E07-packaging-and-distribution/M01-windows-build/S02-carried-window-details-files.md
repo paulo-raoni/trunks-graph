@@ -71,7 +71,12 @@ the base. The other budgets did not move: main.cjs 11 664, renderer.js 44 111, r
 
 ## What was not measured
 
-- `gates:boundaries` could not be run in this worktree: its `node_modules` is a junction to the primary checkout's, and
-  the tool resolves the real path, so every test file's import of `vitest` is refused. Nothing was refused except those.
+- `gates:boundaries` was not read green in this lane's worktree, whose `node_modules` was a junction to the primary
+  checkout's: the tool resolves the real path, so every test file's import of `vitest` was refused, and nothing was
+  refused except those. **That is the junction, not the gate** (corrected by E04-M02-S03 on 2026-11-26): its executor
+  ran the gate on a copy of its own head whose `node_modules` was such a junction and read 45 violations, every one a
+  test file's import of `vitest`, and ran `npm run gates:boundaries` in its worktree with a `node_modules` of its own
+  from `npm ci` and read none (173 modules, 730 dependencies). The gate can be run in a worktree that installs its
+  own dependencies.
 - The effect of C-54's rule on a drag that crosses the room from above, and the Branches control on a machine with a
   different text scale, were not measured.

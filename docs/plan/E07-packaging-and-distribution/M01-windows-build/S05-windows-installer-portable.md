@@ -228,8 +228,18 @@ commits (a merge of a side branch) under the executor's scratch folder.
   `%APPDATA%\git-graphical-standalone` (whose `branch-selections` the copy should bring), and neither did a start through
   `explorer.exe` opening the shortcut, nor one through `explorer.exe` opening a command file that captured the standard
   error, which stayed empty. A start of the same executable directly from PowerShell on an absent folder carried
-  `branch-selections`, and so did the next start after a start that had carried nothing. Why the start through Explorer
-  copies nothing is not established. `src/app/settings-copy.ts` is S04's and outside this slice.
+  `branch-selections`, and so did the next start after a start that had carried nothing.
+  **Corrected by E04-M02-S03 on 2026-11-26: this is not a defect of the application.** The agent that took these
+  readings runs inside a packaged application (its process descends from `Claude.exe` under
+  `C:\Program Files\WindowsApps\`), and Windows keeps what such a process writes into `%APPDATA%` in the package's
+  own folder (`%LOCALAPPDATA%\Packages\<package>\LocalCache\Roaming`), where a process started through
+  `explorer.exe` does not look. Measured by E04-M02-S03's executor: a folder it made in `%APPDATA%` from its shell
+  was found by that shell, and a command file opened through `explorer.exe`, with the same `%APPDATA%` path, did not
+  find it; the folder was in the package's `LocalCache\Roaming`, beside a `git-graphical-standalone` folder last
+  written on 2026-11-07. So the former folder the copy should have read existed only in the agent's view, and the
+  starts through Explorer had nothing to carry, while the starts from the agent's PowerShell shared its view. Both
+  are inferences from that measurement, as is that this folder is the one S05 read from: the starts themselves were
+  not run again.
 
 ## What this slice did not do
 
