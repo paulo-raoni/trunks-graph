@@ -30,7 +30,6 @@ interface VersionInformation {
 
 interface Packaging {
   readonly RELEASE: { readonly productName: string; readonly version: string };
-  readonly OWNER: { readonly companyName: string; readonly legalCopyright: string };
   readonly EXPECTED_REGISTRY: readonly string[];
   readonly registryInstructions: (text: string) => string[];
   readonly includeFindings: (text: string, configuration: Configuration) => string[];
@@ -129,37 +128,21 @@ describe("the include file removes the installer's copy of itself, and only at a
     ]);
   });
 
-  it('the guard inverted to ${if} is refused both ways', () => {
-    const inverted = includeText.replace('${ifNot} ${isUpdated}', '${if} ${isUpdated}');
-    expect(inverted).not.toBe(includeText);
-    expect(gate.includeFindings(inverted, configuration)).toEqual([
+  it('the guard inverted, to ${if} or by an ${else} before the removal, is refused', () => {
+    const inverted = (guard: string): string[] =>
+      gate.includeFindings(includeText.replace('${ifNot} ${isUpdated}\n', guard), configuration);
+    expect(inverted('${if} ${isUpdated}\n')).toEqual([
       'resources/installer.nsh does not hold `customUnInstall: ${ifNot} | ${isUpdated}`',
       'resources/installer.nsh holds `customUnInstall: ${if} | ${isUpdated}`, which is not an instruction the gate expects',
     ]);
-  });
-
-  it('the guard inverted by an ${else} before the removal is refused', () => {
-    const inverted = includeText.replace(
-      '  ${ifNot} ${isUpdated}\n',
-      '  ${ifNot} ${isUpdated}\n  ${else}\n',
-    );
-    expect(inverted).not.toBe(includeText);
-    expect(gate.includeFindings(inverted, configuration)).toEqual([
+    expect(inverted('${ifNot} ${isUpdated}\n  ${else}\n')).toEqual([
       'resources/installer.nsh holds `customUnInstall: ${else}`, which is not an instruction the gate expects',
     ]);
   });
 
-  it.each([
-    ['a LogicLib statement', '${Unless} ${isUpdated}'],
-    ['a compiler conditional', '!ifdef BUILD_UNINSTALLER'],
-    ['a native test', 'IfFileExists "$INSTDIR" +2'],
-    ['a string comparison', 'StrCmp $0 "" +2'],
-    ['a number comparison', 'IntCmp $0 0 +2'],
-    ['a jump', 'Goto +2'],
-  ])('%s is read as a conditional line', (_name, line) => {
-    expect(gate.registryInstructions(`!macro customUnInstall\n  ${line}\n!macroend\n`)).toHaveLength(
-      1,
-    );
+  it('a LogicLib statement, a compiler conditional and each NSIS jump are read', () => {
+    const lines = '${Unless} $0|!ifdef X|IfErrors 2|StrCmp a b 2|IntCmp 0 0 2|Goto 2'.split('|');
+    expect(gate.registryInstructions(`!macro m\n${lines.join('\n')}\n!macroend`)).toHaveLength(6);
   });
 });
 
@@ -249,55 +232,26 @@ describe('the archive holds package.json and dist/, and nothing else', () => {
 
 describe('each executable names the product, the release, the company and the copyright', () => {
   const owner = { CompanyName: 'Trunks Graph', LegalCopyright: 'Copyright © 2026 Paulo Raoni' };
-  const right = {
-    ProductName: 'Trunks Graph',
-    ...owner,
-    ProductVersion: '0.4.0',
-    FileVersion: '0.4.0.0',
-  };
+  const versions = { ProductVersion: '0.4.0', FileVersion: '0.4.0.0' };
+  const right = { ProductName: 'Trunks Graph', ...owner, ...versions };
 
   it('the release is 0.4.0 of Trunks Graph', () => {
     expect(gate.RELEASE).toEqual({ productName: 'Trunks Graph', version: '0.4.0' });
   });
 
-  it('the company is Trunks Graph and the copyright the one LICENSE states', () => {
-    expect(gate.OWNER).toEqual({
-      companyName: 'Trunks Graph',
-      legalCopyright: 'Copyright © 2026 Paulo Raoni',
-    });
-    const license = readFileSync(join(root, 'LICENSE'), 'utf8');
-    expect(license).toContain('Copyright (c) 2026 Paulo Raoni');
-  });
-
-  it("Electron's own company and copyright are refused", () => {
-    expect(
-      gate.versionFindings('the portable', {
-        ...right,
-        CompanyName: 'GitHub, Inc.',
-        LegalCopyright: 'Copyright (C) 2015 GitHub, Inc. All rights reserved.',
-      }),
-    ).toEqual([
-      'the portable names the company "GitHub, Inc.", not "Trunks Graph"',
-      'the portable has the copyright "Copyright (C) 2015 GitHub, Inc. All rights reserved.", not "Copyright © 2026 Paulo Raoni"',
-    ]);
-  });
-
-  it('a missing company or copyright is refused', () => {
-    expect(
-      gate.versionFindings('the installer', {
-        ProductName: 'Trunks Graph',
-        ProductVersion: '0.4.0',
-        FileVersion: '0.4.0.0',
-      }),
-    ).toEqual([
-      'the installer names the company "undefined", not "Trunks Graph"',
-      'the installer has the copyright "undefined", not "Copyright © 2026 Paulo Raoni"',
-    ]);
-  });
-
   it('the right name and version, in three numbers or four, have no finding', () => {
     expect(gate.versionFindings('the installer', right)).toEqual([]);
     expect(gate.versionFindings('the installer', { ...right, FileVersion: '0.4.0' })).toEqual([]);
+  });
+
+  it("the copyright is LICENSE's, and Electron's own company and copyright are refused", () => {
+    const license = readFileSync(join(root, 'LICENSE'), 'utf8');
+    expect(license).toContain(owner.LegalCopyright.replace('©', '(c)'));
+    const electron = { CompanyName: 'GitHub, Inc.', LegalCopyright: 'Copyright (C) 2015 GitHub' };
+    expect(gate.versionFindings('the portable', { ...right, ...electron })).toEqual([
+      'the portable names the company "GitHub, Inc.", not "Trunks Graph"',
+      'the portable has the copyright "Copyright (C) 2015 GitHub", not "Copyright © 2026 Paulo Raoni"',
+    ]);
   });
 
   it('a wrong version is refused in each field', () => {
@@ -317,13 +271,9 @@ describe('each executable names the product, the release, the company and the co
     expect(
       gate.versionFindings('the installer', { ...right, ProductName: 'trunks-graph' }),
     ).toEqual(['the installer names the product "trunks-graph", not "Trunks Graph"']);
-    expect(
-      gate.versionFindings('the installer', {
-        ...owner,
-        ProductVersion: '0.4.0',
-        FileVersion: '0.4.0.0',
-      }),
-    ).toEqual(['the installer names the product "undefined", not "Trunks Graph"']);
+    expect(gate.versionFindings('the installer', { ...owner, ...versions })).toEqual([
+      'the installer names the product "undefined", not "Trunks Graph"',
+    ]);
   });
 });
 

@@ -57,7 +57,10 @@ export const RELEASE = { productName: 'Trunks Graph', version: '0.4.0' };
  * Electron executable's own, `GitHub, Inc.`. Written here, not read from
  * `package.json`, for the same reason as {@link RELEASE}.
  */
-export const OWNER = { companyName: 'Trunks Graph', legalCopyright: 'Copyright © 2026 Paulo Raoni' };
+export const OWNER = {
+  companyName: 'Trunks Graph',
+  legalCopyright: 'Copyright © 2026 Paulo Raoni',
+};
 
 /** The include file, as `build.nsis.include` in `package.json` must name it. */
 export const INCLUDE_FILE = 'resources/installer.nsh';
