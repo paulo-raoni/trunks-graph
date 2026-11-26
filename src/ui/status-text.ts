@@ -34,8 +34,6 @@ export function failureHeadline(kind: FailureKind): string {
       return 'Git could not read that repository.';
     case FailureKind.BadRequest:
       return 'That request is not one this window answers.';
-    case FailureKind.ApplicationFailed:
-      return 'The application could not finish that request.';
     case FailureKind.Cancelled:
       return 'That request was cancelled.';
   }

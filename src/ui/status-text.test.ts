@@ -32,10 +32,9 @@ describe('the sentence above git’s own message', () => {
     );
   });
 
-  it('says git failed only for git’s own failure, never for a refusal or the application’s', () => {
+  it('says git failed only for git’s own failure, never for a refusal', () => {
     expect(failureHeadline(FailureKind.GitFailed)).toMatch(/^Git /);
     expect(failureHeadline(FailureKind.BadRequest)).not.toMatch(/git/i);
-    expect(failureHeadline(FailureKind.ApplicationFailed)).not.toMatch(/git/i);
   });
 });
 

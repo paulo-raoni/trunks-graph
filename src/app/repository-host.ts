@@ -575,18 +575,19 @@ async function answer(
  * Answer one request, whatever happens.
  *
  * A throw here would end the process and leave the window with a request that
- * never comes back, so everything is turned into a failure value. A throw is
- * never git's own failure, which `runGit` answers as a value and never throws, so
- * its kind is the one for a failure of this application (E04-M02-S01, which
- * added it). What the failure must not do is go missing.
+ * never comes back, so everything is turned into the failure value the contract
+ * already has for "git did not produce a page". That kind is not quite right —
+ * `src/contracts/result.ts` has no kind for a defect of this application, and
+ * adding one would be a change to the frozen contract, raised by E01-M01-S06,
+ * unscheduled and the owner's to decide. What the failure must not do is go
+ * missing.
  */
 async function handle(port: Electron.ParentPort, request: RepositoryRequest): Promise<void> {
   let result: Result<unknown>;
   try {
     result = await answer(request);
   } catch (error: unknown) {
-    // `String` keeps the name of what was thrown with its message, as `SyntaxError: …`.
-    result = failed(FailureKind.ApplicationFailed, String(error));
+    result = failed(FailureKind.GitFailed, error instanceof Error ? error.message : String(error));
   }
   const reply: RepositoryReply = { id: request.id, result };
   port.postMessage(reply);

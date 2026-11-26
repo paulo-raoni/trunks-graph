@@ -224,14 +224,13 @@ function report(shell: Shell, failure: Failure): void {
  * The bridge resolves every failure the user could be told about as a value, so
  * a rejection means the bridge itself is broken — which is still something the
  * window has to be able to say, and an unhandled rejection says it only to a
- * console nobody has open. It is shown as a failure of the application, never
- * as git's.
+ * console nobody has open.
  */
 function run(shell: Shell, work: Promise<void>): void {
   void work.catch((error: unknown) => {
     shell.showFailure({
       ok: false,
-      kind: FailureKind.ApplicationFailed,
+      kind: FailureKind.GitFailed,
       message: error instanceof Error ? error.message : String(error),
     });
   });

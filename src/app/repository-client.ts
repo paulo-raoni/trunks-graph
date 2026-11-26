@@ -55,12 +55,8 @@ interface ClientState {
   nextId: number;
 }
 
-/**
- * What a request is answered when the process that reads repositories could not
- * start, ended or was stopped: a failure of this application, never git's.
- */
 function stopped(message: string): Result<never> {
-  return { ok: false, kind: FailureKind.ApplicationFailed, message };
+  return { ok: false, kind: FailureKind.GitFailed, message };
 }
 
 /**
