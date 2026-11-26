@@ -51,9 +51,9 @@ quieter stretch after 04:00 UTC on 2026-11-22, met it for some readings, which a
   installs into `%LOCALAPPDATA%\Programs\trunks-graph`, adds a Start-menu shortcut **Trunks Graph**, no desktop
   shortcut, an entry in Windows' installed apps (current user), and starts the application when it is done.
 - **The person does not choose the folder. Argued:** in electron-builder 26.18.0 the folder page belongs to the assisted
-  installer, and an assisted installer with `perMachine: false` also shows the page that offers an install for all users,
-  which needs an administrator (`multiUser.nsh` and `assistedInstaller.nsh` of its NSIS templates, read). The one-click
-  installer is the mode that never offers elevation, which is what the task asks for.
+  installer, and an assisted installer with `perMachine: false` also shows the page that offers an install for all
+  users, which needs an administrator (`multiUser.nsh` and `assistedInstaller.nsh` of its NSIS templates, read). The
+  one-click installer is the mode that never offers elevation, which is what the task asks for.
 - **No elevation helper is installed** (`nsis.packElevateHelper: false`): the installed `resources/` holds `app.asar`
   only.
 - **The uninstaller** (`Uninstall Trunks Graph.exe` in the program folder) removes the program folder, the shortcut, the
@@ -200,9 +200,9 @@ commits (a merge of a side branch) under the executor's scratch folder.
   application started (4 processes). The keys, the shortcut's target and its `System.AppUserModel.ID` were read back as
   described above.
 - **Folder menu.** The shell's own list of the folder's menu items (`Shell.Application`, `FolderItem.Verbs()`) held
-  `Open in Trunks Graph`. Invoking it started `"…\trunks-graph\Trunks Graph.exe" "<the folder>"`; a window appeared after
-  9.9 s, and with `GIT_TRACE2_EVENT` set the application's repository process ran `git --version` and five commands with
-  `-C <the folder>`: `rev-parse`, `stash list`, `log`, `for-each-ref`, `status`.
+  `Open in Trunks Graph`. Invoking it started `"…\trunks-graph\Trunks Graph.exe" "<the folder>"`; a window appeared
+  after 9.9 s, and with `GIT_TRACE2_EVENT` set the application's repository process ran `git --version` and five
+  commands with `-C <the folder>`: `rev-parse`, `stash list`, `log`, `for-each-ref`, `status`.
 - **Background menu.** The menu the shell builds for the empty space of that folder (`IShellFolder::CreateViewObject`
   asked for `IContextMenu`) held `Open in Trunks Graph`. Invoking it through `IContextMenu::InvokeCommand` started the
   same command line; a window after 3.1 s, the same six git commands on the same folder.
@@ -216,30 +216,28 @@ commits (a merge of a side branch) under the executor's scratch folder.
   *Desinstalação do Trunks Graph*); that run was cancelled by ending it, and the uninstaller run again with `/S`, which
   skips only that box. Then the program folder, the shortcut, both context-menu keys, the installed-apps entry and the
   installer's own key under `HKCU\Software` were gone; `%APPDATA%\Trunks Graph` was still there; and neither shell menu
-  listed the entry any more. A second install and uninstall, and a third (silent, with `/S`, on 2026-11-22, for the
-  free readings, from a rebuild at the head commit, same application code, whose installer and portable differed from
-  the first build's by 2 and 1 bytes), gave
-  the same listing. **That listing was incomplete:** it did not name `%LOCALAPPDATA%\trunks-graph-updater\installer.exe`,
-  which the installer had copied there and the uninstaller left (review round 03, finding B-03). E07-M01-FIX-02 removes
-  it at uninstall; its audit holds the listings, taken in two views.
+  listed the entry any more. A second install and uninstall, and a third (silent, with `/S`, on 2026-11-22, for the free
+  readings, from a rebuild at the head commit, same application code, whose installer and portable differed from the
+  first build's by 2 and 1 bytes), gave the same listing. **That listing was incomplete:** it did not name
+  `%LOCALAPPDATA%\trunks-graph-updater\installer.exe`, which the installer had copied there and the uninstaller left
+  (review round 03, finding B-03). E07-M01-FIX-02 removes it at uninstall; its audit holds the listings, taken in two
+  views.
 - **Portable** run nine times (above) and closed each time; its unpacked folder was gone after the last.
-- **Settings carried from the old name, seen on the installed application.** On a first start with no
-  `%APPDATA%\Trunks Graph`, the start the installer makes when it finishes carried nothing over from
-  `%APPDATA%\git-graphical-standalone` (whose `branch-selections` the copy should bring), and neither did a start through
-  `explorer.exe` opening the shortcut, nor one through `explorer.exe` opening a command file that captured the standard
-  error, which stayed empty. A start of the same executable directly from PowerShell on an absent folder carried
-  `branch-selections`, and so did the next start after a start that had carried nothing.
-  **Corrected by E04-M02-S03 on 2026-11-26: this is not a defect of the application.** The agent that took these
-  readings runs inside a packaged application (its process descends from `Claude.exe` under
-  `C:\Program Files\WindowsApps\`), and Windows keeps what such a process writes into `%APPDATA%` in the package's
-  own folder (`%LOCALAPPDATA%\Packages\<package>\LocalCache\Roaming`), where a process started through
-  `explorer.exe` does not look. Measured by E04-M02-S03's executor: a folder it made in `%APPDATA%` from its shell
-  was found by that shell, and a command file opened through `explorer.exe`, with the same `%APPDATA%` path, did not
-  find it; the folder was in the package's `LocalCache\Roaming`, beside a `git-graphical-standalone` folder last
-  written on 2026-11-07. So the former folder the copy should have read existed only in the agent's view, and the
-  starts through Explorer had nothing to carry, while the starts from the agent's PowerShell shared its view. Both
-  are inferences from that measurement, as is that this folder is the one S05 read from: the starts themselves were
-  not run again.
+- **Settings carried from the old name, seen on the installed application.** On a first start with no `%APPDATA%\Trunks
+  Graph`, the start the installer makes when it finishes carried nothing over from `%APPDATA%\git-graphical-standalone`
+  (whose `branch-selections` the copy should bring), and neither did a start through `explorer.exe` opening the
+  shortcut, nor one through `explorer.exe` opening a command file that captured the standard error, which stayed empty.
+  A start of the same executable directly from PowerShell on an absent folder carried `branch-selections`, and so did
+  the next start after a start that had carried nothing. **Corrected by E04-M02-S03 on 2026-11-26: this is not a defect
+  of the application.** The agent that took these readings runs inside a packaged application (its process descends from
+  `Claude.exe` under `C:\Program Files\WindowsApps\`), and Windows keeps what such a process writes into `%APPDATA%` in
+  the package's own folder (`%LOCALAPPDATA%\Packages\<package>\LocalCache\Roaming`), where a process started through
+  `explorer.exe` does not look. Measured by E04-M02-S03's executor: a folder it made in `%APPDATA%` from its shell was
+  found by that shell, and a command file opened through `explorer.exe`, with the same `%APPDATA%` path, did not find
+  it; the folder was in the package's `LocalCache\Roaming`, beside a `git-graphical-standalone` folder last written on
+  2026-11-07. So the former folder the copy should have read existed only in the agent's view, and the starts through
+  Explorer had nothing to carry, while the starts from the agent's PowerShell shared its view. Both are inferences from
+  that measurement, as is that this folder is the one S05 read from: the starts themselves were not run again.
 
 ## What this slice did not do
 

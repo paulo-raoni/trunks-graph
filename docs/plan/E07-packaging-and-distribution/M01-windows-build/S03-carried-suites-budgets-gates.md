@@ -42,8 +42,8 @@ starts. It does not repeat work another process of the application did, so it is
 of asking git for the stash list. The `stashes` fixture read the same 7 in the case added to `budgets-git.spec.ts`.
 
 **Idle frames (C-51).** Twelve runs of the idle case at Base's logic, load sampled over each at 40.5 to 98.5 per cent:
-the callbacks registered were `requestAnimationFrame` 15, `setTimeout` 0, `setInterval` 0, `requestIdleCallback` 0 before
-the 2 000 ms idle window and the same after, in all twelve, all green. That establishes 15 as what the page has
+the callbacks registered were `requestAnimationFrame` 15, `setTimeout` 0, `setInterval` 0, `requestIdleCallback` 0
+before the 2 000 ms idle window and the same after, in all twelve, all green. That establishes 15 as what the page has
 registered at that point at this commit and that an idle window registers none, under heavy load. It does not establish
 why E04-M01-S12's second-session head read 14: that is a count from before this commit and the readings here cannot say
 what differed. The case holds equality across the window and no number.
@@ -65,9 +65,9 @@ not made independent of memory; the gate says so when it was read under pressure
 
 Each was planted, run red, removed and run green.
 
-- `ended` without `/t`: 2 of 3 cases of `profile.test.ts` red; `removeProfile` one attempt: 1 red. A first version of the
-  check passed against both: a new process does not hold its working directory the instant it exists, so the check now
-  waits for the child to say it started.
+- `ended` without `/t`: 2 of 3 cases of `profile.test.ts` red; `removeProfile` one attempt: 1 red. A first version of
+  the check passed against both: a new process does not hold its working directory the instant it exists, so the check
+  now waits for the child to say it started.
 - Canvas: the redraw counter not counting: the theme case timed out at 30 s on `Expected: > 0, Received: 0`.
 - Arrow at an edge: a `keydown` listener scrolling the list by 5 pixels: `Expected: 6850, Received: 6845`.
 - Crossing curve: the renderer's `bezierCurveTo` replaced by `lineTo` in `dist/` (not in `src/`): both golden cases
@@ -105,7 +105,8 @@ samples taken, every plant in `dist/` or in the copy's case file, never in `src/
 
 ## What the lane did not do
 
-S02 holds `details-kept.spec.ts`, `commit-details.spec.ts` and `file-actions.spec.ts`, which create their own temporary folders; this lane did not read or change how they remove them. No time limit was moved anywhere.
+S02 holds `details-kept.spec.ts`, `commit-details.spec.ts` and `file-actions.spec.ts`, which create their own temporary
+folders; this lane did not read or change how they remove them. No time limit was moved anywhere.
 
 ## Saturated load (C-11, C-50), measured
 
@@ -133,9 +134,9 @@ running out under load remains its reviewer's inference.
 
 ## Temporary folders (C-06), counted
 
-`git-graphical-standalone-*` folders in `%TEMP%` before and after one whole `npm run gates:e2e` (inside a full gates run),
-counted by name prefix: 99 before, 100 after. The one added is `unit-verified-d32b8ba407d1`, the unit gate's shared
-store for the recipe this slice changed, which is meant to stay. Counted by kind, nothing else moved: the leftover
-folders of earlier runs by other lanes and by this one (35 `kept`, 20 `trace`, 10 `own`, 9 `theme`, 4 `branches`,
-4 `profile`) are the same number after as before, so this run left none and removed none. Other agents were running on
-the machine, so a folder created and removed by them in between would not show.
+`git-graphical-standalone-*` folders in `%TEMP%` before and after one whole `npm run gates:e2e` (inside a full gates
+run), counted by name prefix: 99 before, 100 after. The one added is `unit-verified-d32b8ba407d1`, the unit gate's
+shared store for the recipe this slice changed, which is meant to stay. Counted by kind, nothing else moved: the
+leftover folders of earlier runs by other lanes and by this one (35 `kept`, 20 `trace`, 10 `own`, 9 `theme`, 4
+`branches`, 4 `profile`) are the same number after as before, so this run left none and removed none. Other agents were
+running on the machine, so a folder created and removed by them in between would not show.
