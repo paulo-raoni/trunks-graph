@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { spawn } from 'node:child_process';
 import type { ChildProcess, ChildProcessWithoutNullStreams } from 'node:child_process';
+import { win32 } from 'node:path';
 
 import { FailureKind } from '../contracts/index';
 import type { Result } from '../contracts/index';
@@ -152,21 +153,38 @@ function takeOutput(run: GitRun, state: RunState, child: ChildProcess, chunk: Ui
 }
 
 /**
+ * Where Windows keeps `taskkill`: the `System32` folder of the Windows directory
+ * `environment` names (`SystemRoot`, else `windir`), or `null` when it names none.
+ * Never a bare name looked up on `PATH`, where a folder listed ahead of the
+ * system's could hold another program of that name (E04-M02-S01, carried finding
+ * C-31).
+ */
+export function taskkillPath(environment: NodeJS.ProcessEnv): string | null {
+  const windows = environment['SystemRoot'] ?? environment['windir'];
+  if (windows === undefined || windows === '') {
+    return null;
+  }
+  return win32.join(windows, 'System32', 'taskkill.exe');
+}
+
+/**
  * End a git process and every process it started, when the run is ended.
  *
  * On Windows `ChildProcess.kill` ends only the process it is given. The program
  * `discoverGit` finds there is Git for Windows' `cmd\git.exe`, which starts the
  * `git.exe` that reads and waits for it, and both outlived the kill in the
  * reviewer's probes of 2026-11-22 (E07-M01 review round 04, finding B-05). So the
- * tree is ended with `taskkill /T /F`; if that cannot be run or fails, the process
- * itself is killed as before. Other platforms are unchanged.
+ * tree is ended with the system's `taskkill /T /F` ({@link taskkillPath}); if that
+ * cannot be found, cannot be run or fails, the process itself is killed as before
+ * (`./git-process-ending.spec.ts`). Other platforms are unchanged.
  */
 function endTree(child: ChildProcess): void {
-  if (process.platform !== 'win32' || child.pid === undefined) {
+  const taskkill = process.platform === 'win32' ? taskkillPath(process.env) : null;
+  if (taskkill === null || child.pid === undefined) {
     child.kill();
     return;
   }
-  const killer = spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
+  const killer = spawn(taskkill, ['/PID', String(child.pid), '/T', '/F'], {
     windowsHide: true,
     shell: false,
     stdio: 'ignore',
@@ -295,7 +313,12 @@ function watch(
   });
   const end = (): void => {
     state.ended = true;
-    endTree(child);
+    // Once git has exited, a program it started may still hold its output, and
+    // its process id is free for the system to give to another process: nothing
+    // is killed by that id then (E04-M02-S01, carried finding C-31).
+    if (child.exitCode === null && child.signalCode === null) {
+      endTree(child);
+    }
   };
   signal?.addEventListener('abort', end, { once: true });
   child.on('close', (code: number | null) => {
