@@ -23,8 +23,10 @@
 ; then started with --updated, which isUpdated reads): the new installer copies itself there
 ; after the old version is removed, and a folder removed in between buys nothing.
 ;
-; `gates:packaging` holds this file to exactly these keys: change one here and
-; change the gate's list with it.
+; `gates:packaging` holds every instruction line of each macro below to its own
+; list, whole and in order, and refuses any instruction outside the macros and
+; any character outside printable ASCII: change a line here and change the
+; gate's list with it.
 
 !macro customInstall
   WriteRegStr HKCU "Software\Classes\Directory\shell\TrunksGraph" "" "Open in Trunks Graph"
