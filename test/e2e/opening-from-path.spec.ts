@@ -1,14 +1,20 @@
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 import { FURTHER_PAGE_COMMITS } from '../../src/core/page/index';
 import type { GitGraphicalBridge } from '../../src/contracts/index';
-import { initScriptFirst } from './support/budgets';
-import { fixtureRoot, ownFixture, removeOwnFixtures, withOwnProfile } from './support/fixtures';
+import { fixtureRoot, removeOwnFixtures, withOwnProfile } from './support/fixtures';
+import {
+  EMPTY_WINDOW,
+  HOOK_ENDS,
+  processesNaming,
+  reading,
+  slowRepository,
+  watchedWindow,
+} from './support/opening-frames';
 
 /**
  * An open of a folder named on the command line, which is how the Explorer entry
@@ -17,21 +23,26 @@ import { fixtureRoot, ownFixture, removeOwnFixtures, withOwnProfile } from './su
  * C-19). The window's first frame shows the window with nothing open, and the
  * notice follows once that frame is on the screen (E04-M02-FIX-02).
  *
- * **What each frame showed is read in the page, frame by frame.** An init script
- * observes the document and, after every change, reads at the next animation
- * frame, before that frame is painted, whether the bar is there, whether the
+ * **What each frame showed is read in the page, frame by frame**, by the init
+ * script of `./support/opening-frames.ts`: after every change to the document it
+ * reads, in an animation-frame callback, whether the bar is there, whether the
  * notice is shown, which path the bar names, whether the empty state's message or
  * the failure page is shown, and how many rows are drawn. A case that only waited
- * for the first page would pass with a notice that never appeared, so the case
- * holds every frame from the first one that shows the bar to the first page. The script
- * is added to the application's context; {@link initScriptFirst} reloads a window
- * whose first document missed it, so the frames read are of a document it was in
- * from its start.
+ * for the first page would pass with a notice that never appeared, so the first
+ * case holds every frame from the first one that shows the bar to the first page.
+ * What the reader cannot tell is a change made after its read in the same frame:
+ * a card shown by an animation-frame callback registered after the reader's is
+ * painted in the frame the reader read without it (E04-M02's review round 02,
+ * finding B-03). **The frame the card is painted in is held by Chromium's own
+ * entries**: the first case requires the Element Timing entry of the card's folder
+ * name to be painted, and presented, strictly later than the first contentful
+ * paint, each time compared with the same time of the other. Whether a notice due
+ * after its open has ended is shown, and what Escape does before the notice, are
+ * the cases of `./opening-late-notice.spec.ts`.
  *
  * **A slow open is made, not waited for**, as in `./opening-notice.spec.ts`: the
- * repository's `core.fsmonitor` hook sleeps {@link HOOK_SECONDS} seconds inside
- * `git status`, the open's last git command, and each case waits for the hook to
- * be gone before it ends.
+ * repository's `core.fsmonitor` hook sleeps inside `git status`, the open's last
+ * git command, and each case waits for the hook to be gone before it ends.
  */
 
 test.describe.configure({ timeout: 240_000 });
@@ -39,121 +50,8 @@ test.describe.configure({ timeout: 240_000 });
 /** How long after a cancel the git of the open it cancelled may still be seen. */
 const ENDED_WITHIN = 5_000;
 
-/** How long the slow repository's hook sleeps. */
-const HOOK_SECONDS = 30;
-
-/** How long a case waits for what the slow repository's hook holds to end. */
-const HOOK_ENDS = (HOOK_SECONDS + 30) * 1_000;
-
 const NOTICE = '.opening';
 const PATH = '.bar__path';
-
-/** A repository whose open reads for {@link HOOK_SECONDS} seconds in `git status`. */
-function slowRepository(name = 'slow-open'): string {
-  const repository = ownFixture(name, 'linear', 5);
-  const hook = join(dirname(repository), 'sleeping-fsmonitor.sh');
-  writeFileSync(hook, `#!/bin/sh\nsleep ${String(HOOK_SECONDS)}\n`);
-  execFileSync('git', ['-C', repository, 'config', 'core.fsmonitor', hook.replaceAll('\\', '/')]);
-  return repository;
-}
-
-/** How many processes of `name` have a command line holding `text`. */
-function processesNaming(name: string, text: string): number {
-  const query =
-    `@(Get-CimInstance Win32_Process -Filter "Name='${name}'" | ` +
-    `Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:NAMING) }).Count`;
-  const output = execFileSync(
-    'powershell.exe',
-    ['-NoProfile', '-NonInteractive', '-Command', query],
-    { encoding: 'utf8', env: { ...process.env, NAMING: text }, windowsHide: true },
-  );
-  return Number(output.trim());
-}
-
-/** What a frame showed: read at the animation frame after a change, before it was painted. */
-interface Frame {
-  /** Whether the control bar was in the document. */
-  readonly bar: boolean;
-  /** Whether the notice of an open was shown. */
-  readonly notice: boolean;
-  /** What the bar said the open repository is. */
-  readonly path: string;
-  /** Whether the empty state's message was shown: the window with nothing open. */
-  readonly empty: boolean;
-  /** Whether the failure page was shown. */
-  readonly failure: boolean;
-  /** How many rows of a page were drawn. */
-  readonly rows: number;
-}
-
-/** The window started with no folder, as a frame before the notice must show it. */
-const EMPTY_WINDOW: Frame = {
-  bar: true,
-  notice: false,
-  path: 'No repository open',
-  empty: true,
-  failure: false,
-  rows: 0,
-};
-
-/** What the init script keeps in the page. */
-interface Frames {
-  /** Whether the script ran before the renderer published its view. */
-  readonly beforeRenderer: boolean;
-  readonly frames: Frame[];
-}
-
-/* --- What runs inside the page. `tsconfig.node.json` has no DOM library, so what
-   these touch is described here rather than borrowed. --- */
-
-interface Found {
-  readonly hidden: boolean;
-  readonly textContent: string | null;
-  readonly checkVisibility: () => boolean;
-}
-
-interface FrameScope {
-  frameReadings?: Frames;
-  readonly requestAnimationFrame: (callback: () => void) => number;
-  readonly MutationObserver: new (listener: () => void) => {
-    observe: (at: object, options: object) => void;
-  };
-  readonly document: {
-    readonly querySelector: (selector: string) => Found | null;
-    readonly querySelectorAll: (selector: string) => { readonly length: number };
-  };
-}
-
-/** The init script: read every frame that follows a change to the document. */
-function readFrames(): void {
-  const scope = globalThis as unknown as FrameScope;
-  const frames: Frame[] = [];
-  scope.frameReadings = { beforeRenderer: !('gitGraphicalView' in scope), frames };
-  const read = (): Frame => {
-    const path = scope.document.querySelector('.bar__path');
-    return {
-      bar: path !== null,
-      notice: scope.document.querySelector('.opening')?.hidden === false,
-      path: path?.textContent ?? '',
-      empty: scope.document.querySelector('.empty-state__message')?.checkVisibility() === true,
-      failure: scope.document.querySelector('.failure')?.hidden === false,
-      // The pool's slots that hold no row are hidden, and are in the document from the start.
-      rows: scope.document.querySelectorAll('.row:not([hidden])').length,
-    };
-  };
-  new scope.MutationObserver(() => {
-    scope.requestAnimationFrame(() => {
-      frames.push(read());
-    });
-  }).observe(scope.document, { subtree: true, childList: true, attributes: true });
-}
-
-/** Runs in the page: what the init script kept, or `null` before the renderer's view exists. */
-function framesRead(): Frames | null {
-  const scope = globalThis as unknown as FrameScope;
-  if (!('gitGraphicalView' in scope)) return null;
-  return scope.frameReadings ?? { beforeRenderer: false, frames: [] };
-}
 
 /** Runs in the page: one Load More over the bridge, and whether it was answered with a page. */
 async function loadMoreOnce(count: number): Promise<boolean> {
@@ -161,27 +59,33 @@ async function loadMoreOnce(count: number): Promise<boolean> {
   return (await bridge.loadMoreCommits({ count })).ok;
 }
 
-/** The first window, in a document {@link readFrames} was in from its start. */
-async function watchedWindow(application: ElectronApplication): Promise<Page> {
-  await application.context().addInitScript(readFrames);
-  const page = await application.firstWindow();
-  const read = async (): Promise<{
-    run: 'ran first' | 'did not run' | 'ran late or in part';
-    seen: string;
-  }> => {
-    await expect.poll(() => page.evaluate(framesRead).catch(() => null)).not.toBeNull();
-    const frames = await page.evaluate(framesRead);
-    const run =
-      frames?.beforeRenderer === true
-        ? 'ran first'
-        : frames?.frames.length === 0
-          ? 'did not run'
-          : 'ran late or in part';
-    return { run, seen: JSON.stringify(frames?.beforeRenderer) };
-  };
-  await initScriptFirst(page, readFrames, 'the frame reader', read);
-  await expect.poll(() => page.evaluate(framesRead).catch(() => null)).not.toBeNull();
-  return page;
+/**
+ * The card's folder name was first painted in a later frame than the first
+ * contentful paint, by Chromium's own entries: its paint time after that paint's
+ * paint time, and its presentation time after that paint's presentation time. A
+ * missing entry or time fails, and says which.
+ */
+async function expectCardAfterFirstFrame(page: Page): Promise<void> {
+  await expect
+    .poll(async () => (await reading(page)).card, {
+      message: "Chromium reported no Element Timing entry for the card's folder name",
+    })
+    .not.toBeNull();
+  const { card, contentful } = await reading(page);
+  const said = JSON.stringify({ card, contentful });
+  expect(contentful, `no first-contentful-paint entry: ${said}`).not.toBeNull();
+  for (const time of ['paintTime', 'presentationTime'] as const) {
+    const cardTime = card?.[time];
+    const firstTime = contentful?.[time];
+    expect(typeof cardTime, `the card's entry carries no ${time}: ${said}`).toBe('number');
+    expect(typeof firstTime, `the first contentful paint carries no ${time}: ${said}`).toBe(
+      'number',
+    );
+    expect(cardTime, `the card's ${time} is not after the first frame's: ${said}`).toBeGreaterThan(
+      firstTime ?? Number.POSITIVE_INFINITY,
+    );
+  }
+  process.stdout.write(`    the card and the first contentful paint, by Chromium: ${said}\n`);
 }
 
 /** The notice of `path`, as a person and a screen reader meet it. */
@@ -218,7 +122,7 @@ test('an open named on the command line shows the empty window, then its notice 
     await expect(page.locator(PATH)).toHaveText(slow, { timeout: HOOK_ENDS });
     await expect(page.locator(NOTICE)).toBeHidden();
     await expect(page.locator('.bar__open')).toBeEnabled();
-    const frames = (await page.evaluate(framesRead))?.frames ?? [];
+    const { frames } = await reading(page);
     const drawn = frames.filter((frame) => frame.bar);
     const said = JSON.stringify(drawn);
     const notice = drawn.findIndex((frame) => frame.notice);
@@ -234,6 +138,9 @@ test('an open named on the command line shows the empty window, then its notice 
       expect(frame, said).toEqual({ ...EMPTY_WINDOW, notice: true });
     }
     expect(drawn[first]?.notice, said).toBe(false);
+    // The reader cannot see a card drawn after its read in the frame it read, so
+    // the card's own frame is read from Chromium's entries (finding B-03).
+    await expectCardAfterFirstFrame(page);
   });
 });
 

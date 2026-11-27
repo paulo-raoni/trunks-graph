@@ -238,6 +238,42 @@ on the machine.
   launches. So the window now shows its first frame sooner, and the card about a third of a second after it; on Base
   the card arrived with the first frame. What the paired series of the budget gate read is under *Budgets*.
 
+**How it is held** (E04-M02-FIX-04, repairing finding B-03 of review round 02, with its C-21 and C-22). The frame
+reader of the end-to-end cases reads the document in its own animation-frame callback, so a card shown by a callback
+registered after the reader's is painted in the frame the reader read without it: the reviewer of round 02 read every
+case green with the notice made due one animation frame after the start, which put the card in the first frame.
+
+- **The card's frame.** The first case of `test/e2e/opening-from-path.spec.ts` also reads Chromium's Element Timing
+  entry for the card's folder name, its `elementtiming` attribute set by the case's init script, and requires its
+  paint time to be later than the first contentful paint's paint time, and its presentation time later than that
+  paint's presentation time. A missing entry or time fails the case.
+- **A notice due after its open ended.** A case of `test/e2e/opening-late-notice.spec.ts` holds every list of paint
+  entries back from the page's observers until the frame reader has read the open's page, and delivers them in the
+  task after that frame, so `afterFirstFrame` settles only after the open has ended. It requires that no frame shows
+  the notice, that the stage is not inert, and that the first contentful paint's entry was held and delivered after
+  the page's frame: the case depends on `afterFirstFrame` learning of the paint through an observer, and fails rather
+  than passes on nothing if that changes.
+- **Escape before the notice.** The other case of that file holds the entries the same way, opens the slow repository,
+  presses Escape once git is seen running and while no frame has shown the notice or the page, and requires the open
+  to draw its page in the end with no frame showing the notice and the stage not inert.
+
+This lane read them on 2026-11-27 in its worktree, each probe built with `npm run build` and run with both files, the
+load not sampled:
+
+- At the head, in the nine launches that printed the entries (five of a run of each case five times, and the green run
+  after each probe), the card was painted 33.1 to 415.5 ms after the first contentful paint and presented 32 to 432 ms
+  after it. Every launch of these cases was reloaded twice by `initScriptFirst` before the frames were read, at the
+  lane's Base as well, so these are readings of a reloaded window and do not compare with the table above.
+- With the notice made due one animation frame after the start, the first case was red at the new requirement: the
+  card's paint time and the first contentful paint's were both 44.2 ms, and both presentation times 60 ms. With no
+  wait at all, it was red at its first frame showing the notice.
+- With the guard of `connectOpenings` removed, both cases of the second file were red: a frame after the held entries
+  were delivered showed the notice over the drawn page. The first file stayed green.
+- With Escape acting before the notice is shown, the Escape case was red: the bar still named no repository when the
+  hook let git go, because the press had cancelled the open.
+- With the notice made due without `afterFirstFrame`, by either of the first two probes, both cases of the second file
+  were red where they require the first contentful paint to have been held.
+
 ## Budgets
 
 `npm run gates:budgets` was read as a paired series (`AGENTS.md` §11) on 2026-11-26 from 16:25 to 20:43, Base and head
@@ -308,10 +344,14 @@ failure kind of item 2, the head measured 41 117 and the budget had been moved t
 
 ## Tests
 
-- `test/e2e/opening-from-path.spec.ts`: every frame before the notice shows the empty window, the first frame among
-  them, and the notice appears before the first page and stays in every frame until that page, read frame by frame by
-  an init script; a cancel to the empty window with git ended; the failure page; a folder whose name holds `&`, `#`,
-  `%` and `+` named and opened whole. `test/e2e/opening-notice.spec.ts` loses its case for the old behaviour.
+- `test/e2e/opening-from-path.spec.ts`: every frame the frame reader reads before the notice shows the empty window, and
+  the notice appears before the first page and stays in every frame until that page; the card's folder name is first
+  painted, and presented, after the first contentful paint, by Chromium's own entries; a cancel to the empty window
+  with git ended; the failure page; a folder whose name holds `&`, `#`, `%` and `+` named and opened whole.
+  `test/e2e/opening-late-notice.spec.ts`, with the page's paint entries held until the open's page is drawn: a notice
+  due after its open has ended is never shown and leaves nothing inert, and an Escape before the notice leaves the open
+  to draw its page with nothing inert. The frame reader and the slow repository both files use are in
+  `test/e2e/support/opening-frames.ts`. `test/e2e/opening-notice.spec.ts` loses its case for the old behaviour.
 - `src/adapters/git-process-ending.spec.ts`: the system `taskkill`, both fallbacks, and no kill after exit.
 - `src/ui/status-text.test.ts`: git's own failure has a headline that names git, and a refusal's does not.
 - The failure kinds asserted in `src/core/parse/commit-details.test.ts`, `src/adapters/git-details.spec.ts`,
