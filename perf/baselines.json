@@ -150,10 +150,10 @@
     "unit": "bytes, the sum of the private bytes of every process of the application, 50000 commits loaded and painted, read from the operating system's process table once that sum has not fallen by 1 MB over 40 seconds with the same processes throughout, which was 97 to 124 seconds after the paint: the median of five runs on 2026-10-03, which read 154775552 to 161611776 (147.6 to 154.1 MiB); with four runs of a second session that day the nine readings span the same range, the largest 1.029 times their median, beside a tolerance of 1.1; the ceiling is ADR-0002 decision 6's 400 MB in SI megabytes, counted in private bytes by the owner's ruling of 2026-10-03"
   },
   "idleResidentRatio": {
-    "baseline": 1.002,
+    "baseline": 0.996,
     "ceiling": 1.02,
     "tolerance": 1.1,
-    "unit": "times the resident memory at the reading that met the settling rule of privateBytesAt50000, five real idle minutes after it: the median of five runs by E01-M01-FIX-28 on 2026-10-03, which read 0.853 to 1.006, the lowest in a run whose working sets fell by 58.7 MiB while its private bytes rose by 0.2 MiB, the operating system taking resident pages back by that lane's inference; the ceiling is the strict limit, as it was"
+    "unit": "times the private bytes, summed over every process, at the reading that met the settling rule of privateBytesAt50000, five real idle minutes after it (the key keeps its old name): the median of five runs of the unchanged product by E04-M02-S03 on 2026-11-26, which read 0.993 to 1.001, beside fifteen Base readings of 0.991 to 1.003 derived from the sums the case prints to 0.1 MiB; held on working sets until then, which Windows trimmed with under 1.1 GB free, so that fifteen Base readings of the working-set ratio spread over 0.238 to 5.355 and a planted growth of 48 to 70 MiB read green beside them, where its private ratio read 1.223 to 1.343 in ten readings; the ceiling is the strict limit, as it was"
   },
   "idleCpuPerCent": {
     "baseline": 0.063,
