@@ -804,7 +804,8 @@ Sentences, test hygiene and process:
 32. The builds name GitHub, Inc. as their company and copyright. `package.json` names no author, and the Electron
     executable they are built from carries "GitHub, Inc." in both fields (the orchestrator read it from
     `node_modules/electron/dist/electron.exe` on 2026-11-25). The owner ruled on 2026-11-26 that the company and
-    the publisher read Trunks Graph, and the copyright reads "Copyright © 2026 Paulo Raoni", as the licence does.
+    the publisher read Trunks Graph, and the copyright reads "Copyright © 2026 Paulo Raoni" (`LICENSE` writes "(c)" in place of the sign, as E04-M02's review
+    round 01 read).
     This replaces the owner's first answer of 2026-11-25, which named Paulo Raoni in all three.
 
 ### What shapes the plan rather than the code
