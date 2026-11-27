@@ -214,7 +214,8 @@ noticed.
 `npm run gates:budgets` was read as a paired series (`AGENTS.md` §11) on 2026-11-26 from 16:25 to 20:43, Base and head
 alternating, Base first, five readings each, by a script that ran the whole gate in each tree and sampled the load of
 everything outside its own process tree every 2 to 3 s. The head was this lane's branch before the task's revision
-removed the failure kind of item 2: its product code was that of `de6764d` in every head reading, and the case of
+removed the failure kind of item 2: its product code was that of `331124c` (`de6764d` before the commits were replaced
+with tree-identical ones whose only change is one subject) in every head reading, and the case of
 item 5 was rewritten before the fifth. What that undo changes is the kind of three failures no budget case meets. The
 machine was never free: the load averaged 68 to 89 % through each reading, and this lane's own gate and measurement runs were among it during
 most of the series.
