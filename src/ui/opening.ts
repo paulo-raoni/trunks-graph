@@ -1,10 +1,12 @@
 import type { Result } from '../contracts/index';
+import { STARTUP_PATH_PARAMETER } from '../contracts/ipc';
 
 /**
  * What the window shows while a repository opens, and the open's own life: from
  * the moment a folder is chosen until its page is drawn, its failure shown, or a
  * person cancels it (E07-M01-S06). An open of a folder named on the command line
- * has the same life and shows no notice ({@link Open}).
+ * has the same life and the same notice, shown from the window's first frame
+ * (E04-M02-S01).
  *
  * Before this, the only sign of an open was the Open Repository control turning
  * into a disabled *Opening…*, while the window went on showing the repository
@@ -21,6 +23,16 @@ import type { Result } from '../contracts/index';
  * Everything is built from elements and `textContent`, never from a markup
  * string, so a folder's name cannot be interpreted as markup.
  */
+
+/**
+ * The folder the application was started with, which the main process put in the
+ * page's address (`STARTUP_PATH_PARAMETER`, `src/app/window.ts`), or `null` when
+ * it was given none. Read as the page's script starts, so its open's notice can be
+ * in the window's first frame.
+ */
+export function startupPath(): string | null {
+  return new URLSearchParams(window.location.search).get(STARTUP_PATH_PARAMETER);
+}
 
 /** What the card says above the folder's name. */
 const OPENING_LABEL = 'Opening repository';
@@ -173,21 +185,10 @@ export type Answer = <T>(request: Promise<T>) => Promise<T>;
 /**
  * Open `path`: show its notice, ending any open still in progress, run `work`,
  * which asks for the open's replies through `answer`, and take the notice away
- * when `work` is done, if it is still this open's.
- *
- * With `withNotice` false the open is the same in every way but one: it shows no
- * notice, so nothing offers to cancel it. That is the open of a folder named on
- * the command line, which the window shows as it did before this slice: a
- * notice drawn during it left the processes of the application holding more
- * memory once the first page was drawn, which the memory budget, opening its
- * repository that way, reads (E07-M01-S06's slice document, *An open named on
- * the command line*).
+ * when `work` is done, if it is still this open's. The notice is shown in the
+ * task of the call, before anything is awaited.
  */
-export type Open = (
-  path: string,
-  withNotice: boolean,
-  work: (answer: Answer) => Promise<void>,
-) => Promise<void>;
+export type Open = (path: string, work: (answer: Answer) => Promise<void>) => Promise<void>;
 
 /**
  * What ends an open's work at the {@link Answer} it waits on, once the open is
@@ -215,7 +216,7 @@ export function connectOpenings(
     shell.hideOpening();
     keeping(window.gitGraphical.cancelOpen());
   });
-  return async (path, withNotice, work): Promise<void> => {
+  return async (path, work): Promise<void> => {
     current?.end();
     let end = (): void => undefined;
     const ended = new Promise<never>((_resolve, reject) => {
@@ -227,9 +228,7 @@ export function connectOpenings(
     void ended.catch(() => undefined);
     const mine = { end };
     current = mine;
-    if (withNotice) {
-      shell.showOpening(path);
-    }
+    shell.showOpening(path);
     try {
       await work(async (request) => {
         const reply = await Promise.race([request, ended]);
@@ -245,9 +244,7 @@ export function connectOpenings(
     } finally {
       if (current === mine) {
         current = null;
-        if (withNotice) {
-          shell.hideOpening();
-        }
+        shell.hideOpening();
       }
     }
   };
