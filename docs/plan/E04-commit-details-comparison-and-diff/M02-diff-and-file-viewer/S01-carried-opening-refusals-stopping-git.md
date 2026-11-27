@@ -28,8 +28,8 @@ notice*, below, has what replaced it and what it measured.
   open was asked.
 - **A cancel** leaves the window as it is when started with no folder: the empty screen, *No repository open* in the
   bar, Open Repository at rest, Refresh disabled, and a Load More over the bridge answered with a failure.
-- `repository:startup` and its handler are unchanged and still answer the folder; the page no longer asks it. Removing
-  them would change `src/contracts/bridge.ts`, which this slice may not touch.
+- `repository:startup` and its handler are unchanged and still answer the folder; the page no longer asks it. They
+  were kept because removing them was not asked of this slice.
 - There is no single-instance lock and no handler for a second folder while running (read from `src/app/main.ts`), and
   none was built.
 
@@ -306,8 +306,9 @@ failure kind of item 2, the head measured 41 117 and the budget had been moved t
 
 ## Tests
 
-- `test/e2e/opening-from-path.spec.ts`: the notice from the first frame to the first page, read frame by frame by an
-  init script; a cancel to the empty window with git ended; the failure page; a folder whose name holds `&`, `#`,
+- `test/e2e/opening-from-path.spec.ts`: every frame before the notice shows the empty window, the first frame among
+  them, and the notice appears before the first page and stays in every frame until that page, read frame by frame by
+  an init script; a cancel to the empty window with git ended; the failure page; a folder whose name holds `&`, `#`,
   `%` and `+` named and opened whole. `test/e2e/opening-notice.spec.ts` loses its case for the old behaviour.
 - `src/adapters/git-process-ending.spec.ts`: the system `taskkill`, both fallbacks, and no kill after exit.
 - `src/ui/status-text.test.ts`: git's own failure has a headline that names git, and a refusal's does not.
