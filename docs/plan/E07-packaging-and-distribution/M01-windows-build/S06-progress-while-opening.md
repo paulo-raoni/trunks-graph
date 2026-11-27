@@ -18,8 +18,9 @@ this is behaviour of Git Graph (`docs/PLAN.md` §2).
 - **Placed and sized as measured** on 2026-11-21 with the built application in an 1100 by 700 window over the
   50 000-commit repository: the card was 423 by 135 pixels at 338, 304, inside the area under the bar at 0, 42,
   1100 by 658. The veil is the window's own background at 72 % opacity, read back as `color(srgb 1 1 1 / 0.72)`
-  in the light scheme and `color(srgb 0.121569 0.121569 0.121569 / 0.72)` in the dark one; the card uses the raised surface and line
-  colours every other panel uses. Screenshots of both schemes were taken and looked at, and are not committed.
+  in the light scheme and `color(srgb 0.121569 0.121569 0.121569 / 0.72)` in the dark one; the card uses the
+  raised surface and line colours every other panel uses. Screenshots of both schemes were taken and looked at,
+  and are not committed.
 - **The previous graph stays, dimmed and inert**, and the bar's path is dimmed to half opacity. It stays so
   that a cancel puts back exactly what a person saw: nothing in the view is changed before the task that draws a
   reply, so a cancel finds it at the same scroll and with the same details open (read from the code; the
@@ -57,8 +58,9 @@ this is behaviour of Git Graph (`docs/PLAN.md` §2).
 4. **git is ended, not left to finish.** A read is run inside `endedBy` of `src/adapters/git-process.ts`, which
    carries an abort signal through every `await` to each git process the read starts, and ends each when the
    signal aborts (on Windows the whole process tree, with `taskkill /T /F`; elsewhere `ChildProcess.kill`); one
-   not started yet is never started, and an ended run hands its output handler nothing more (E07-M01-FIX-04). The page adapter and the port take no signal, and are
-   outside this slice; the carried signal reaches them without changing either.
+   not started yet is never started, and an ended run hands its output handler nothing more (E07-M01-FIX-04).
+   The page adapter and the port take no signal, and are outside this slice; the carried signal reaches them
+   without changing either.
 
 **Why ended rather than discarded.** A person cancels an open because it is slow, and the measurements below
 put almost all of a slow open in git. A discarded read runs to its end anyway: 3.3 to 6.7 s of `git log` on the
@@ -186,8 +188,8 @@ this measurement can tell from the load's noise.
 - **git is started five times, one process after another.** The gaps between the five came to 1.2 to 2.7 s, and
   0.2 to 0.6 s passed before the first started, after the first open of a window. Started the way `runGit`
   starts it, `git --version` took a median of 377 ms through `cmd\git.exe` and 282 ms through the `git.exe` it
-  starts, ten runs each with the whole machine at about 88 %: the program discovery finds on a person's `PATH` adds a second
-  process to every git command.
+  starts, ten runs each with the whole machine at about 88 %: the program discovery finds on a person's `PATH`
+  adds a second process to every git command.
 - **The rest is small.** From the last git process's exit to the reply drawn, 18 to 119 ms; from drawn to
   painted, 21 to 96 ms.
 

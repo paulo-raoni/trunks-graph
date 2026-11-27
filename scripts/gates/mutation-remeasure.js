@@ -266,7 +266,7 @@ const MEMORY_SAMPLE_MILLISECONDS = 1000;
 
 /**
  * Free memory, in MiB, under which a second run is said to have been read under
- * memory pressure. **A choice, not a measured boundary.** E04-M01-S03 measured, on
+ * memory pressure. **A choice, not a measured boundary.** E07-M01-S03 measured, on
  * 2026-11-17, that the mutant of `hash-index.ts` 120:7 takes whatever memory is
  * free: with 2 230 MiB free at the start of its run the lowest free memory it
  * left was 666 MiB at 21 s, where the run was stopped by the measurement's own

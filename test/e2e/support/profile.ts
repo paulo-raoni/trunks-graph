@@ -83,6 +83,7 @@ export async function removeProfile(directory: string, within = FREE_WAIT_MS): P
   for (;;) {
     try {
       rmSync(directory, { recursive: true, force: true });
+      leftAtExit.delete(directory);
       return;
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
@@ -95,6 +96,73 @@ export async function removeProfile(directory: string, within = FREE_WAIT_MS): P
 const trackedProcesses: ChildProcess[] = [];
 const trackedDirectories: string[] = [];
 
+/**
+ * Every user-data directory a launch made that no {@link removeProfile} has removed yet,
+ * with the process launched on it once there is one.
+ *
+ * **Why the removal does not rest on the case alone** (E07-M01's review, C-23). A case that
+ * runs out of its time never reaches the `finally` that removes its directory: Playwright
+ * fails it, stops the worker the case ran in, and the body's promise is left unsettled.
+ * E04-M02-S03 planted a case that waits for ever under `withOwnProfile` and one under
+ * `launchBudgeted`, each with a 20 s limit, on 2026-11-26: each left its directory in the
+ * system's temporary directory with 16 entries, the application's whole profile. A case that
+ * runs out while its application is still starting leaves the directory before anything is
+ * written into it, empty: an inference from the order, the directory being made before the
+ * launch. So a directory is remembered here as it is made, and whatever is still remembered
+ * when the worker's process exits is removed then ({@link removeLeftAtExit}).
+ */
+const leftAtExit = new Map<string, ChildProcess | undefined>();
+
+/** Remember `directory`, just made for a launch, until it is removed; return it. */
+export function madeProfile(directory: string): string {
+  leftAtExit.set(directory, undefined);
+  return directory;
+}
+
+/** Remember `child` as the process launched on `directory`, made by {@link madeProfile}. */
+export function launchedOn(directory: string, child: ChildProcess): void {
+  if (leftAtExit.has(directory)) leftAtExit.set(directory, child);
+}
+
+/**
+ * {@link removeProfile} without returning to the event loop, which an exit handler cannot
+ * do: the pause between two attempts blocks. A directory that still cannot be removed is said
+ * on the standard error, because an exit handler cannot fail.
+ */
+function removeNow(directory: string): void {
+  const until = Date.now() + FREE_WAIT_MS;
+  for (;;) {
+    try {
+      rmSync(directory, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === undefined || !HELD.has(code) || Date.now() > until) {
+        process.stderr.write(`could not remove ${directory} at exit: ${String(error)}\n`);
+        return;
+      }
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RETRY_MS);
+  }
+}
+
+/**
+ * Runs as the process exits: stop every process still running that was launched on a
+ * remembered directory or handed to {@link tracked}, then remove every directory still
+ * remembered.
+ */
+function removeLeftAtExit(): void {
+  for (const child of [...leftAtExit.values(), ...trackedProcesses]) {
+    if (child !== undefined && child.exitCode === null && child.signalCode === null) {
+      stopTree(child);
+    }
+  }
+  for (const directory of leftAtExit.keys()) removeNow(directory);
+  leftAtExit.clear();
+}
+
+process.once('exit', removeLeftAtExit);
+
 /** Remember `child` for {@link settleTracked}, and return it. */
 export function tracked(child: ChildProcess): ChildProcess {
   trackedProcesses.push(child);
@@ -104,7 +172,7 @@ export function tracked(child: ChildProcess): ChildProcess {
 /** Remember `directory` for {@link settleTracked}, and return it. */
 export function trackedDirectory(directory: string): string {
   trackedDirectories.push(directory);
-  return directory;
+  return madeProfile(directory);
 }
 
 /**

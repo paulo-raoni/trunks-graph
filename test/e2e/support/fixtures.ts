@@ -9,7 +9,7 @@ import type { ElectronApplication } from '@playwright/test';
 
 import { generateRepository, readSpecification } from '../../fixtures/generate';
 import { removeDirectory, removeOldStores, verifiedCopy } from '../../fixtures/shared-store';
-import { ended, removeProfile } from './profile';
+import { ended, launchedOn, madeProfile, removeProfile } from './profile';
 
 export { ended };
 
@@ -192,7 +192,7 @@ export async function withOwnProfile<T>(
   body: (application: ElectronApplication) => Promise<T>,
 ): Promise<T> {
   const { _electron: electron } = await import('@playwright/test');
-  const home = mkdtempSync(join(tmpdir(), 'git-graphical-standalone-profile-'));
+  const home = madeProfile(mkdtempSync(join(tmpdir(), 'git-graphical-standalone-profile-')));
   let child: ChildProcess | undefined;
   try {
     launch.prepare?.(home);
@@ -205,6 +205,7 @@ export async function withOwnProfile<T>(
     // Taken before the close, because `process()` reaches through a connection
     // that closing tears down.
     child = application.process();
+    launchedOn(home, child);
     try {
       await application.evaluate(holdMessageBoxes);
       const value = await body(application);

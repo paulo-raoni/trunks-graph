@@ -42,8 +42,8 @@ starts. It does not repeat work another process of the application did, so it is
 of asking git for the stash list. The `stashes` fixture read the same 7 in the case added to `budgets-git.spec.ts`.
 
 **Idle frames (C-51).** Twelve runs of the idle case at Base's logic, load sampled over each at 40.5 to 98.5 per cent:
-the callbacks registered were `requestAnimationFrame` 15, `setTimeout` 0, `setInterval` 0, `requestIdleCallback` 0 before
-the 2 000 ms idle window and the same after, in all twelve, all green. That establishes 15 as what the page has
+the callbacks registered were `requestAnimationFrame` 15, `setTimeout` 0, `setInterval` 0, `requestIdleCallback` 0
+before the 2 000 ms idle window and the same after, in all twelve, all green. That establishes 15 as what the page has
 registered at that point at this commit and that an idle window registers none, under heavy load. It does not establish
 why E04-M01-S12's second-session head read 14: that is a count from before this commit and the readings here cannot say
 what differed. The case holds equality across the window and no number.
@@ -65,9 +65,9 @@ not made independent of memory; the gate says so when it was read under pressure
 
 Each was planted, run red, removed and run green.
 
-- `ended` without `/t`: 2 of 3 cases of `profile.test.ts` red; `removeProfile` one attempt: 1 red. A first version of the
-  check passed against both: a new process does not hold its working directory the instant it exists, so the check now
-  waits for the child to say it started.
+- `ended` without `/t`: 2 of 3 cases of `profile.test.ts` red; `removeProfile` one attempt: 1 red. A first version of
+  the check passed against both: a new process does not hold its working directory the instant it exists, so the check
+  now waits for the child to say it started.
 - Canvas: the redraw counter not counting: the theme case timed out at 30 s on `Expected: > 0, Received: 0`.
 - Arrow at an edge: a `keydown` listener scrolling the list by 5 pixels: `Expected: 6850, Received: 6845`.
 - Crossing curve: the renderer's `bezierCurveTo` replaced by `lineTo` in `dist/` (not in `src/`): both golden cases
@@ -84,9 +84,29 @@ Each was planted, run red, removed and run green.
   discarded (reference percentile 6.5, 6.3 and 7.4 ms against 4) and the case failed with *no reading was kept*. The
   green of a kept reading is in the audit if the machine allowed one.
 
+**Two of these probes stopped short, re-run in full by E04-M02-S03 on 2026-11-26** (E07-M01's review, C-05). The
+review file that named the two was deleted at the promotion of v0.4.0; they are taken to be the canvas and the scrolled
+budget, the two above that do not show the case doing what the finding asked of it, which is that slice's inference.
+Both were run in a copy of E04-M02-S03's head, on a machine other projects held at 100 per cent processor load in the
+samples taken, every plant in `dist/` or in the copy's case file, never in `src/`.
+
+- Canvas (C-16 of E04-M01): the finding is a repaint asked for through a timer. The graph's repaint after a scroll was
+  planted to be asked for through `setInterval` (60 ms, once) in place of an animation frame. With the case's wait put
+  back to what it was before this slice (`wakeupsSettled` alone), it went red: `Expected: > 0, Received: 0`, the
+  repaint not yet counted. With the wait this slice wrote, it passed (50.2 s), and without the plant it passed
+  (39.0 s). In all three the case's first-page wait was given no limit of its own in the copy, because at that load the
+  10 s wait at its line 232 ran out first in two earlier attempts.
+- Scrolled budget (C-09 of E04-M01): read again, all three readings were discarded (reference percentiles 10.9, 8.8 and
+  8.5 ms against 4) and the case failed with *no reading was kept*, as above. With the bound raised to 20 ms in the
+  copy, its first reading was kept (10.1 ms) and held: two of its three verdicts read `ok` and the longest frame read
+  26.1 ms, red against its absolute limit, a reading of the loaded machine (C-13 of E07-M01, carried). So the case holds
+  the first kept reading as written; a green kept reading at the real bound needs a quieter machine than any this slice
+  met, and was not seen.
+
 ## What the lane did not do
 
-S02 holds `details-kept.spec.ts`, `commit-details.spec.ts` and `file-actions.spec.ts`, which create their own temporary folders; this lane did not read or change how they remove them. No time limit was moved anywhere.
+S02 holds `details-kept.spec.ts`, `commit-details.spec.ts` and `file-actions.spec.ts`, which create their own temporary
+folders; this lane did not read or change how they remove them. No time limit was moved anywhere.
 
 ## Saturated load (C-11, C-50), measured
 
@@ -102,11 +122,21 @@ waited on at 30 s in E04-M01's round 02 is not recoverable from this tree. The f
 longer have a limit of their own. That a run which went red at 10 s in round 13 would now pass is **not shown**: this
 run did not reproduce a failure at either Base or head.
 
+**Reproduced by E04-M02-S03 on 2026-11-26** (E07-M01's review, C-06), not by load but by a first page made late on
+purpose: in a copy of that lane's head, the utility process's `openRepository` in `dist/repository.cjs` (not `src/`)
+was made to wait 12 s before reading. With the first-page waits given back their old limit (`expect`'s default of
+10 s), `selection-kept.spec.ts`'s *survive a restart* case went red at that wait (its line 154) and
+`branches-dropdown.spec.ts`'s *the bar shows Branches* case at its line 123. With the waits as this slice wrote them
+(no limit of their own), both passed, the first with only the first open of each launch made late, because an open with
+a branch selection, made late too, ran out a different wait of 10 s. Without the delay, both passed. So the old wait
+does run out when a first page takes longer than 10 s, and the present one does not; that round 13's red was this wait
+running out under load remains its reviewer's inference.
+
 ## Temporary folders (C-06), counted
 
-`git-graphical-standalone-*` folders in `%TEMP%` before and after one whole `npm run gates:e2e` (inside a full gates run),
-counted by name prefix: 99 before, 100 after. The one added is `unit-verified-d32b8ba407d1`, the unit gate's shared
-store for the recipe this slice changed, which is meant to stay. Counted by kind, nothing else moved: the leftover
-folders of earlier runs by other lanes and by this one (35 `kept`, 20 `trace`, 10 `own`, 9 `theme`, 4 `branches`,
-4 `profile`) are the same number after as before, so this run left none and removed none. Other agents were running on
-the machine, so a folder created and removed by them in between would not show.
+`git-graphical-standalone-*` folders in `%TEMP%` before and after one whole `npm run gates:e2e` (inside a full gates
+run), counted by name prefix: 99 before, 100 after. The one added is `unit-verified-d32b8ba407d1`, the unit gate's
+shared store for the recipe this slice changed, which is meant to stay. Counted by kind, nothing else moved: the
+leftover folders of earlier runs by other lanes and by this one (35 `kept`, 20 `trace`, 10 `own`, 9 `theme`, 4
+`branches`, 4 `profile`) are the same number after as before, so this run left none and removed none. Other agents were
+running on the machine, so a folder created and removed by them in between would not show.
