@@ -37,17 +37,18 @@ export function startupPath(): string | null {
 /**
  * Settles inside the animation frame after Chromium reports the window's first
  * contentful paint (`first-contentful-paint`), whose entry carries the time that
- * frame was presented. In every launch E04-M02-FIX-02 measured, the report came
- * after that presentation time, so the frame was on the screen before anything
- * this starts was drawn.
+ * frame was presented. In the nine launches E04-M02-FIX-02 read of this design,
+ * the notice that waits for it was shown 14 to 38 ms after that presentation time,
+ * so the frame was on the screen before the notice was drawn. That Chromium always
+ * reports the paint after its presentation is an inference from those nine.
  *
  * The notice of an open named on the command line waits for this (E04-M02-FIX-02).
  * Drawn in the window's first frame, the card delayed that frame's presentation by
  * about 240 ms, so every start from Explorer showed its window that much later
  * (E04-M02's review round 01, finding B-02). Two animation frames are not enough:
- * the card's frame was then presented together with the first in some of that
- * lane's launches, and the first frame waited for it (both measured in E04-M02-S01's
- * slice document, *The first frame and the notice*).
+ * in two of the six launches E04-M02-FIX-02 read of that design, the card's frame
+ * was presented together with the first. The readings of both, this design's and
+ * that one's, are in E04-M02-S01's slice document, *The first frame and the notice*.
  *
  * It settles inside a frame callback, so what its continuation does is in that
  * frame: no task, such as an open's reply, can come between the two.
