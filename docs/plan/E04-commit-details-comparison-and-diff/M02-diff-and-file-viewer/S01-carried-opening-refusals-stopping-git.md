@@ -28,8 +28,8 @@ notice*, below, has what replaced it and what it measured.
   open was asked.
 - **A cancel** leaves the window as it is when started with no folder: the empty screen, *No repository open* in the
   bar, Open Repository at rest, Refresh disabled, and a Load More over the bridge answered with a failure.
-- `repository:startup` and its handler are unchanged and still answer the folder; the page no longer asks it. Removing
-  them would change `src/contracts/bridge.ts`, which this slice may not touch.
+- `repository:startup` and its handler are unchanged and still answer the folder; the page no longer asks it. They
+  were kept because removing them was not asked of this slice.
 - There is no single-instance lock and no handler for a second folder while running (read from `src/app/main.ts`), and
   none was built.
 
@@ -43,9 +43,9 @@ and Open Repository back at rest, was recorded 3.0 s after the first frame. The 
 frame's size, 20 477 to 20 530 bytes against 14 410 for the empty one, and the first and last of them were viewed and
 showed the card. Chromium's own entry for that launch put the first frame's presentation 27 ms before the first frame
 recorded. The same script on Base (this slice's head before the repair) recorded the card in its first frame. One
-launch each; the frames are not committed. Cancel, Escape and the live region were looked at by this slice on 2026-11-26 with the card in
-the first frame; the repair changes when the card is first shown and nothing in it, and the end-to-end cases of
-`test/e2e/opening-from-path.spec.ts` still drive all three.
+launch each; the frames are not committed. Cancel, Escape and the live region were looked at by this slice on 2026-11-26
+with the card in the first frame; the repair changes when the card is first shown and nothing in it, and the end-to-end
+cases of `test/e2e/opening-from-path.spec.ts` still drive all three.
 
 ## Refusals are not git's failures (C-03)
 
@@ -122,13 +122,14 @@ open's answer 24 184 to 25 252 ms after Escape.
 ## Ten cancelled opens (C-20)
 
 Measured on 2026-11-26 with `test/e2e/budgets-cancel-memory.spec.ts`, run in a copy of the head commit's files,
-built, and once by the paired budgets series at the head (its last reading). Each launch started with the 50 000-commit repository on its command line and waited for its first page. Then
-it opened the same repository again ten times through Open Repository. For a cancelled open, the open's handler in the
-main process held its reply once the utility process had answered it, so the read had finished and put its state in
-place; Escape was pressed, the window showed the first repository again, and the reply was released and dropped. For
-a completed open, nothing was held. Then the utility process's private bytes were read once the sum over every process
-had stopped falling (the rule of `test/e2e/budgets-memory.spec.ts`: a 40 s window, falls under 1 MB, 2 s pauses, a
-180 s cap). Memory is not a wall-clock reading; the load was not sampled.
+built, and once by the paired budgets series at the head (its last reading). Each launch started with the 50 000-commit
+repository on its command line and waited for its first page. Then it opened the same repository again ten times through
+Open Repository. For a cancelled open, the open's handler in the main process held its reply once the utility process
+had answered it, so the read had finished and put its state in place; Escape was pressed, the window showed the first
+repository again, and the reply was released and dropped. For a completed open, nothing was held. Then the utility
+process's private bytes were read once the sum over every process had stopped falling (the rule of
+`test/e2e/budgets-memory.spec.ts`: a 40 s window, falls under 1 MB, 2 s pauses, a 180 s cap). Memory is not a wall-clock
+reading; the load was not sampled.
 
 | ten opens | the utility process, each launch | every process |
 | --- | --- | --- |
@@ -152,7 +153,8 @@ of ten completed ones 22.7 to 27.3. The task's revision named the sequence above
 
 **Not resolvable at this machine's noise; neither suspect shows a cost near 0.1 s, and the cause was not found.** Each
 suspect was measured on its own on 2026-11-26, with the load of everything outside the measuring script's process tree
-sampled every 2 to 3 s (`AGENTS.md` §11). The machine was never free: the average load through each reading was 64 to 97 %.
+sampled every 2 to 3 s (`AGENTS.md` §11). The machine was never free: the average load through each reading was 64 to
+97 %.
 
 - **The per-run `AsyncLocalStorage` scope** of `src/adapters/git-process.ts`, on and off over the same runs. A script
   timed 2 000 opens of five awaited runs, each run settling after twenty turns of the event loop, with the scope and
@@ -244,8 +246,8 @@ everything outside its own process tree every 2 to 3 s. The head was this lane's
 removed the failure kind of item 2: its product code was that of `331124c` (`de6764d` before the commits were replaced
 with tree-identical ones whose only change is one subject) in every head reading, and the case of
 item 5 was rewritten before the fifth. What that undo changes is the kind of three failures no budget case meets. The
-machine was never free: the load averaged 68 to 89 % through each reading, and this lane's own gate and measurement runs were among it during
-most of the series.
+machine was never free: the load averaged 68 to 89 % through each reading, and this lane's own gate and measurement runs
+were among it during most of the series.
 
 | verdict | Base, five readings | head, five readings | paired |
 | --- | --- | --- | --- |
@@ -283,11 +285,11 @@ most of the series.
 
   The head's single launches read 52 to 126 ms over both cases, against 258 to 460 at Base. Every other verdict of the
   gate was green by the paired rule, the scrolled case's on its printed timings, as every one of its readings was
-  discarded against its reference bound in both trees. The load of everything outside each reading's own process tree, sampled about
-  every 1.5 s, averaged 81.4 % in the first Base reading (another project's mutation run, and E04-M02-FIX-01's own
-  processes in 72 of its samples), 43.3, 22.7 and 28.9 % in the next three, and 10.4 to 15.5 % in the last six; a few
-  samples over 100 %, which a processor share cannot be, were set aside (10 in the first reading, none after the
-  fourth).
+  discarded against its reference bound in both trees. The load of everything outside each reading's own process tree,
+  sampled about every 1.5 s, averaged 81.4 % in the first Base reading (another project's mutation run, and
+  E04-M02-FIX-01's own processes in 72 of its samples), 43.3, 22.7 and 28.9 % in the next three, and 10.4 to 15.5 % in
+  the last six; a few samples over 100 %, which a processor share cannot be, were set aside (10 in the first reading,
+  none after the fourth).
 - The memory verdict was green, so the transient probe of item 1, the same series with the notice not shown, was not
   needed and was not run.
 
@@ -306,16 +308,17 @@ failure kind of item 2, the head measured 41 117 and the budget had been moved t
 
 ## Tests
 
-- `test/e2e/opening-from-path.spec.ts`: the notice from the first frame to the first page, read frame by frame by an
-  init script; a cancel to the empty window with git ended; the failure page; a folder whose name holds `&`, `#`,
+- `test/e2e/opening-from-path.spec.ts`: every frame before the notice shows the empty window, the first frame among
+  them, and the notice appears before the first page and stays in every frame until that page, read frame by frame by
+  an init script; a cancel to the empty window with git ended; the failure page; a folder whose name holds `&`, `#`,
   `%` and `+` named and opened whole. `test/e2e/opening-notice.spec.ts` loses its case for the old behaviour.
 - `src/adapters/git-process-ending.spec.ts`: the system `taskkill`, both fallbacks, and no kill after exit.
 - `src/ui/status-text.test.ts`: git's own failure has a headline that names git, and a refusal's does not.
 - The failure kinds asserted in `src/core/parse/commit-details.test.ts`, `src/adapters/git-details.spec.ts`,
   `src/adapters/git-file-place.spec.ts`, `test/e2e/commit-details.spec.ts`, `test/e2e/file-actions.spec.ts` and
   `test/e2e/file-actions-guards.spec.ts`.
-- `test/e2e/budgets-cancel-memory.spec.ts` (`@budgets`): ten opens cancelled after their read against ten completed (*Ten
-  cancelled opens*).
+- `test/e2e/budgets-cancel-memory.spec.ts` (`@budgets`): ten opens cancelled after their read against ten completed
+  (*Ten cancelled opens*).
 - `scripts/gates/mutation-survivors.json`: the name of the startup parameter, `STARTUP_PATH_PARAMETER`, survives as the
   empty string and is listed as not behavioural: its writer and its reader take it from the one constant, and the eight
   opening cases passed with it planted.
