@@ -11,20 +11,18 @@ this application's own.
 
 A folder named on the command line, which is how the Explorer entry and a shell start the application, now opens the
 way Open Repository opens one: the notice names the folder, its ring turns, Cancel and Escape end the open, and a
-failure shows the same failure page. It shows **from the window's first frame**. The task asked for that first; its
-revision of 2026-11-26 asks only that no frame before the notice show anything but the empty window. The first frame
-was already built and is kept: no frame without the notice is stricter than that, and the cost it has, about 250 ms
-before the first frame reaches the screen, is measured below (*The opening notice's memory*, *Budgets*).
+failure shows the same failure page. **The window's first frame shows the window with nothing open, and the notice
+follows once that frame is on the screen** (E04-M02-FIX-02). This slice first drew the notice in the first frame, and
+the card delayed that frame's presentation by about 240 ms (review round 01, finding B-02); *The first frame and the
+notice*, below, has what replaced it and what it measured.
 
 - **How the page knows the folder before it draws.** The main process puts the folder in the page's address as it
   loads it (`createMainWindow`, `src/app/window.ts`, the parameter `STARTUP_PATH_PARAMETER` of
   `src/contracts/ipc.ts`), and the page reads it as its script starts (`startupPath`, `src/ui/opening.ts`). `begin`
-  of `src/ui/renderer.ts` then starts the open in the same task, before it awaits anything, and `connectOpenings`
-  shows the notice before its first `await`. No frame can be drawn inside a task, so the first frame that draws the
-  bar draws the notice too.
-- **Why not the reply of `repository:startup`.** It is a round trip that the first frame does not wait for. Measured
-  by the end-to-end case's own probe (below): with the open begun after the stored details options' reply, as the
-  startup open was before this slice, the first frame read showing the bar showed no notice.
+  of `src/ui/renderer.ts` then starts the open in the same task, before it awaits anything; `connectOpenings` shows
+  the notice when `afterFirstFrame` settles, if the open has not ended by then.
+- **Why not the reply of `repository:startup`.** The open would wait a round trip to the main process before it could
+  start. That round trip was not timed.
 - **The stored details options** are asked at once beside the open, and the open awaits them before it draws its
   page, so the first area a person opens is still where it was left. Before this slice they were awaited before the
   open was asked.
@@ -35,13 +33,19 @@ before the first frame reaches the screen, is measured below (*The opening notic
 - There is no single-instance lock and no handler for a second folder while running (read from `src/app/main.ts`), and
   none was built.
 
-**Looked at**, 2026-11-26: the built application started from source with the 50 000-commit fixture on its command
-line, driven by a Playwright script that captured the window. The first capture showed the bar with *Opening…*
-disabled and *No repository open*, and over the empty area the card: the ring, *Opening repository*, the folder's name
-`huge-184a3192` in bold, its whole path in the monospace face, and Cancel. The live region read *Opening
-huge-184a3192,* followed by the path. Cancel was pressed: the second capture showed the empty screen (*Trunks Graph*,
-*No repository is open.*), *No repository open* in the bar and Open Repository enabled. Both captures were viewed and
-are not committed.
+**Looked at**, 2026-11-27, by E04-M02-FIX-02: the built application started from source with the 50 000-commit
+fixture on its command line, driven by a Playwright script that recorded the compositor's frames through the DevTools
+screencast. The first frame recorded showed the bar with *Opening…* disabled and *No repository open*, and the empty
+screen (*Trunks Graph*, *No repository is open.*), with no card. The next frame recorded, 335 ms later by the
+screencast's own timestamps, showed the card over the empty area: the ring, *Opening repository*, the folder's name
+`huge-184a3192` in bold, its whole path in the monospace face, and Cancel. The first page, with the folder in the bar
+and Open Repository back at rest, was recorded 3.0 s after the first frame. The 151 frames between were the card's
+frame's size, 20 477 to 20 530 bytes against 14 410 for the empty one, and the first and last of them were viewed and
+showed the card. Chromium's own entry for that launch put the first frame's presentation 27 ms before the first frame
+recorded. The same script on Base (this slice's head before the repair) recorded the card in its first frame. One
+launch each; the frames are not committed. Cancel, Escape and the live region were looked at by this slice on 2026-11-26 with the card in
+the first frame; the repair changes when the card is first shown and nothing in it, and the end-to-end cases of
+`test/e2e/opening-from-path.spec.ts` still drive all three.
 
 ## Refusals are not git's failures (C-03)
 
@@ -197,17 +201,40 @@ and text and animation are not the cause. Why the graphics process keeps it once
 E07-M01-S06 did not find it. The sum over every process did not move beyond the spread of the other processes in
 these readings; what the paired memory budget reads is under *Budgets*, below.
 
-**The first frame reaches the screen later.** The same parts cost time as well as memory. The page's own entry for
-the first contentful paint, which is the first frame that draws the bar and, at the head, the card, says when that
-frame was painted and when it was presented. Read on 2026-11-26 from starts on an empty repository named on the command
-line, six launches a tree, twice, Base and head alternating, with the machine in use by other runs (the load was not
-sampled): the frame was presented a median of 160 and 194 ms after its paint at Base, and 428 and 423 ms at the head.
-In the copy of the head, six launches each: 169 ms with the notice never shown, 148 with the card hidden, 418 with the
-ring not turning, 345 with the ring hidden, 324 without the card's shadow, 429 with the card's text hidden, 396 with
-the folder's name in the label's size, 417 with Cancel hidden. So the card drawn in the first frame delays that frame
-by about 250 ms, and no single part of it is the cause, as with the memory. `budgets-start.spec.ts` times the frame
-from the page's side and does not see it; it prints the presentation of each launch, which is where these were first
-noticed.
+## The first frame and the notice
+
+**The card is no longer in the window's first frame** (E04-M02-FIX-02, repairing finding B-02 of review round 01).
+Drawn there, it delayed that frame's presentation: this slice read the frame presented a median of 391.5 to 453.5 ms
+a reading after its paint, against 139.5 to 174 ms without the notice, and the reviewer of round 01 read the same
+against `v0.4.0`. No single part of the card was the cause: hiding the ring, the shadow, the text or Cancel each left
+most of it (this slice's readings of 2026-11-26, six launches a variant, the load not sampled).
+
+**What replaced it.** `afterFirstFrame` (`src/ui/opening.ts`) settles in the animation frame after Chromium reports
+the first contentful paint, and the startup open's notice is shown then, if the open has not ended. An open that ends
+first shows no notice and holds nothing inert; in every launch measured below the notice was shown. Before it is
+shown, Escape does nothing: the notice's listener acts only while the card is shown, and the window is not inert.
+Open Repository's notice is still shown in the task of the click.
+
+Each design was read on 2026-11-27 by a script that started the built application with a folder on its command line,
+three launches a tree and folder (the 50 000-commit fixture and an empty repository), and read the paint entries and
+an Element Timing entry for the folder's name in the card, its `elementtiming` attribute set by the script as the
+element was made. Chromium reported that entry in every launch. The load was not sampled; other projects' runs were
+on the machine.
+
+| design | first frame: paint to presentation | the card on the screen after the first frame | launches |
+| --- | --- | --- | --- |
+| Base: the card in the first frame | 106 to 385 ms | 0 ms: the same frame | 6 |
+| two animation frames | 78 to 419 ms | 0 ms in two launches (first frame 98 and 419 ms), 232 to 332 ms in four | 6 |
+| after the first contentful paint is reported (kept) | 69 to 102 ms | 268 to 336 ms | 9 |
+
+- **Two animation frames were not enough.** The card was drawn after the first frame's paint, but before its
+  presentation, and in two of six launches the two frames were presented together.
+- **Waiting for the report works because it came late.** In all nine launches of the kept design the notice was shown
+  14 to 38 ms after the presentation time the report carries, so the first frame was on the screen before the card
+  was drawn. That Chromium always reports it after the presentation is an inference from those nine.
+- **The card's own frame still costs about 250 ms.** Its presentation came 227 to 273 ms after its paint in the nine
+  launches. So the window now shows its first frame sooner, and the card about a third of a second after it; on Base
+  the card arrived with the first frame. What the paired series of the budget gate read is under *Budgets*.
 
 ## Budgets
 
@@ -242,10 +269,25 @@ most of the series.
   readings.
 - **Every absolute limit was red in some reading of both trees** under this load, as `AGENTS.md` §11 expects of a
   machine that is not free; they stay a carried finding for the reviewer.
-- **The first frame's presentation**, which no verdict holds but `budgets-start.spec.ts` prints for each launch: the
-  median a reading, of the delay from the first contentful paint to its presentation, was 139.5 to 174 ms at Base and
-  391.5 to 453.5 ms at the head in the empty-repository case, and 134.5 to 249 ms against 394.5 to 440 ms with 10 000
-  commits. That is the cost under *The opening notice's memory* above, read again by the gate's own cases.
+- **The first frame's presentation**, which no verdict holds but `budgets-start.spec.ts` prints for each launch. This
+  series read it at a head that drew the card in the first frame; E04-M02-FIX-02 read it again after the repair, in a
+  paired series of its own on 2026-11-27 from 08:33 to 11:18: `npm run gates:budgets` run whole in each tree, Base
+  (`fe69aa3`, the card in the first frame) and the repair's head alternating, Base first, five readings each, ten
+  launches a cold-start case a reading, every reading complete. A reading's figure is the median of its ten launches'
+  delay from the first contentful paint to its presentation:
+
+  | case | Base, five readings | head, five readings | paired |
+  | --- | --- | --- | --- |
+  | empty repository | 441, 355, 347, 315.5, 318.5 ms | 72, 96, 71, 91.5, 94.5 ms | green: the head's median 91.5 against Base's 347, Base's spread 125.5 |
+  | 10 000 commits on the command line | 439, 407.5, 329.5, 327, 333 ms | 94.5, 74, 101, 65.5, 69.5 ms | green: 74 against 333, spread 112 |
+
+  The head's single launches read 52 to 126 ms over both cases, against 258 to 460 at Base. Every other verdict of the
+  gate was green by the paired rule, the scrolled case's on its printed timings, as every one of its readings was
+  discarded against its reference bound in both trees. The load of everything outside each reading's own process tree, sampled about
+  every 1.5 s, averaged 81.4 % in the first Base reading (another project's mutation run, and E04-M02-FIX-01's own
+  processes in 72 of its samples), 43.3, 22.7 and 28.9 % in the next three, and 10.4 to 15.5 % in the last six; a few
+  samples over 100 %, which a processor share cannot be, were set aside (10 in the first reading, none after the
+  fourth).
 - The memory verdict was green, so the transient probe of item 1, the same series with the notice not shown, was not
   needed and was not run.
 
