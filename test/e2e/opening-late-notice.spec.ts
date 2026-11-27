@@ -79,10 +79,13 @@ test('an Escape before the notice of an open named on the command line leaves th
     const page = await watchedWindow(application, true);
     // The window has drawn, its first contentful paint is held, and git is running.
     await expect
-      .poll(async () => {
-        const read = await reading(page);
-        return read.heldContentful && read.frames.some((frame) => frame.bar);
-      })
+      .poll(
+        async () => {
+          const read = await reading(page);
+          return read.heldContentful && read.frames.some((frame) => frame.bar);
+        },
+        { message: 'no frame drew the bar, or the first contentful paint was never held' },
+      )
       .toBe(true);
     await expect.poll(() => processesNaming('git.exe', slow)).toBeGreaterThan(0);
     const before = await reading(page);
