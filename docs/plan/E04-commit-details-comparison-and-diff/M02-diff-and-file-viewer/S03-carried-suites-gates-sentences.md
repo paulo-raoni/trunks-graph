@@ -18,11 +18,11 @@ process tree for every reading. None of it was free by `AGENTS.md` §11's measur
 | --- | --- | --- |
 | C-04 | a case in `details-docked-guarantees.spec.ts`: one drag that crosses the docked room from above | below |
 | C-23 | `support/profile.ts` removes a launch's user-data directory when the worker exits, `support/fixtures.ts` and `support/budgets.ts` register theirs | `profile-cleanup.spec.ts`, counts below |
-| C-21 | the first-page wait of `refresh-control.spec.ts`'s case at line 324 has no limit of its own | timings and probe below |
+| C-21 | the first-page waits of `refresh-control.spec.ts`'s cases at lines 297 and 324 have no limit of their own | timings and probes below |
 | C-01 | the comment of `LOW_MEMORY_MIB` in `scripts/gates/mutation-remeasure.js` names E07-M01-S03 | the tests repeat no slice name |
 | C-34 | `docs/SETUP.md`: what `install.js` repairs after `npm ci`, measured, and that the cause is not known | that document |
-| C-11 | nothing changed: five of the memory case's six unproven verdicts went red in a paired series against planted regressions; the sixth cannot on this machine, and its repair is raised | below |
-| C-09 | not read yet | *What is not done yet*, below |
+| C-11 | `budgets-memory.spec.ts` holds the idle growth on private bytes, and its entry in `perf/baselines.json` says so: on working sets it could not go red on this machine | two paired series against six planted regressions, below |
+| C-09 | closed by the task's author, not this lane's: no record names the case left out, and E07-M01's review round 06 read every budgets case as a paired series against `v0.3.0` | |
 | C-02, C-16, C-32, C-37, C-05, C-06 | sentences of E07-M01's S02, S03, S04, S05 and S06 documents | each says what was measured and by whom |
 
 ## C-04, a drag that crosses the docked room from above
@@ -63,7 +63,7 @@ its own: the run must fail all three, every user-data folder they print must be 
 profile or budgets folder. Green in 28.3 s, 41.3 s and 1.2 min. **Probe:** the `exit` handler's registration commented
 out: red, the first planted case's folder still there; restored: green.
 
-## C-21, the refresh case at line 324
+## C-21, the refresh cases at lines 297 and 324
 
 No wait in the case waits on time alone: each waits for a state, under a limit. Which limit ran out in E07-M01's round
 03 is not recoverable, so each wait was timed: the case was run three times beside a busy thread on every processor
@@ -76,8 +76,11 @@ s of its own, so it is taken as the wait that ran out, an inference.
 It now waits for the first page with no limit of its own, the case's 240 s being the bound; no verdict's limit moved.
 **Probe:** the utility process's `openRepository` in the built `dist/repository.cjs` made to wait 12 s: with the old
 wait the case went red at line 328, with the new one it passed (48.0 s), and with the delay removed it passed (21.6 s).
-The case at line 297 waits for its first page the same way (`loadMoreThenRefresh`, line 243) and was not changed; the
-task named the case at line 324.
+The case at line 297 waited for its first page the same way (`loadMoreThenRefresh`, line 243), and now waits with no
+limit of its own too. **Probe**, with the first open of each launch made 12 s late in the built `dist/repository.cjs`:
+with the old wait it went red at that line; with the new one it went red once at line 251, a different wait of 10 s
+(the two replies of the race settling), then passed twice (29.9 s, 1.1 min); unplanted it passed (30.2 s). That
+later wait was not changed: the task names the first-page waits.
 
 ## C-01 and C-34
 
@@ -112,7 +115,7 @@ Five of the six unproven verdicts went red. The planted arm's absolute verdicts 
 were red in four of five: three on the memory left after closing (a process of the application still running 30 s
 after the window closed) and two on the processor time while idle (0.938 and 0.505 % against 0.5).
 
-**The idle growth verdict cannot be made to go red on this machine, and why.** It is held on working sets, the memory
+**The idle growth verdict could not be made to go red on working sets, and why.** It was held on them, the memory
 Windows keeps resident, and with 0.78 and 1.09 GB free in the two samples taken by hand during the series, Windows
 trimmed them: the summed working set read 10.9 to 356.1 MiB at Base before the idle window and 9.5 to 269.4 after, so
 Base's ratio spread over 0.479 to 0.998. The planted arm's private bytes grew by 48 to 70 MiB over the five minutes, and
@@ -121,17 +124,82 @@ to 149.3 MiB before and 144.9 to 149.6 after at Base (ratios 0.991 to 1.002), an
 276.4 after in the planted arm (ratios 1.22 to 1.34): held on private bytes, the verdict would have read the planted
 growth red in every reading.
 
-The repair is to hold the idle growth on private bytes. That changes what the budget `idleResidentRatio` measures, and
-its entry in `perf/baselines.json` says it is resident memory; that file is outside this lane's boundary, and a verdict
-printed under a unit that misstates it would be a committed sentence that measurement contradicts. **It is raised, not
-built** (the audit says how).
+**The repair** (`5ef22f8`): the idle growth verdict is now held on private bytes, their sum after the five minutes over
+their sum before, and its entry in `perf/baselines.json` says so (its key keeps the name `idleResidentRatio`; baseline
+0.996, the median of the head's five readings below; the ceiling 1.02, the strict limit, unchanged; no other entry
+moved). Base's private ratios, from the sums the case prints to 0.1 MiB, were 0.991 to 1.003 in fifteen readings over
+three series, where its working-set ratios spread over 0.238 to 5.355 and went over 1.02 once. The commit body has
+every reading.
 
-## What is not done yet
+**Read again with the repair**, a second paired series of the same design, Base against a copy of the head carrying the
+same six plants: load 60 to 87 % on average per reading, 95 to 100 % at the highest sample.
 
-- **C-09.** E07-M01-S04's slice document names none of the paired series it ran, so the case left out cannot be read
-  from it, and S04's audit, which listed them, was deleted at the promotion of v0.4.0. The series between `v0.3.0` and
-  `v0.4.0` is therefore to be read for every case of `--project=budgets`, with `v0.4.0`'s case files run against both
-  builds; it was not run in this session.
-- **This lane's own paired series** against Base, for every budgets case: this lane changed `support/budgets.ts`,
-  `support/fixtures.ts` and `support/profile.ts`, which every budgets case and benchmark loads. It waits for the idle
-  growth repair above, which would change the memory case again.
+| verdict | Base | planted | paired |
+| --- | --- | --- | --- |
+| private memory, 50 000 commits (bytes) | 150 835 200, 159 391 744, 152 240 128, 154 001 408, 153 763 840 | 217 137 152, 221 384 704, 196 804 608, 203 440 128, 211 382 272 | red (57 618 432 worse, spread 8 556 544) |
+| idle growth, private ratio | 0.998, 0.991, 1.003, 0.992, 0.997 (from the printed sums) | 1.296, 1.292, 1.314, 1.336, 1.33 | red (0.317 worse, spread 0.012) |
+| processor time while idle (%) | 0.458, 0.411, 0.099, 0.349, 0.125 | 5.672, 5.813, 5.698, 5.844, 5.818 | red |
+| page callbacks while idle | 0 in each | 452, 451, 453, 452, 459 | red |
+| canvas redraws while idle | 0 in each | 60, 60, 60, 60, 61 | red |
+| main-process callbacks while idle | 0 in each | 296, 296, 298, 295, 296 | red |
+| memory after closing (bytes) | 0, 0, 0, 0, 6 275 072 | 226 615 296, 319 762 432, 68 624 384, 39 788 544, 43 270 144 | red |
+
+In this series the Base arm ran Base's case file, which still read working sets (0.803, 0.702, 0.851, 0.242, 0.238),
+so Base's private ratios are derived from the sums it prints. Both arms ran the same built product: the lane changes no
+shipped file, and the Base worktree's and the head copy's `main.cjs`, `renderer.js`, `repository.cjs`, `preload.cjs`,
+`renderer.css`, `index.html` and `icon.png` compared byte for byte equal.
+
+**The four steps, per verdict.** Planted: each of the seven verdicts red in both planted series. Removed: the head
+without the plants, in this lane's own series below, read each of them green against Base, the idle growth verdict at
+0.996, 1.001, 0.994, 0.993 and 0.997. The six plants were read together in one arm, not one series each, and a plant
+can move more than its own verdict (the 50 ms timer adds main-process callbacks as well as processor time): what is
+shown is that every verdict goes red on a regression it should catch, not that each is the only one to.
+
+## This lane's paired budgets series
+
+The lane changes `support/budgets.ts`, `support/fixtures.ts` and `support/profile.ts`, which every budgets case and
+benchmark loads, and the memory case itself, so every case of `gates:budgets` was read as paired series against Base
+(`AGENTS.md` §11), five readings of each arm, Base first, alternated, the number fixed before each series began. Both
+arms ran the same product (the built files compared equal, C-11 above); what the series compare is the harness. The load
+of everything outside the series' own process tree was sampled every two seconds as in C-11.
+
+**Series A**, the whole of `gates:budgets` without its build (`gates:budgets:benchmarks` then `gates:budgets:e2e`), each
+tree running its own case files, while this lane's own `npm run gates` ran beside it for most of the series: load 60 to
+87 % on average per reading, 94 to 100 % at the highest sample, readings of 14 to 34 minutes.
+
+| verdict | Base | head | paired |
+| --- | --- | --- | --- |
+| build ten thousand commits (ms) | 195.37, 118.711, 237.586, 617.666, 538.303 | 153.733, 137.271, 304.276, 554.623, 245.227 | green (7.6 worse, spread 499.0) |
+| parse one commit (µs) | 23.859, 21.486, 20.761, 27.829, 24.803 | 23.16, 14.76, 28.021, 24.093, 28.957 | green (0.234, spread 7.068) |
+| lay out one commit (µs) | 1.506, 1.463, 1.279, 2.144, 1.78 | 1.243, 0.69, 2.061, 1.757, 2.229 | green (0.251, spread 0.865) |
+| private memory, 50 000 commits (bytes) | 155 594 752, 155 099 136, 156 590 080, 154 144 768, 160 096 256 | 156 409 856, 152 657 920, 155 119 616, 159 092 736, 154 218 496 | green (better) |
+| idle growth | working sets at Base: 0.842, 0.874, 0.376, 0.644, 5.355; private, from its sums: 1.003, 0.997, 0.998, 0.998, 0.999 | private: 0.996, 1.001, 0.994, 0.993, 0.997 | green against the private ratios (0.002 better, spread 0.006) |
+| processor time while idle (%) | 0.495, 0.135, 0.193, 0.37, 0.38 | 0.292, 0.182, 0.208, 0.271, 0.068 | green |
+| page callbacks, canvas redraws, main-process callbacks while idle | 0 in every reading | 0 in every reading | green |
+| memory after closing (bytes) | 88 535 040, 0, 7 487 488, 0, 6 672 384 | 0, 0, 16 719 872, 0, 0 | green |
+
+The other cases did not read in every reading of series A: the three start cases printed their figures in two of Base's
+readings and three of the head's, running out of their 5-minute limit in the rest, the main-process case printed its
+figure in four of Base's and three of the head's, and the scrolled case discarded every reading against its own
+reference bound (95th percentiles of 7.7 to 14.4 ms against 4), so it printed no verdict. They were read again in series
+B.
+
+**Series B**, `budgets-start.spec.ts`, `budgets-frames.spec.ts` and the `@budgets` case of `open-repository.spec.ts`,
+with no gate run of this lane beside it, in copies of Base and of the head whose scrolled case's reference bound was
+raised from 4 to 1 000 ms, the same in both, so that every reading is held, as the paired rule asks (it discards no
+reading for that bound); the copies were not committed. Load 66 to 80 % on average per reading, 92 to 100 % at the
+highest sample. The reference percentiles read 9.3, 9.5, 9.3, 9.6 and 10.1 ms at Base and 9.7, 9.1, 9.2, 11.3 and
+9.6 ms at the head.
+
+| verdict | Base | head | paired |
+| --- | --- | --- | --- |
+| cold start, empty repository (ms) | 3432, 2699, 3031, 3546, 3364 | 3332, 2817, 3458, 4346, 3694 | green (94 worse, spread 847) |
+| cold start, first page of 300 (ms) | 4400, 2908, 3114, 4842, 4223 | 4232, 3364, 2945, 3800, 4309 | green (better) |
+| ten thousand commits read and painted (ms) | 1455.4, 972.4, 1048.6, 1827.4, 1057.4 | 1074.9, 875.8, 1099.5, 1275.4, 1256.6 | green (42.1 worse, spread 855) |
+| scrolled, mean work a frame (ms) | 4.91, 4.981, 5.038, 4.892, 4.999 | 4.897, 5.009, 5.011, 4.863, 4.92 | green (better) |
+| scrolled, worst frame, four set aside (ms) | 6.956, 6.862, 7.199, 7.089, 7.223 | 6.759, 7.331, 7.173, 7.35, 6.955 | green (0.084 worse, spread 0.361) |
+| scrolled, longest frame (ms) | 19.9, 17.8, 16.3, 20.7, 21.4 | 20.2, 20.5, 20.4, 25.7, 21.5 | green (0.6 worse, spread 5.1) |
+| main-process round trip while a load runs, worst (ms) | 6, 7, 9, 14, 5 | 8, 10, 5, 15, 25 | green (3 worse, spread 9) |
+
+Every reading of both series failed some absolute limit, in both arms, as on this machine for months (C-07 and C-13,
+held open); no reading was free by `AGENTS.md` §11's measure.
