@@ -13,15 +13,17 @@ import { fixtureRoot, ownFixture, removeOwnFixtures, withOwnProfile } from './su
 /**
  * An open of a folder named on the command line, which is how the Explorer entry
  * and a shell start the application, shows the same notice as one chosen with Open
- * Repository, from the window's first frame, and can be cancelled the same way
- * (E04-M02-S01, carried finding C-19).
+ * Repository, and can be cancelled the same way (E04-M02-S01, carried finding
+ * C-19). The window's first frame shows the window with nothing open, and the
+ * notice follows once that frame is on the screen (E04-M02-FIX-02).
  *
- * **What the first frame showed is read in the page, frame by frame.** An init
- * script observes the document and, after every change, reads at the next
- * animation frame, before that frame is painted, whether the bar is there, whether
- * the notice is shown and which path the bar names. A case that only waited for
- * the first page would pass with a notice that never appeared, so the case holds
- * every frame from the first one that shows the bar to the first page. The script
+ * **What each frame showed is read in the page, frame by frame.** An init script
+ * observes the document and, after every change, reads at the next animation
+ * frame, before that frame is painted, whether the bar is there, whether the
+ * notice is shown, which path the bar names, whether the empty state's message or
+ * the failure page is shown, and how many rows are drawn. A case that only waited
+ * for the first page would pass with a notice that never appeared, so the case
+ * holds every frame from the first one that shows the bar to the first page. The script
  * is added to the application's context; {@link initScriptFirst} reloads a window
  * whose first document missed it, so the frames read are of a document it was in
  * from its start.
@@ -76,7 +78,23 @@ interface Frame {
   readonly notice: boolean;
   /** What the bar said the open repository is. */
   readonly path: string;
+  /** Whether the empty state's message was shown: the window with nothing open. */
+  readonly empty: boolean;
+  /** Whether the failure page was shown. */
+  readonly failure: boolean;
+  /** How many rows of a page were drawn. */
+  readonly rows: number;
 }
+
+/** The window started with no folder, as a frame before the notice must show it. */
+const EMPTY_WINDOW: Frame = {
+  bar: true,
+  notice: false,
+  path: 'No repository open',
+  empty: true,
+  failure: false,
+  rows: 0,
+};
 
 /** What the init script keeps in the page. */
 interface Frames {
@@ -91,6 +109,7 @@ interface Frames {
 interface Found {
   readonly hidden: boolean;
   readonly textContent: string | null;
+  readonly checkVisibility: () => boolean;
 }
 
 interface FrameScope {
@@ -99,7 +118,10 @@ interface FrameScope {
   readonly MutationObserver: new (listener: () => void) => {
     observe: (at: object, options: object) => void;
   };
-  readonly document: { readonly querySelector: (selector: string) => Found | null };
+  readonly document: {
+    readonly querySelector: (selector: string) => Found | null;
+    readonly querySelectorAll: (selector: string) => { readonly length: number };
+  };
 }
 
 /** The init script: read every frame that follows a change to the document. */
@@ -113,6 +135,10 @@ function readFrames(): void {
       bar: path !== null,
       notice: scope.document.querySelector('.opening')?.hidden === false,
       path: path?.textContent ?? '',
+      empty: scope.document.querySelector('.empty-state__message')?.checkVisibility() === true,
+      failure: scope.document.querySelector('.failure')?.hidden === false,
+      // The pool's slots that hold no row are hidden, and are in the document from the start.
+      rows: scope.document.querySelectorAll('.row:not([hidden])').length,
     };
   };
   new scope.MutationObserver(() => {
@@ -183,7 +209,7 @@ async function expectEmpty(page: Page): Promise<void> {
 
 test.afterEach(removeOwnFixtures);
 
-test('an open named on the command line shows its notice from the first frame to its first page', async () => {
+test('an open named on the command line shows the empty window, then its notice until its first page', async () => {
   const slow = slowRepository();
   await withOwnProfile({ open: slow }, async (application) => {
     const page = await watchedWindow(application);
@@ -194,13 +220,20 @@ test('an open named on the command line shows its notice from the first frame to
     await expect(page.locator('.bar__open')).toBeEnabled();
     const frames = (await page.evaluate(framesRead))?.frames ?? [];
     const drawn = frames.filter((frame) => frame.bar);
+    const said = JSON.stringify(drawn);
+    const notice = drawn.findIndex((frame) => frame.notice);
     const first = drawn.findIndex((frame) => frame.path === slow);
-    // At least one frame before the first page, and the notice in every one of them.
-    expect(first, JSON.stringify(drawn)).toBeGreaterThan(0);
-    expect(drawn.slice(0, first), JSON.stringify(drawn)).toEqual(
-      drawn.slice(0, first).map(() => ({ bar: true, notice: true, path: 'No repository open' })),
-    );
-    expect(drawn[first]?.notice).toBe(false);
+    // The first frame that draws the bar shows the empty window, not the card
+    // (E04-M02-FIX-02): every frame before the notice shows exactly that.
+    expect(notice, said).toBeGreaterThan(0);
+    expect(drawn.slice(0, notice), said).toEqual(drawn.slice(0, notice).map(() => EMPTY_WINDOW));
+    // Then at least one frame shows the notice before the first page, and every
+    // frame until that page shows it over the window with nothing open.
+    expect(first, said).toBeGreaterThan(notice);
+    for (const frame of drawn.slice(notice, first)) {
+      expect(frame, said).toEqual({ ...EMPTY_WINDOW, notice: true });
+    }
+    expect(drawn[first]?.notice, said).toBe(false);
   });
 });
 
