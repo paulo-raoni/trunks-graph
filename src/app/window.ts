@@ -103,8 +103,10 @@ function refuseNavigation(window: BrowserWindow): void {
  * running is what makes a desktop application expensive on a laptop.
  *
  * The folder the application was started with, if any, is put in the page's
- * address, so that the page shows the notice of its open from its first frame
- * (`STARTUP_PATH_PARAMETER`, E04-M02-S01).
+ * address, so that the page starts its open as its script starts, without a round
+ * trip to ask for it (`STARTUP_PATH_PARAMETER`, E04-M02-S01). The open's notice
+ * follows once the first frame is on the screen (`afterFirstFrame`,
+ * `src/ui/opening.ts`, E04-M02-FIX-02).
  *
  * @param distDirectory absolute path of the built output the window loads from
  * @param startupPath the folder named on the command line, already absolute, or `null`

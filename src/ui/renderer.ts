@@ -17,7 +17,7 @@ import type { BranchEntry, BranchMenu, Failure, GraphPage, Refs, Result } from '
 import { connectKept, showStoredOptions } from './details-controls';
 import { mountGraphTable } from './graph-table';
 import type { GraphTableView } from './graph-table';
-import { connectOpenings, startupPath } from './opening';
+import { afterFirstFrame, connectOpenings, startupPath } from './opening';
 import { mountShell, OPEN_LABEL, REFRESH_LABEL } from './shell';
 import type { Shell } from './shell';
 
@@ -272,10 +272,12 @@ function showBranches(shell: Shell, session: Session): void {
  * is drawn, so no page under another selection is ever drawn first.
  *
  * From its start until its page is drawn or its failure shown, the open's notice
- * is shown (`./opening.ts`, E07-M01-S06); it is in the page before this returns. A
- * cancel ends the wait at once and no reply after it is drawn, and it leaves the
- * window as it was, because nothing here changes the session, the view or the bar
- * before the task that draws. Nothing is drawn before `ready` has settled.
+ * is shown (`./opening.ts`, E07-M01-S06); without `due` it is in the page before
+ * this returns, and with it from when `due` settles, if the open has not ended by
+ * then. A cancel ends the wait at once and no reply after it is drawn, and it
+ * leaves the window as it was, because nothing here changes the session, the view
+ * or the bar before the task that draws. Nothing is drawn before `ready` has
+ * settled.
  */
 async function open(
   shell: Shell,
@@ -283,8 +285,9 @@ async function open(
   session: Session,
   path: string,
   ready: Promise<void> = Promise.resolve(),
+  due?: Promise<void>,
 ): Promise<void> {
-  await session.opening(path, async (answer) => {
+  await session.opening(path, due, async (answer) => {
     const opened = await answer(window.gitGraphical.openRepository({ path }));
     await answer(ready);
     let reply: Result<GraphPage> = opened;
@@ -459,12 +462,14 @@ function connect(shell: Shell, view: GraphTableView, session: Session): void {
  * Open the folder the application was started with, if it was given one
  * (`startupPath` of `./opening.ts`).
  *
- * Its open starts, and its notice is shown, in the task that calls this, before
- * anything is awaited, so the window's first frame already shows the notice
- * (E04-M02-S01, carried finding C-19). The stored options are asked at once beside
- * it and are in place before the first page is drawn, so the first area a person
- * opens is already where it was left. The Open control waits as it does for an
- * open it started, so one open is in progress at a time.
+ * Its open starts in the task that calls this, before anything is awaited
+ * (E04-M02-S01, carried finding C-19). Its notice is shown once the window's first
+ * frame has reached the screen (`afterFirstFrame`, E04-M02-FIX-02), so that frame
+ * shows the empty window and is not delayed by the card; an open that ends before
+ * then shows no notice. The stored options are asked at once beside it and are in
+ * place before the first page is drawn, so the first area a person opens is
+ * already where it was left. The Open control waits as it does for an open it
+ * started, so one open is in progress at a time.
  */
 async function begin(shell: Shell, view: GraphTableView, session: Session): Promise<void> {
   const ready = showStoredOptions(view, (failure) => {
@@ -472,7 +477,9 @@ async function begin(shell: Shell, view: GraphTableView, session: Session): Prom
   });
   const path = startupPath();
   if (path === null) return ready;
-  await whileBusy(session, shell.open, OPEN_LABELS, () => open(shell, view, session, path, ready));
+  await whileBusy(session, shell.open, OPEN_LABELS, () =>
+    open(shell, view, session, path, ready, afterFirstFrame()),
+  );
 }
 
 function start(): void {
