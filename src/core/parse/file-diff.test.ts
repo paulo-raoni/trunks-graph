@@ -142,8 +142,8 @@ describe('a patch of one section', () => {
   it('reads an added and a deleted file, and an empty line as an empty context line', () => {
     const made = 'diff --git a/n b/n\nnew file mode 100644\n@@ -0,0 +1,2 @@\n+a\n+b\n';
     expect(hunksOf(patch(made))).toEqual([hunk([0, 0, 1, 2], '+a', '+b')]);
-    const gone = 'diff --git a/n b/n\ndeleted file mode 100644\n@@ -1,2 +0,0 @@\n-a\n-b\n';
-    expect(hunksOf(patch(gone))).toEqual([hunk([1, 2, 0, 0], '-a', '-b')]);
+    const gone = `diff --git a/n b/n\ndeleted file mode 100644\n@@ -1,12 +0,0 @@\n${'-a\n'.repeat(12)}`;
+    expect(hunksOf(patch(gone))).toEqual([hunk([1, 12, 0, 0], ...Array<string>(12).fill('-a'))]);
     const blank = `${HEADER}@@ -1,3 +1,3 @@\n a\n\n-b\n+B\n`;
     expect(hunksOf(patch(blank))).toEqual([hunk([1, 3, 1, 3], ' a', ' ', '-b', '+B')]);
   });

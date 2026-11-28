@@ -262,7 +262,7 @@ function startHunk(parser: FileDiffParser, text: string): void {
   if (header === null) {
     throw new SyntaxError(`git wrote a hunk header "${text}"`);
   }
-  const [, oldStart = '', oldCount = '1', newStart = '', newCount = '1'] = header;
+  const [, oldStart, oldCount = '1', newStart, newCount = '1'] = header;
   parser.hunks.push({
     oldStart: Number(oldStart),
     newStart: Number(newStart),
@@ -444,7 +444,7 @@ function diffOf(parser: FileDiffParser, paths: Paths): FileDiff {
  */
 export function finishFileDiff(parser: FileDiffParser, paths: Paths): FileDiff | null {
   readRest(parser);
-  return parser.sections === 0 ? null : diffOf(parser, paths);
+  return parser.sections > 0 ? diffOf(parser, paths) : null;
 }
 
 /**

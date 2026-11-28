@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -100,6 +100,25 @@ function success(path: string, fields: Partial<FileDiff>): Result<FileDiff> {
     newLacksFinalNewline: false,
   };
   return { ok: true, value: { path, oldPath: null, ...none, truncated: false, ...fields } };
+}
+
+/**
+ * What `work` answers, and how many git processes it started, counted by git as
+ * `git-file-diff.spec.ts` counts them, from the `start` events of `GIT_TRACE2_EVENT`.
+ */
+async function traced<T>(work: () => Promise<T>): Promise<[T, number]> {
+  const trace = join(scratch, `trace-${String(Math.random()).slice(2)}.json`);
+  writeFileSync(trace, '');
+  process.env['GIT_TRACE2_EVENT'] = trace;
+  try {
+    const answer = await work();
+    const starts = readFileSync(trace, 'utf8')
+      .split('\n')
+      .filter((line) => line.includes('"event":"start"'));
+    return [answer, starts.length];
+  } finally {
+    Reflect.deleteProperty(process.env, 'GIT_TRACE2_EVENT');
+  }
 }
 
 function refused(message: string): Result<FileDiff> {
@@ -214,11 +233,15 @@ describe('a stash’s untracked file, and a repository with no commit', () => {
       untracked: true,
     };
     const hunks = [hunk([0, 0, 1, text.length], ...text.map((line) => `+${line}`))];
-    expect(await read(request, stashes)).toEqual(success('untracked.txt', { hunks }));
+    expect(await traced(() => read(request, stashes))).toEqual([
+      success('untracked.txt', { hunks }),
+      2,
+    ]);
     const none = { ...request, target: { kind: 'commit', hash: without } as const };
-    expect(await read(none, stashes)).toEqual(
+    expect(await traced(() => read(none, stashes))).toEqual([
       refused(`${without} has no third parent, so it holds no untracked file.`),
-    );
+      1,
+    ]);
   });
 
   it('reads the uncommitted changes of a repository with no commit against the empty tree', async () => {
