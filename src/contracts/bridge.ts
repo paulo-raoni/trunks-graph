@@ -1,6 +1,7 @@
 import type { DetailsRequest, DetailsResponse } from './commit-details';
 import type { DetailsOptions } from './details-layout';
 import type { FileActionRequest, FileActionResponse } from './file-action';
+import type { FileDiffRequest, FileDiffResponse } from './file-diff';
 import type {
   ApplicationInfoResponse,
   CancelOpenResponse,
@@ -66,6 +67,13 @@ export interface GitGraphicalBridge {
    * process, before anything of it reaches git or the file system.
    */
   readonly fileAction: (request: FileActionRequest) => Promise<FileActionResponse>;
+  /**
+   * Read the changes of one changed file of a commit, a stash or the uncommitted
+   * changes, as lines grouped in hunks, from git at each call (E04-M02-S04). The
+   * request is checked once, in the main process, before anything of it reaches git
+   * or the file system.
+   */
+  readonly fileDiff: (request: FileDiffRequest) => Promise<FileDiffResponse>;
   /** Report the application's own versions. */
   readonly applicationInfo: () => Promise<ApplicationInfoResponse>;
   /** Report the colour scheme in force. */

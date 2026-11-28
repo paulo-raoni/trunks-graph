@@ -28,6 +28,8 @@ export const CHANNELS = /* @__PURE__ */ Object.freeze({
   commitDetails: 'repository:commit-details',
   /** Do one thing with one changed file: open it, or copy its path. */
   fileAction: 'repository:file-action',
+  /** Read the changes of one changed file, as lines grouped in hunks (E04-M02-S04). */
+  fileDiff: 'repository:file-diff',
   /** Report the application's own versions. Reads no repository. */
   applicationInfo: 'application:info',
   /** Report the colour scheme in force. Reads no repository. */
