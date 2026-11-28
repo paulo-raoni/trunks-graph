@@ -1,0 +1,180 @@
+import { lstat, open, realpath } from 'node:fs/promises';
+import { isAbsolute, join, relative, sep } from 'node:path';
+
+import { detailsTargetOf, FailureKind, FILE_DIFF_BYTE_LIMIT } from '../contracts/index';
+import type { FileDiff, Result } from '../contracts/index';
+import {
+  createAddedFileParser,
+  createFileDiffParser,
+  diffPairOf,
+  diffPlaceOf,
+  finishAddedFile,
+  finishFileDiff,
+  literalPathspecsOn,
+  pathspecOf,
+  pushFileDiff,
+} from '../core/parse/index';
+import type { DiffPlace } from '../core/parse/index';
+import type { FileDiffQuery } from '../ports/index';
+
+import { diffPlaceArgs, fileDiffArgs } from './git-commands';
+import { runGit } from './git-process';
+
+/**
+ * One file's diff (E04-M02-S04): two git processes for a file of a commit, a
+ * stash or the uncommitted changes, one for an untracked file of the working
+ * tree, none for a refused target.
+ *
+ * Like `./git-details.ts` it holds no rule about what the output means: which
+ * pair is read, how a path becomes a pathspec and what the patch says are
+ * `src/core/parse/file-diff.ts`'s. It checks the target with `detailsTargetOf`
+ * before anything of it reaches a command line, asks `git rev-parse` for the top
+ * level and the parents or HEAD's commit (`diffPlaceArgs`), then runs `git diff`
+ * in the top level (`fileDiffArgs`) and streams its patch to the parser. The path
+ * was checked by the main process (`fileDiffRequestOf`), and reaches git only
+ * after `--`, as a literal pathspec.
+ *
+ * **Once the bound is reached, git is left to finish** and what it prints after
+ * is dropped, unread (`pushFileDiff`), and the reply is the truncated diff. For a
+ * file of 200 000 changed lines git 2.56.0 printed 13 377 895 bytes, of which the
+ * read takes 196 608, and a diff ended at the bound took 538 to 656 ms where one
+ * left to finish took 512 to 653 ms, five runs each on a loaded machine: git
+ * computes the whole diff before it prints, and ending it costs a `taskkill` of
+ * its own on Windows (`endedBy` of `./git-process.ts`). The slice document has
+ * the readings.
+ *
+ * **An untracked file of the working tree is read from the disk**, not through
+ * git: `git diff --no-index` exits 1 for every difference, which `runGit` answers
+ * as git's failure. It is read only when it is a file, not a link, lying inside
+ * the top level once every link and junction is resolved, and never past
+ * `FILE_DIFF_BYTE_LIMIT`.
+ */
+
+/** What a request is told when it names neither a commit by its full object name nor the uncommitted changes. */
+const NOT_A_TARGET =
+  'The file asked for is in neither a commit by its full object name nor the uncommitted changes.';
+
+/** Bytes read from an untracked file at a time. */
+const READ_SIZE = 65_536;
+
+/** A refusal of this application's own: before git ran, or after it answered without failing. */
+function refused(message: string): Result<never> {
+  return { ok: false, kind: FailureKind.BadRequest, message };
+}
+
+/** The top level and the revisions after it, from `git rev-parse`. */
+async function readPlace(
+  executable: string,
+  repositoryPath: string,
+  hash: string | null,
+): Promise<Result<DiffPlace>> {
+  const chunks: Uint8Array[] = [];
+  const outcome = await runGit({
+    executable,
+    args: diffPlaceArgs(repositoryPath, hash),
+    onOutput: (chunk) => {
+      chunks.push(chunk);
+    },
+  });
+  if (!outcome.ok) {
+    return outcome;
+  }
+  return { ok: true, value: diffPlaceOf(Buffer.concat(chunks).toString('utf8')) };
+}
+
+/** Whether `file` is below `top` once every link and junction of both is resolved. */
+async function liesBelow(top: string, file: string): Promise<boolean> {
+  const from = relative(await realpath(top), await realpath(file));
+  return from !== '' && !from.startsWith(`..${sep}`) && from !== '..' && !isAbsolute(from);
+}
+
+/** An untracked file of the working tree, read from the disk as wholly added. */
+async function readUntracked(top: string, query: FileDiffQuery): Promise<Result<FileDiff>> {
+  const file = join(top, ...query.path.split('/'));
+  const found = await lstat(file).catch(() => null);
+  if (found === null) {
+    return refused(`\`${query.path}\` is not in the working tree.`);
+  }
+  if (!found.isFile()) {
+    return refused(`\`${query.path}\` is not a file of the working tree.`);
+  }
+  if (!(await liesBelow(top, file))) {
+    return refused(`\`${query.path}\` leads out of the repository's working tree.`);
+  }
+  const parser = createAddedFileParser();
+  const handle = await open(file, 'r');
+  try {
+    const { size } = await handle.stat();
+    const wanted = Math.min(size, FILE_DIFF_BYTE_LIMIT);
+    const buffer = new Uint8Array(Math.min(READ_SIZE, wanted));
+    for (let taken = 0; taken < wanted;) {
+      const length = Math.min(buffer.length, wanted - taken);
+      const { bytesRead } = await handle.read(buffer, 0, length, taken);
+      if (bytesRead === 0) {
+        break;
+      }
+      pushFileDiff(parser, buffer.subarray(0, bytesRead));
+      taken += bytesRead;
+    }
+    return { ok: true, value: finishAddedFile(parser, query, size > wanted) };
+  } finally {
+    await handle.close();
+  }
+}
+
+/** The diff `git diff` prints of the request's paths between the two sides of `place`. */
+async function readPatch(
+  executable: string,
+  place: DiffPlace,
+  base: string,
+  revision: string | null,
+  query: FileDiffQuery,
+): Promise<Result<FileDiff>> {
+  const literal = literalPathspecsOn(process.env['GIT_LITERAL_PATHSPECS']);
+  const paths = query.oldPath === null ? [query.path] : [query.oldPath, query.path];
+  const parser = createFileDiffParser();
+  const outcome = await runGit({
+    executable,
+    args: fileDiffArgs(
+      place.top,
+      base,
+      revision,
+      paths.map((path) => pathspecOf(path, literal)),
+    ),
+    onOutput: (chunk) => {
+      pushFileDiff(parser, chunk);
+    },
+  });
+  if (!outcome.ok) {
+    return outcome;
+  }
+  const diff = finishFileDiff(parser, query);
+  if (diff === null) {
+    return refused(`Git printed no change of \`${query.path}\` there.`);
+  }
+  return { ok: true, value: diff };
+}
+
+/** The diff `query` asks for, read with the git at `executable`. */
+export async function readGitFileDiff(
+  executable: string,
+  query: FileDiffQuery,
+): Promise<Result<FileDiff>> {
+  const target = detailsTargetOf(query.target);
+  if (target === null) {
+    return refused(NOT_A_TARGET);
+  }
+  const hash = target.kind === 'commit' ? target.hash : null;
+  const place = await readPlace(executable, query.repositoryPath, hash);
+  if (!place.ok) {
+    return place;
+  }
+  if (hash === null && query.untracked) {
+    return readUntracked(place.value.top, query);
+  }
+  const pair = diffPairOf(target, query.untracked, place.value.revisions);
+  if (pair === null) {
+    return refused(`${String(hash)} has no third parent, so it holds no untracked file.`);
+  }
+  return readPatch(executable, place.value, pair.base, pair.revision, query);
+}

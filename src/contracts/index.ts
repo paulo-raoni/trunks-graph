@@ -116,6 +116,20 @@ export type {
   FileActionRequest,
   FileActionResponse,
 } from './file-action';
+/**
+ * The changes of one changed file, as lines grouped in hunks, the bound a reply
+ * keeps to, and the check a request for them passes before anything of it reaches
+ * git or the file system (E04-M02-S04).
+ */
+export { FILE_DIFF_BYTE_LIMIT, FILE_DIFF_LINE_LIMIT, fileDiffRequestOf } from './file-diff';
+export type {
+  DiffHunk,
+  DiffLine,
+  DiffLineKind,
+  FileDiff,
+  FileDiffRequest,
+  FileDiffResponse,
+} from './file-diff';
 export { actionsOf, CHAIN_SEPARATOR, fileRowsOf, letterOf, toneOf } from './file-tree';
 export type {
   FileCounts,

@@ -3,6 +3,8 @@ import type {
   CommitColumns,
   CommitDetails,
   DetailsTarget,
+  FileDiff,
+  FileDiffRequest,
   Refs,
   Result,
   UncommittedDetails,
@@ -101,6 +103,17 @@ export interface FilePlace {
   readonly path: string | null;
 }
 
+/**
+ * Which file's diff to read, and where (E04-M02-S04): the request's four fields,
+ * which the main process checked (`fileDiffRequestOf` of
+ * `src/contracts/file-diff.ts`), and the repository. The reader checks the target
+ * again, because it reaches a command line.
+ */
+export interface FileDiffQuery extends FileDiffRequest {
+  /** A path inside the repository, as a page was read from. */
+  readonly repositoryPath: string;
+}
+
 /** Where the program that reads repositories was found, and which one it is. */
 export interface ReaderDescription {
   /** The absolute path the reader is running. */
@@ -130,4 +143,10 @@ export interface RepositoryReader {
   readDetails(query: DetailsQuery): Promise<Result<CommitDetails | UncommittedDetails>>;
   /** The repository's top level and, if asked, the current place of one changed file. */
   readFilePlace(query: FilePlaceQuery): Promise<Result<FilePlace>>;
+  /**
+   * One file's changes at a commit, a stash or the uncommitted changes, as lines
+   * grouped in hunks and bounded (`FILE_DIFF_LINE_LIMIT`, `FILE_DIFF_BYTE_LIMIT`),
+   * or why they could not be read.
+   */
+  readFileDiff(query: FileDiffQuery): Promise<Result<FileDiff>>;
 }

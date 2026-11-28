@@ -1,6 +1,7 @@
-import type { CommitDetails, Result, UncommittedDetails } from '../contracts/index';
+import type { CommitDetails, FileDiff, Result, UncommittedDetails } from '../contracts/index';
 import type {
   DetailsQuery,
+  FileDiffQuery,
   PageRequest,
   ReaderDescription,
   RepositoryPage,
@@ -9,6 +10,7 @@ import type {
 import type { FilePlace, FilePlaceQuery } from '../ports/repository-reader';
 
 import { readGitDetails } from './git-details';
+import { readGitFileDiff } from './git-file-diff';
 import { readGitFilePlace } from './git-file-place';
 import { discoverGit } from './git-executable';
 import type { DiscoveryOptions, GitExecutable } from './git-executable';
@@ -57,6 +59,12 @@ export function createGitRepositoryReader(options: GitReaderOptions = {}): Repos
     return pending;
   };
 
+  /** Run `read` with the git found, or answer why there is none. */
+  const withGit = async <T>(read: (git: string) => Promise<Result<T>>): Promise<Result<T>> => {
+    const found = await locate();
+    return found.ok ? read(found.value.path) : found;
+  };
+
   return {
     describe: async (): Promise<Result<ReaderDescription>> => {
       const found = await locate();
@@ -65,28 +73,13 @@ export function createGitRepositoryReader(options: GitReaderOptions = {}): Repos
       }
       return { ok: true, value: { program: found.value.path, version: found.value.version.text } };
     },
-    readPage: async (request: PageRequest): Promise<Result<RepositoryPage>> => {
-      const found = await locate();
-      if (!found.ok) {
-        return found;
-      }
-      return readGitPage(found.value.path, request);
-    },
-    readDetails: async (
-      query: DetailsQuery,
-    ): Promise<Result<CommitDetails | UncommittedDetails>> => {
-      const found = await locate();
-      if (!found.ok) {
-        return found;
-      }
-      return readGitDetails(found.value.path, query);
-    },
-    readFilePlace: async (query: FilePlaceQuery): Promise<Result<FilePlace>> => {
-      const found = await locate();
-      if (!found.ok) {
-        return found;
-      }
-      return readGitFilePlace(found.value.path, query);
-    },
+    readPage: (request: PageRequest): Promise<Result<RepositoryPage>> =>
+      withGit((git) => readGitPage(git, request)),
+    readDetails: (query: DetailsQuery): Promise<Result<CommitDetails | UncommittedDetails>> =>
+      withGit((git) => readGitDetails(git, query)),
+    readFilePlace: (query: FilePlaceQuery): Promise<Result<FilePlace>> =>
+      withGit((git) => readGitFilePlace(git, query)),
+    readFileDiff: (query: FileDiffQuery): Promise<Result<FileDiff>> =>
+      withGit((git) => readGitFileDiff(git, query)),
   };
 }

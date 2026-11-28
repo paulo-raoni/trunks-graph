@@ -9,6 +9,7 @@ import {
   CHANNELS,
   FailureKind,
   fileActionRequestOf,
+  fileDiffRequestOf,
   keptSelection,
   openingSelection,
 } from '../contracts/index';
@@ -26,6 +27,8 @@ import type {
   DetailsTarget,
   FileActionRequest,
   FileActionResponse,
+  FileDiff,
+  FileDiffResponse,
   GraphPage,
   KeepDetailsLayoutRequest,
   KeepDetailsLayoutResponse,
@@ -50,8 +53,9 @@ import type { ThemeStore } from './theme';
  * Every channel of `src/contracts/ipc.ts`, answered.
  *
  * This is the whole of what the main process does with a repository: it
- * forwards. Five of the fourteen channels it answers are a message to the utility
- * process and its answer handed back unchanged, a commit's details among them; the
+ * forwards. Six of the fifteen channels it answers are a message to the utility
+ * process and its answer handed back unchanged, a commit's details among them, and
+ * a file's diff once its request is checked (`fileDiffRequestOf`, E04-M02-S04); the
  * cancel of an open is such a message too, sent only once the open it cancels was
  * asked there (`registerOpenHandlers`, E07-M01-S06); another, the
  * file action, is such a message and then a write to the clipboard or a call to
@@ -343,6 +347,23 @@ function registerOpenHandlers(context: HandlerContext, opens: Opens): void {
   });
 }
 
+/** What a request for a file's diff is told when it is not one. */
+const NOT_A_FILE_DIFF =
+  'The request names no file of a commit or of the uncommitted changes whose diff can be read.';
+
+/**
+ * Forward a request for one file's diff, checked first, because it came from the
+ * page: a request that is not one is refused here and asks the utility process
+ * nothing, so no git process starts for it.
+ */
+async function fileDiff(context: HandlerContext, value: unknown): Promise<FileDiffResponse> {
+  const request = fileDiffRequestOf(value);
+  if (request === null) {
+    return { ok: false, kind: FailureKind.BadRequest, message: NOT_A_FILE_DIFF };
+  }
+  return context.client.ask<FileDiff>({ ...request, kind: 'file-diff' });
+}
+
 /** Register the channels that open and read a repository. */
 function registerRepositoryHandlers(context: HandlerContext): void {
   const opens: Opens = { opened: '', asked: 0, cancelled: 0, posted: 0 };
@@ -370,6 +391,11 @@ function registerRepositoryHandlers(context: HandlerContext): void {
     CHANNELS.fileAction,
     (_event: unknown, request: unknown): Promise<FileActionResponse> =>
       fileAction(context, request),
+  );
+
+  ipcMain.handle(
+    CHANNELS.fileDiff,
+    (_event: unknown, request: unknown): Promise<FileDiffResponse> => fileDiff(context, request),
   );
 
   ipcMain.handle(

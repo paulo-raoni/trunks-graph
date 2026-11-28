@@ -14,6 +14,8 @@ import * as commands from './git-commands';
 import {
   commitDetailsArgs,
   commitLogArgs,
+  diffPlaceArgs,
+  fileDiffArgs,
   PARSING_CONFIGURATION,
   referenceArgs,
   repositoryProbeArgs,
@@ -63,8 +65,11 @@ import { referenceFixtureAt } from './reference-fixtures.spec-support';
  * configuration rather than as the command's own arguments, and the two whose
  * formats are coloured by `color.diff`, the log and the stash list, are run as
  * the reader builds them with a `%C(red)` placeholder put in place of their
- * format, under each source. The other three print nothing a `%C` placeholder
- * reaches, so for them the first check is the whole of what can be held.
+ * format, under each source. The other lists print nothing a `%C` placeholder
+ * reaches, so for them the first check is the whole of what can be held here. The
+ * one whose output `color.diff` colours itself, a file's diff (`fileDiffArgs`), is
+ * read under `color.diff=always` and `color.ui=always` by
+ * `git-file-diff-configuration.spec.ts`, which holds its replies uncoloured.
  */
 
 const ESCAPE = '\u001b';
@@ -284,6 +289,10 @@ function exportedLists(where: string): readonly (readonly [string, readonly stri
     ['commitDetailsArgs', commitDetailsArgs(where, '0'.repeat(40)), 'log'],
     ['topLevelArguments', topLevelArguments(where), 'rev-parse'],
     ['uncommittedDiffArgs', uncommittedDiffArgs(where, '0'.repeat(40)), 'diff'],
+    ['diffPlaceArgs', diffPlaceArgs(where, '0'.repeat(40)), 'rev-parse'],
+    ['diffPlaceArgs, the uncommitted changes', diffPlaceArgs(where, null), 'rev-parse'],
+    ['fileDiffArgs', fileDiffArgs(where, '0'.repeat(40), '1'.repeat(40), [':(literal)a']), 'diff'],
+    ['fileDiffArgs, the working tree', fileDiffArgs(where, '0'.repeat(40), null, ['a']), 'diff'],
   ];
 }
 

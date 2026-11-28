@@ -7,6 +7,8 @@ import type {
   CancelledOpen,
   CommitDetails,
   DetailsTarget,
+  FileDiff,
+  FileDiffRequest,
   GraphPage,
   Refs,
   Result,
@@ -22,7 +24,7 @@ import {
   layoutReading,
 } from '../core/page/index';
 import type { RowBlock } from '../core/page/index';
-import type { ReaderDescription, RepositoryPage } from '../ports/index';
+import type { RepositoryPage } from '../ports/index';
 import type { FilePlace } from '../ports/repository-reader';
 
 import type { RepositoryReply, RepositoryRequest } from './repository-protocol';
@@ -491,68 +493,67 @@ async function select(
   return assemble(selected, read.value);
 }
 
+/** A reply of this process, as it is awaited. */
+type Reply<T> = Promise<Result<T>>;
+
+/** A read of the repository a path opened. */
+type Read<T> = (repositoryPath: string) => Reply<T>;
+
 /**
- * Read the details of `target` in the open repository, on request and never
- * otherwise: nothing an open, a refresh or a load more does reads them.
- *
- * They are read from the repository the state holds, and dropped like a page if
- * a different repository was opened while they were read, so the window is never
- * handed the details of a folder it no longer shows. A branch selection applied
- * meanwhile does not drop them: it changes which commits a page holds, not what a
- * commit is.
+ * Read with `read` from the repository the state holds, on request and never
+ * otherwise: nothing an open, a refresh or a load more does reads what it reads.
+ * `nothing` is answered when no repository is open, and the reply is dropped,
+ * answered with `dropped`, if a different repository was opened while it was
+ * read, so the window is never handed what it read of a folder it no longer
+ * shows. A branch selection applied meanwhile does not drop it: it changes which
+ * commits a page holds, not what a commit or a file is.
  */
-async function details(target: DetailsTarget): Promise<Result<CommitDetails | UncommittedDetails>> {
+async function readOpen<T>(nothing: string, dropped: string, read: Read<T>): Reply<T> {
   const repository = open;
   if (repository === null) {
-    return failed(FailureKind.Cancelled, 'No repository is open, so there are no details to read.');
+    return failed(FailureKind.Cancelled, nothing);
   }
-  const read = await reader.readDetails({ repositoryPath: repository.path, target });
+  const answer = await read(repository.path);
   if (open?.ticket !== repository.ticket) {
-    return failed(
-      FailureKind.Cancelled,
-      'Another repository was opened while these details were being read, so this reply was dropped.',
-    );
+    return failed(FailureKind.Cancelled, dropped);
   }
-  return read;
+  return answer;
+}
+
+/** Read the details of `target` in the open repository (`readOpen`). */
+function details(target: DetailsTarget): Reply<CommitDetails | UncommittedDetails> {
+  return readOpen(
+    'No repository is open, so there are no details to read.',
+    'Another repository was opened while these details were being read, so this reply was dropped.',
+    (repositoryPath) => reader.readDetails({ repositoryPath, target }),
+  );
+}
+
+/** Where a changed file is in the open repository (E04-M01-S10, `readOpen`). */
+function filePlace(target: DetailsTarget, path: string, follow: boolean): Reply<FilePlace> {
+  return readOpen(
+    'No repository is open, so there is no file to find.',
+    'Another repository was opened while this file was being found, so this reply was dropped.',
+    (repositoryPath) => reader.readFilePlace({ repositoryPath, target, path, follow }),
+  );
+}
+
+/** One file's changes in the open repository (E04-M02-S04, `readOpen`). */
+function fileDiff(request: FileDiffRequest): Reply<FileDiff> {
+  const { target, path, oldPath, untracked } = request;
+  return readOpen(
+    'No repository is open, so there is no file to read.',
+    'Another repository was opened while this file was being read, so this reply was dropped.',
+    (repositoryPath) => reader.readFileDiff({ repositoryPath, target, path, oldPath, untracked }),
+  );
 }
 
 /**
- * Where a changed file is in the open repository, on request and never
- * otherwise (E04-M01-S10). Dropped like details if another repository was
- * opened while it was read.
+ * The answer to one request, as a value; nothing here throws at the caller. Its
+ * value is the one `RepositoryReply` documents for the request's kind
+ * (`./repository-protocol.ts`), typed by the function each case calls.
  */
-async function filePlace(
-  target: DetailsTarget,
-  path: string,
-  follow: boolean,
-): Promise<Result<FilePlace>> {
-  const repository = open;
-  if (repository === null) {
-    return failed(FailureKind.Cancelled, 'No repository is open, so there is no file to find.');
-  }
-  const read = await reader.readFilePlace({
-    repositoryPath: repository.path,
-    target,
-    path,
-    follow,
-  });
-  if (open?.ticket !== repository.ticket) {
-    return failed(
-      FailureKind.Cancelled,
-      'Another repository was opened while this file was being found, so this reply was dropped.',
-    );
-  }
-  return read;
-}
-
-/** The answer to one request, as a value; nothing here throws at the caller. */
-async function answer(
-  request: RepositoryRequest,
-): Promise<
-  Result<
-    GraphPage | CancelledOpen | ReaderDescription | CommitDetails | UncommittedDetails | FilePlace
-  >
-> {
+async function answer(request: RepositoryRequest): Promise<Result<unknown>> {
   switch (request.kind) {
     case 'open':
       return openRepository(request.path, request.selection);
@@ -568,6 +569,8 @@ async function answer(
       return details(request.target);
     case 'file-place':
       return filePlace(request.target, request.path, request.follow);
+    case 'file-diff':
+      return fileDiff(request);
   }
 }
 

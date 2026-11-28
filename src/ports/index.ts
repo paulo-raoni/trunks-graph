@@ -7,6 +7,7 @@
  */
 export type {
   DetailsQuery,
+  FileDiffQuery,
   PageRequest,
   ReaderDescription,
   RepositoryPage,
