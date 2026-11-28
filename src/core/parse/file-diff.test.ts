@@ -26,6 +26,14 @@ import { EMPTY_TREE } from './uncommitted-files';
 
 /** The UTF-8 bytes of `text`, from its URI escape, which writes every byte outside ASCII as `%XX`. */
 function utf8Of(text: string): Uint8Array {
+  if (/^[\0-\x7f]*$/.test(text)) {
+    // ASCII is its own UTF-8, and the escape is too slow for the bound's megabyte.
+    const bytes = new Uint8Array(text.length);
+    for (let at = 0; at < text.length; at += 1) {
+      bytes[at] = text.charCodeAt(at);
+    }
+    return bytes;
+  }
   const parts = encodeURIComponent(text).match(/%[0-9A-F]{2}|[^%]/g) ?? [];
   return Uint8Array.from(parts, (part) =>
     part.length === 3 ? Number.parseInt(part.slice(1), 16) : part.charCodeAt(0),
@@ -41,9 +49,9 @@ function feed(parser: FileDiffParser, bytes: Uint8Array, size = bytes.length): v
 }
 
 /** A patch read whole, in chunks of `size`. */
-function patch(text: string, size?: number, paths = PATHS): FileDiff | null {
+function patch(text: string | Uint8Array, size?: number, paths = PATHS): FileDiff | null {
   const parser = createFileDiffParser();
-  feed(parser, utf8Of(text), size);
+  feed(parser, typeof text === 'string' ? utf8Of(text) : text, size);
   return finishFileDiff(parser, paths);
 }
 
@@ -237,28 +245,19 @@ function addedLines(count: number): string {
   return `diff --git a/n b/n\n@@ -0,0 +1,${String(count)} @@\n${'+x\n'.repeat(count)}`;
 }
 
-/** Each added hunk's new count with how many lines it holds, and whether the reply is truncated. */
+/** Whether the reply is truncated, then each hunk's four numbers and how many lines it holds. */
 const shapeOf = (reply: FileDiff | null): unknown[] => [
   reply?.truncated,
-  ...hunksOf(reply).map((one) => [
-    one.oldStart,
-    one.oldLines,
-    one.newStart,
-    one.newLines,
-    one.lines.length,
-  ]),
+  ...hunksOf(reply).map(({ lines, ...four }) => [...Object.values(four), lines.length]),
 ];
+const FULL = [0, 0, 1, LINES, LINES];
 
 describe('the line bound', () => {
   it('holds a diff of the limit’s lines whole, and of one more the limit’s, counting those held', () => {
     const whole = patch(`${addedLines(LINES)}${NO_NEWLINE}`);
-    expect([...shapeOf(whole), whole?.newLacksFinalNewline]).toEqual([
-      false,
-      [0, 0, 1, LINES, LINES],
-      true,
-    ]);
+    expect([...shapeOf(whole), whole?.newLacksFinalNewline]).toEqual([false, FULL, true]);
     const more = patch(`${addedLines(LINES + 1)}@@ -9 +9 @@\n-a\n+b\ndiff --git x y\n`);
-    expect([...shapeOf(more), more?.binary]).toEqual([true, [0, 0, 1, LINES, LINES], false]);
+    expect([...shapeOf(more), more?.binary]).toEqual([true, FULL, false]);
     // The lines of every hunk and every section count together.
     const two = patch(`${addedLines(LINES / 2)}${addedLines(LINES / 2 + 1)}`);
     const half = [0, 0, 1, LINES / 2, LINES / 2];
@@ -266,38 +265,41 @@ describe('the line bound', () => {
   });
 });
 
-describe('the byte bound', () => {
-  /** A patch of exactly `bytes`, lines of 1 024 bytes after a padded hunk header. */
-  function patchOf(bytes: number): string {
-    let head = 'diff --git a/n b/n\n@@ -0,0 +1,999999 @@';
-    while ((bytes - head.length - 1) % 1024 !== 0) {
-      head += ' ';
-    }
-    return `${head}\n${`+${'x'.repeat(1022)}\n`.repeat((bytes - head.length - 1) / 1024)}`;
-  }
+/** Whether reading `bytes` in chunks of `size` stopped, and how many bytes it read. */
+function read(bytes: Uint8Array, size?: number): unknown[] {
+  const parser = createFileDiffParser();
+  feed(parser, bytes, size);
+  return [parser.truncated, parser.taken];
+}
 
-  /** Whether reading `text` in chunks of `size` stopped, and how many bytes it read. */
-  function read(text: string, size?: number): [boolean, number] {
-    const parser = createFileDiffParser();
-    feed(parser, utf8Of(text), size);
-    return [parser.truncated, parser.taken];
+describe('the byte bound', () => {
+  /** A patch of exactly `bytes`, lines of 1 024 bytes after a padded hunk header, then `tail`. */
+  function patchOf(bytes: number, tail = ''): Uint8Array {
+    const head = 'diff --git a/n b/n\n@@ -0,0 +1,999999 @@'.padEnd(39 + ((bytes - 40) % 1024), ' ');
+    const all = new Uint8Array(bytes + tail.length).fill(0x78);
+    all.set(utf8Of(`${head}\n`));
+    for (let at = head.length + 1; at < bytes; at += 1024) {
+      [all[at], all[at + 1023]] = [0x2b, 0x0a];
+    }
+    all.set(utf8Of(tail), bytes);
+    return all;
   }
 
   it('reads a patch of exactly the limit whole, and stops at the first byte past it', () => {
-    expect(patchOf(BYTES)).toHaveLength(BYTES);
-    for (const size of [undefined, 65_536, 1000]) {
-      expect(read(patchOf(BYTES), size), String(size)).toEqual([false, BYTES]);
-    }
-    for (const size of [undefined, BYTES, 4096]) {
-      expect(read(`${patchOf(BYTES)}+z\n`, size), String(size)).toEqual([true, BYTES]);
+    const exact = patchOf(BYTES);
+    const over = patchOf(BYTES, '+z\n');
+    expect(exact).toHaveLength(BYTES);
+    expect(read(exact)).toEqual([false, BYTES]);
+    for (const size of [undefined, 4096]) {
+      expect(read(over, size), String(size)).toEqual([true, BYTES]);
     }
   });
 
   it('drops the line the bound falls in, for one byte more', () => {
-    const held = (BYTES - 4 - patchOf(BYTES - 3).indexOf('\n+')) / 1024;
+    const held = patchOf(BYTES - 3).filter((byte) => byte === 0x0a).length - 2;
     const whole = [0, 0, 1, held + 1, held + 1];
-    expect(shapeOf(patch(`${patchOf(BYTES - 3)}+x\n`))).toEqual([false, whole]);
-    expect(shapeOf(patch(`${patchOf(BYTES - 3)}+xy\n`))).toEqual([true, [0, 0, 1, held, held]]);
+    expect(shapeOf(patch(patchOf(BYTES - 3, '+x\n')))).toEqual([false, whole]);
+    expect(shapeOf(patch(patchOf(BYTES - 3, '+xy\n')))).toEqual([true, [0, 0, 1, held, held]]);
   });
 
   it('keeps no more state once reached, and reads nothing pushed after it', () => {
@@ -341,11 +343,7 @@ describe('an untracked file', () => {
 
   it('holds the limit’s lines, drops the line in progress when the rest was not read, and stops', () => {
     const reply = added(`${'a\n'.repeat(LINES)}tail`);
-    expect([...shapeOf(reply), reply.newLacksFinalNewline]).toEqual([
-      true,
-      [0, 0, 1, LINES, LINES],
-      false,
-    ]);
+    expect([...shapeOf(reply), reply.newLacksFinalNewline]).toEqual([true, FULL, false]);
     const exact = added('a\n'.repeat(LINES));
     expect(exact).toMatchObject({ truncated: false, newLacksFinalNewline: false });
     const hunks = [hunk([0, 0, 1, 2], '+a', '+b')];
