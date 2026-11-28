@@ -127,7 +127,7 @@ function refused(message: string): Result<FileDiff> {
 
 /** The diff of one file, read through the adapter. */
 function read(
-  request: Partial<FileDiffRequest>,
+  request: Partial<FileDiffRequest> & Pick<FileDiffRequest, 'path'>,
   repositoryPath = repository,
 ): Promise<Result<FileDiff>> {
   const query = {

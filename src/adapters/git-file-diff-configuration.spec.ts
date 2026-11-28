@@ -136,7 +136,7 @@ function settings(...pairs: (readonly [string, string])[]): Record<string, strin
 }
 
 /** Every request read under each setting: the second commit's files and an uncommitted one, from `sub`. */
-function requests(): Partial<FileDiffRequest>[] {
+function requests(): (Partial<FileDiffRequest> & Pick<FileDiffRequest, 'path'>)[] {
   const target = { kind: 'commit', hash: commits[1] ?? '' } as const;
   return [
     ...['sub/in.txt', 'out.txt', 'blank.txt', 'many.txt', 'br[x].txt', 'x.up', 'module'].map(
