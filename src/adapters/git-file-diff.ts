@@ -18,7 +18,7 @@ import type { DiffPlace } from '../core/parse/index';
 import type { FileDiffQuery } from '../ports/index';
 
 import { diffPlaceArgs, fileDiffArgs } from './git-commands';
-import { endedBy, runGit } from './git-process';
+import { runGit } from './git-process';
 
 /**
  * One file's diff (E04-M02-S04): two git processes for a file of a commit, a
@@ -34,10 +34,14 @@ import { endedBy, runGit } from './git-process';
  * was checked by the main process (`fileDiffRequestOf`), and reaches git only
  * after `--`, as a literal pathspec.
  *
- * **Once the bound is reached, git is ended**, its whole tree (`endedBy` of
- * `./git-process.ts`), and the reply is the truncated diff: for a file of 200 000
- * changed lines git 2.56.0 took about 3 s to print its 13 MB patch and the read
- * needs its first fifth of a megabyte (the slice document has the readings).
+ * **Once the bound is reached, git is left to finish** and what it prints after
+ * is dropped, unread (`pushFileDiff`), and the reply is the truncated diff. For a
+ * file of 200 000 changed lines git 2.56.0 printed 13 377 895 bytes, of which the
+ * read takes 196 608, and a diff ended at the bound took 538 to 656 ms where one
+ * left to finish took 512 to 653 ms, five runs each on a loaded machine: git
+ * computes the whole diff before it prints, and ending it costs a `taskkill` of
+ * its own on Windows (`endedBy` of `./git-process.ts`). The slice document has
+ * the readings.
  *
  * **An untracked file of the working tree is read from the disk**, not through
  * git: `git diff --no-index` exits 1 for every difference, which `runGit` answers
@@ -129,25 +133,19 @@ async function readPatch(
   const literal = literalPathspecsOn(process.env['GIT_LITERAL_PATHSPECS']);
   const paths = query.oldPath === null ? [query.path] : [query.oldPath, query.path];
   const parser = createFileDiffParser();
-  const reached = new AbortController();
-  const outcome = await endedBy(reached.signal, () =>
-    runGit({
-      executable,
-      args: fileDiffArgs(
-        place.top,
-        base,
-        revision,
-        paths.map((path) => pathspecOf(path, literal)),
-      ),
-      onOutput: (chunk) => {
-        pushFileDiff(parser, chunk);
-        if (parser.truncated) {
-          reached.abort();
-        }
-      },
-    }),
-  );
-  if (!outcome.ok && !parser.truncated) {
+  const outcome = await runGit({
+    executable,
+    args: fileDiffArgs(
+      place.top,
+      base,
+      revision,
+      paths.map((path) => pathspecOf(path, literal)),
+    ),
+    onOutput: (chunk) => {
+      pushFileDiff(parser, chunk);
+    },
+  });
+  if (!outcome.ok) {
     return outcome;
   }
   const diff = finishFileDiff(parser, query);

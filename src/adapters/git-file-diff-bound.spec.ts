@@ -12,7 +12,7 @@ import { createGitRepositoryReader } from './git-repository-reader';
 /**
  * The bound of a file's diff on a scratch repository whose one file changes all of
  * its 200 000 lines (E04-M02-S04, scope 5): the reply holds the line bound's lines
- * and says it is truncated, git is ended once the bound is reached, and no git
+ * and says it is truncated, git is left to finish with its output past the bound dropped, and no git
  * process of the read is left running. An untracked file past the byte bound is
  * read only up to it.
  */
