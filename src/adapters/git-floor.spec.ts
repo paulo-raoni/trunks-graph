@@ -3,7 +3,16 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { CommitDetails, Result, UncommittedDetails } from '../contracts/index';
 
 import { fixtureAt, gitLines } from './fixtures.spec-support';
-import { commitDetailsArgs, stashArgs, statusArgs, uncommittedDiffArgs } from './git-commands';
+import { pathspecOf } from '../core/parse/index';
+
+import {
+  commitDetailsArgs,
+  diffPlaceArgs,
+  fileDiffArgs,
+  stashArgs,
+  statusArgs,
+  uncommittedDiffArgs,
+} from './git-commands';
 import { createGitRepositoryReader } from './git-repository-reader';
 
 /**
@@ -50,6 +59,17 @@ const FIRST_DOCUMENTED: ReadonlyMap<string, readonly [number, number]> = new Map
   ['--branch', [1, 7]],
   ['--untracked-files=all', [1, 7]],
   ['--', [2, 25]],
+  // Read by E04-M02-S04 for a file's diff, by the same method; its slice document has the table.
+  ['--show-toplevel', [1, 7]],
+  ['--revs-only', [1, 6]],
+  ['<rev>^@', [1, 7]],
+  ['--no-ext-diff', [1, 6]],
+  ['--no-textconv', [1, 7]],
+  ['--submodule=short', [1, 6]],
+  ['-U<number>', [1, 6]],
+  ['--inter-hunk-context=0', [1, 6]],
+  [':(<magic words>)', [1, 7]],
+  ['literal', [1, 8]],
 ]);
 
 /** The requirement `docs/SETUP.md` states. */
@@ -57,14 +77,21 @@ const STATED: readonly [number, number] = [2, 25];
 
 /** The words of `args` that are options: everything that begins with `-`, keyed as the table keys it. */
 function optionsOf(args: readonly string[]): string[] {
-  return args
-    .filter((word) => word.startsWith('-'))
-    .map((word) => {
-      if (/^-\d+$/.test(word)) {
-        return '-<number>';
-      }
-      return word.startsWith('--format=') ? '--format' : word;
-    });
+  return args.flatMap((word) => {
+    if (word.endsWith('^@')) {
+      return ['<rev>^@'];
+    }
+    if (word.startsWith(':(')) {
+      return [':(<magic words>)', ...word.slice(2, word.indexOf(')')).split(',')];
+    }
+    if (!word.startsWith('-')) {
+      return [];
+    }
+    if (/^-\d+$/.test(word)) {
+      return ['-<number>'];
+    }
+    return [/^-U\d+$/.test(word) ? '-U<number>' : word.startsWith('--format=') ? '--format' : word];
+  });
 }
 
 const reader = createGitRepositoryReader();
@@ -123,6 +150,9 @@ describe('the details read, on the git the setup states', () => {
       stashArgs('repository'),
       statusArgs('repository'),
       uncommittedDiffArgs('repository', '0'.repeat(40)),
+      diffPlaceArgs('repository', '0'.repeat(40)),
+      diffPlaceArgs('repository', null),
+      fileDiffArgs('repository', '0'.repeat(40), '1'.repeat(40), [pathspecOf('a', false)]),
     ];
     for (const list of lists) {
       for (const option of optionsOf(list)) {

@@ -14,6 +14,8 @@ import * as commands from './git-commands';
 import {
   commitDetailsArgs,
   commitLogArgs,
+  diffPlaceArgs,
+  fileDiffArgs,
   PARSING_CONFIGURATION,
   referenceArgs,
   repositoryProbeArgs,
@@ -284,6 +286,10 @@ function exportedLists(where: string): readonly (readonly [string, readonly stri
     ['commitDetailsArgs', commitDetailsArgs(where, '0'.repeat(40)), 'log'],
     ['topLevelArguments', topLevelArguments(where), 'rev-parse'],
     ['uncommittedDiffArgs', uncommittedDiffArgs(where, '0'.repeat(40)), 'diff'],
+    ['diffPlaceArgs', diffPlaceArgs(where, '0'.repeat(40)), 'rev-parse'],
+    ['diffPlaceArgs, the uncommitted changes', diffPlaceArgs(where, null), 'rev-parse'],
+    ['fileDiffArgs', fileDiffArgs(where, '0'.repeat(40), '1'.repeat(40), [':(literal)a']), 'diff'],
+    ['fileDiffArgs, the working tree', fileDiffArgs(where, '0'.repeat(40), null, ['a']), 'diff'],
   ];
 }
 
