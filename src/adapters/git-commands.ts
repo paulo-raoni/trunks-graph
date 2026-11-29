@@ -486,6 +486,18 @@ export function diffPlaceArgs(repositoryPath: string, hash: string | null): stri
 }
 
 /**
+ * What kind of object `name` is (`<revision>:<path>`, or `:<path>` for the index),
+ * which `git cat-file -t` prints as `blob`, `tree` or `commit`. Used only where
+ * every pathspec is literal and the diff cannot leave a folder's files out of a
+ * file's: `fileDiffPathspecs` of `src/core/parse/file-diff.ts`. `name` is built
+ * from an object name read from git's own output and a path the main process
+ * checked, and is not an option however it begins.
+ */
+export function objectTypeArgs(top: string, name: string): string[] {
+  return [...baseArgs(top), 'cat-file', '-t', name];
+}
+
+/**
  * The options of a file's diff, each because a user's own configuration or
  * environment would otherwise change what the patch holds or replace it:
  *
@@ -518,7 +530,8 @@ const FILE_DIFF_OPTIONS = [
  * Read one file's diff between `base` and `revision`, or the working tree when
  * `revision` is `null`, run in the repository's top level `top` so that each of
  * `pathspecs` is a path from the top level as the list of changed files gives it
- * (`pathspecOf` of `src/core/parse/file-diff.ts` makes each one literal).
+ * (`fileDiffPathspecs` of `src/core/parse/file-diff.ts` makes each one literal
+ * and takes a folder of the same name out).
  *
  * It carries {@link CHANGED_FILE_CONFIGURATION}, as both reads of changed files
  * do, so it runs under the same overrides as the list that named the file. Run

@@ -45,6 +45,11 @@ import { EMPTY_TREE } from './uncommitted-files';
  * from those that hold new ones, so the two flags say what they say of a single
  * section. A file any of whose sections git calls binary is binary, with no hunk.
  *
+ * **A file and a folder of one name.** A pathspec matches the path and every path
+ * below it, so what is asked for is the path and, apart from it, nothing below
+ * it ({@link fileDiffPathspecs}); where git is told to read every pathspec
+ * literally that cannot be asked, and the adapter refuses the request.
+ *
  * **The bound** ({@link FILE_DIFF_LINE_LIMIT}, {@link FILE_DIFF_BYTE_LIMIT}). Only
  * the first `FILE_DIFF_BYTE_LIMIT` bytes are read, and only the lines that end
  * inside them; the first byte past them, or a line past `FILE_DIFF_LINE_LIMIT`,
@@ -124,9 +129,17 @@ const TRUE_WORDS = ['true', 'yes', 'on'];
 /**
  * Whether git reads the environment variable `GIT_LITERAL_PATHSPECS`, given
  * `value`, as true: `true`, `yes` or `on` in any case, or a number other than 0.
- * Every value git 2.56 read as true or as false was measured against this, and
- * every value it refused, such as `1e3` or ` yes`, ends git with its own failure
- * whatever pathspec it is given (the slice document).
+ *
+ * Measured with git 2.56.0.windows.4, one run each, on 2026-11-28 and 2026-11-29
+ * (the slice document, *Paths*): git read `1`, `true`, `TRUE`, `TrUe`, `yes`,
+ * `On`, `2`, `-1`, `0x1`, ` 1` and `+1` as true, and `0`, `false`, `no`, `off`
+ * and the empty value as false, and this answers the same for each of them. It
+ * does not for `1k`, `1K` and `2m`, which git read as true, and `0k`, which git
+ * read as false: this answers false for all four, because `Number('1k')` is
+ * `NaN`. Under those four values every tracked read is refused as *no change*,
+ * because the pathspecs then carry the `literal` magic word, which git does not
+ * read while it holds every pathspec literal. A value git refused, such as `1e3`
+ * or ` yes`, ended git with its own failure whatever pathspec it was given.
  */
 export function literalPathspecsOn(value: string | undefined): boolean {
   if (value === undefined) {
@@ -136,13 +149,36 @@ export function literalPathspecsOn(value: string | undefined): boolean {
   return TRUE_WORDS.includes(value.toLowerCase()) || (Number.isFinite(number) && number !== 0);
 }
 
+/** `paths` without the ones another of them lies below. */
+export function outerPaths(paths: readonly string[]): string[] {
+  return paths.filter((path) => !paths.some((other) => other.startsWith(`${path}/`)));
+}
+
 /**
- * `path` as a pathspec git reads literally: with the `literal` magic word, or as
- * it is when every pathspec is literal already, because then git reads no magic
- * word at all and would look for a file named `:(literal)…`.
+ * The pathspecs of a file's diff: each of `paths`, the request's old path and
+ * path, read literally, then everything below each of {@link outerPaths} left out.
+ *
+ * A literal pathspec matches the path and every path below it, so a commit that
+ * replaced the file `x` by `x/a.txt` printed the removal of `x` and the addition
+ * of `x/a.txt` as the diff of `x`. `:(exclude,glob)x/**` takes what is below `x`
+ * out and leaves `x`, each `*`, `?` and `[` of a path being a class of its own
+ * there. It is not `:(exclude,literal)x/`, which git also read as the submodule
+ * `x` itself and left no change to print. A path another of `paths` lies below is
+ * not excluded: the rename of `x` to `x/a.txt` is read from both paths, and
+ * excluding below `x` would turn it into the deletion of `x`.
+ *
+ * With `literalAlready` git reads no magic word at all and would look for a file
+ * named `:(literal)…`, so the paths are given as they are, with no exclusion: the
+ * adapter refuses a request whose path is a folder there.
  */
-export function pathspecOf(path: string, literalAlready: boolean): string {
-  return literalAlready ? path : `:(literal)${path}`;
+export function fileDiffPathspecs(paths: readonly string[], literalAlready: boolean): string[] {
+  if (literalAlready) {
+    return [...paths];
+  }
+  const below = outerPaths(paths).map(
+    (path) => `:(exclude,glob)${path.replace(/[*?[]/g, '[$&]')}/**`,
+  );
+  return [...paths.map((path) => `:(literal)${path}`), ...below];
 }
 
 /** A NUL among the first this many bytes makes an untracked file binary. */

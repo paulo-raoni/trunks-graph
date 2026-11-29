@@ -9,10 +9,10 @@ import {
   createFileDiffParser,
   diffPairOf,
   diffPlaceOf,
+  fileDiffPathspecs,
   finishAddedFile,
   finishFileDiff,
   literalPathspecsOn,
-  pathspecOf,
   pushFileDiff,
 } from './file-diff';
 import type { FileDiffParser } from './file-diff';
@@ -117,16 +117,23 @@ describe('what git is asked', () => {
     expect(diffPairOf(uncommitted, false, [])).toEqual({ base: EMPTY_TREE, revision: null });
   });
 
-  it('literalPathspecsOn is true for every value git 2.56.0 read as true, and false for the rest', () => {
+  it('reads GIT_LITERAL_PATHSPECS as git 2.56.0 did, and leaves out what is below each path', () => {
     for (const value of ['1', 'true', 'TRUE', 'TrUe', 'yes', 'On', '2', '-1', '0x1', ' 1', '+1']) {
       expect(literalPathspecsOn(value), value).toBe(true);
     }
     for (const value of ['0', 'false', 'no', 'off', '', undefined, 'bogus', 'NaN', 'Infinity']) {
       expect(literalPathspecsOn(value), String(value)).toBe(false);
     }
-    // The literal magic word goes before a path, unless every pathspec is literal already.
-    expect(pathspecOf('a/br[x].txt', false)).toBe(':(literal)a/br[x].txt');
-    expect(pathspecOf('a/br[x].txt', true)).toBe('a/br[x].txt');
+    // Git read 1k, 1K and 2m as true and 0k as false (REVIEW-04, C-30); this reads all four as false.
+    expect(['1k', '1K', '2m', '0k'].some((value) => literalPathspecsOn(value))).toBe(false);
+    // Written short: `!` is an exclusion, `:(exclude,glob)`.
+    const specs = (paths: string[]): string =>
+      fileDiffPathspecs(paths, false).join(' ').replaceAll(':(exclude,glob)', '!');
+    expect(specs(['x', 'xy'])).toBe(':(literal)x :(literal)xy !x/** !xy/**');
+    // x/a is below x, so x keeps its files: a rename into a folder is read from both paths. A glob's
+    // own characters are each a class of one, so the folder is matched by its name alone.
+    expect(specs(['x', 'x/a*?[c'])).toBe(':(literal)x :(literal)x/a*?[c !x/a[*][?][[]c/**');
+    expect(fileDiffPathspecs(['a/b*?[c', 'x'], true)).toEqual(['a/b*?[c', 'x']);
   });
 });
 

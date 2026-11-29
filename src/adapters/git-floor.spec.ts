@@ -3,12 +3,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { CommitDetails, Result, UncommittedDetails } from '../contracts/index';
 
 import { fixtureAt, gitLines } from './fixtures.spec-support';
-import { pathspecOf } from '../core/parse/index';
+import { fileDiffPathspecs } from '../core/parse/index';
 
 import {
   commitDetailsArgs,
   diffPlaceArgs,
   fileDiffArgs,
+  objectTypeArgs,
   stashArgs,
   statusArgs,
   uncommittedDiffArgs,
@@ -70,6 +71,9 @@ const FIRST_DOCUMENTED: ReadonlyMap<string, readonly [number, number]> = new Map
   ['--inter-hunk-context=0', [1, 6]],
   [':(<magic words>)', [1, 7]],
   ['literal', [1, 8]],
+  ['glob', [1, 8]],
+  ['exclude', [1, 9]],
+  ['-t', [1, 6]],
 ]);
 
 /** The requirement `docs/SETUP.md` states. */
@@ -152,7 +156,13 @@ describe('the details read, on the git the setup states', () => {
       uncommittedDiffArgs('repository', '0'.repeat(40)),
       diffPlaceArgs('repository', '0'.repeat(40)),
       diffPlaceArgs('repository', null),
-      fileDiffArgs('repository', '0'.repeat(40), '1'.repeat(40), [pathspecOf('a', false)]),
+      fileDiffArgs(
+        'repository',
+        '0'.repeat(40),
+        '1'.repeat(40),
+        fileDiffPathspecs(['a', 'b'], false),
+      ),
+      objectTypeArgs('repository', `${'0'.repeat(40)}:a`),
     ];
     for (const list of lists) {
       for (const option of optionsOf(list)) {
