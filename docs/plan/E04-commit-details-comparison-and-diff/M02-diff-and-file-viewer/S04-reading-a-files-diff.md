@@ -41,7 +41,8 @@ then:
    and a root commit; for an untracked file of a commit, the empty tree and its third parent, and none without one
    (`BadRequest`); for the uncommitted changes, HEAD's commit, or the empty tree, and the working tree.
 3. `git diff <base> [<revision>] -- <pathspecs>`, run with `-C` on the top level (`fileDiffArgs`). The pathspecs are
-   the request's old path, when there is one, and its path, each read literally (*Paths*, below). A rename is
+   the request's old path, when there is one, and its path, each read literally, and everything below each of them
+   taken out (`fileDiffPathspecs`, *Paths* and *A file and a folder of one name*, below). A rename is
    then read as one section with `rename from` and `rename to` and only its changed lines, which the task's author
    measured; reading the two paths of the `details` fixture's rename gives that section (`git-file-diff.spec.ts`).
 4. An untracked file of the working tree is read from the disk instead (*An untracked file*, below).
@@ -60,6 +61,8 @@ Counted from the `start` events of `GIT_TRACE2_EVENT`, as `git-details.spec.ts` 
 | request | processes |
 | --- | --- |
 | a file of a commit or a stash, tracked | 2: `rev-parse`, `diff` (`git-file-diff.spec.ts`) |
+| the same with `GIT_LITERAL_PATHSPECS` set, no path a folder | 2 and one `git cat-file -t` for each path and side: 4 for one path (`git-file-diff-nesting.spec.ts`); 6 for a rename's two paths, counted from the rule and not run |
+| the same, a path that is a folder on one side | `rev-parse` and the `cat-file`s, no `diff`: 3 for one path (`git-file-diff-nesting.spec.ts`), then `BadRequest` |
 | a stash's untracked file | 2: `rev-parse`, `diff` (`git-file-diff-cases.spec.ts`) |
 | an untracked file of a commit with no third parent | 1: `rev-parse`, then `BadRequest` |
 | a tracked file of the uncommitted changes | 2: `rev-parse`, `diff` |
@@ -81,10 +84,19 @@ other tags read, so it is not used; and
 `--literal-pathspecs` on the command line made git fail with *global 'literal' pathspec setting is incompatible with all
 other global pathspec settings* under `GIT_GLOB_PATHSPECS=1` and `GIT_ICASE_PATHSPECS=1`. So the adapter asks how git
 reads `GIT_LITERAL_PATHSPECS` in the environment it passes git (`literalPathspecsOn`), and gives the path as it is when
-every pathspec is literal already, and with the magic word otherwise (`pathspecOf`). The rule is git's Boolean one as
-git 2.56.0 applied it to that variable, measured value by value: true for `1`, `true`, `TRUE`, `TrUe`, `yes`, `On`,
-`2`, `-1`, `0x1`, ` 1` and `+1`; false for `0`, `false`, `no`, `off` and the empty value. Git refused `1e3`,
-`Infinity`, ` yes`, `yes ` and `1 ` with *bad boolean environment value*, so for those it fails whatever the pathspec.
+every pathspec is literal already, and with the magic word otherwise (`fileDiffPathspecs`). The rule is git's Boolean
+one, measured value by value with git 2.56.0: true for `1`, `true`, `TRUE`, `TrUe`, `yes`, `On`, `2`, `-1`, `0x1`,
+` 1` and `+1`; false for `0`, `false`, `no`, `off` and the empty value; and `literalPathspecsOn` answers each of them
+as git did. Git refused `1e3`, `Infinity`, ` yes`, `yes ` and `1 ` with *bad boolean environment value*, so for those
+it fails whatever the pathspec.
+
+**Where `literalPathspecsOn` disagrees with git.** The reviewer of round 04 measured on 2026-11-28 (git
+2.56.0.windows.4, `git diff --stat` of a file named `f[x].txt` beside `fx.txt`, one run each, repeated by a second
+context on 2026-11-29 with the same results) that git read `GIT_LITERAL_PATHSPECS` set to `1k`, `1K` and `2m` as true,
+the plain path matching `f[x].txt` alone and `:(literal)f[x].txt` nothing, and `0k` as false. `literalPathspecsOn`
+answers false for all four, because `Number('1k')` is `NaN`. Under those four values the pathspecs carry `:(literal)`,
+which git does not read while it holds every pathspec literal, and every tracked read is refused as *no change*. That is
+carried (REVIEW-04, C-30).
 
 A path that would be an option or a magic pathspec on a command line, `--output=x` or `:(top)renamed.txt`, is a name a
 repository can hold, so `fileDiffRequestOf` accepts it, as `isRelativeFilePath` does; it reaches git after `--` as a
@@ -92,6 +104,63 @@ literal pathspec, and `git-file-diff.spec.ts` holds that each is answered *no ch
 
 From the `details` fixture opened by `deep/er`, `deep/er/still/leaf.txt`, `renamed.txt` with its old path, and the
 uncommitted changes' tracked and untracked files each read the same reply as from the top level.
+
+### A file and a folder of one name
+
+A literal pathspec matches the path and every path below it. So when a commit replaces the file `x` by a folder `x`, or
+the folder by the file, the reply for `x` held the lines of the folder's files too. Measured by the reviewer of round 04
+on 2026-11-28 and again by a second context on 2026-11-29 (git 2.56.0.windows.4, scratch repositories, one run each):
+for the commit that removes the file `x` (`was a file`) and adds `x/a.txt` (`inside`), `git log -1 -m --first-parent
+--raw -z -M --format=` lists `D x` and `A x/a.txt`, and the adapter of `528eb71` answered `x` with two hunks, `-was a
+file` and `+inside`. It answered the commit that replaces `x/a.txt` by the file `x` again with `+a file again` then
+`-inside`, and the uncommitted changes with HEAD's file `x` removed and `x/a.txt` staged with `-was a file` then
+`+inside`.
+
+**The design: exclude what is below each path.** `fileDiffPathspecs` of `src/core/parse/file-diff.ts` adds, for each
+path asked for, `:(exclude,glob)<path>/**`, with each `*`, `?` and `[` of the path written as a class of its own (`[*]`,
+`[?]`, `[[]`). It is the one builder of a file diff's pathspecs: the adapter, `git-floor.spec.ts` and
+`git-colour.spec.ts` all call it, so the floor and colour cases read what the adapter sends.
+
+Measured by this lane on 2026-11-29 with git 2.56.0.windows.4, one run each, `git diff --stat` of commits that change
+the submodule `module` and replace files by folders, unless it says another run:
+
+- `:(literal)x` with `:(exclude,literal)x/` printed `x` alone, as the task's lead said. It is not used, because with
+  `:(literal)module` it printed nothing: git matches the pathspec `module/` against the submodule `module` itself. With
+  it in place all 16 cases of `git-file-diff-configuration.spec.ts` that hold a reply, each of which reads `module`,
+  went red.
+- `:(literal)module` with `:(exclude,glob)module/**` printed the submodule's change, and `:(literal)x` with
+  `:(exclude,glob)x/**` printed `x` alone, under no setting, `GIT_GLOB_PATHSPECS=1`, `GIT_NOGLOB_PATHSPECS=1` and
+  `GIT_ICASE_PATHSPECS=1`.
+- For a folder `br[x].txt/d/n.txt` the unescaped `:(exclude,glob)br[x].txt/**` printed `br[x].txt/d/n.txt` and the
+  escaped `br[[]x].txt/**` did not. At depth one, `br[x].txt/n.txt`, the unescaped form did exclude it, which is why
+  `git-file-diff-nesting.spec.ts` holds a folder two deep. A backslash escape, `br\[x].txt/**`, did not exclude at depth
+  two, and a path cannot hold a backslash (`isRelativeFilePath`).
+- Names holding `*` or `?` could not be built: git on this machine refused them as invalid paths. Their escape is held
+  by a case of the builder alone (`file-diff.test.ts`) and was not run against git.
+
+**A path another path of the request lies below is not excluded.** A commit that moves `x` to `x/a.txt` is listed `R100
+x x/a.txt`, and the reverse `R100 x/a.txt x`. The task's critic measured on 2026-11-29, one run each, that with the
+exclusion of `x/` beside both paths the first reply became the deletion of `x` and the second a new file `x`. So the
+exclusion of a path is left out when another path of the request lies below it, and both replies are the renames
+`528eb71` answered. A file changed below `x` in the same commit would still be read with the rename, because the
+pathspecs cannot tell it from `x/a.txt`. That is inferred from what a pathspec can say, not measured.
+
+**Under `GIT_LITERAL_PATHSPECS`** git reads no magic word, so no exclusion exists. A request whose path, or old path, is
+a folder on either side of the diff is refused (`FailureKind.BadRequest`: *`<path>` is a folder on one side of the diff,
+and GIT_LITERAL_PATHSPECS leaves no way to read the file apart from it.*), so a reply never holds another file's lines.
+A path another path of the request lies below is not counted, as above. Which side holds a folder is read by `git
+cat-file -t <side>:<path>`, which printed `tree` or `blob` under that variable (the task's critic, 2026-11-29); for the
+working tree, where git names no object, by `git cat-file -t :<path>` failing and `lstat` finding a folder
+(`holdsFolder`, `src/adapters/git-file-diff.ts`). A submodule is a `commit` there and is no folder. This costs `git
+cat-file` processes only where the variable is set (*Git processes per request*). A refusal was chosen over reading the
+folder's paths from git's output, which S04's rule that the parser reads no path from it excludes.
+
+`git-file-diff-nesting.spec.ts` builds one scratch repository and holds, under no setting, `GIT_GLOB_PATHSPECS=1`,
+`GIT_NOGLOB_PATHSPECS=1` and `GIT_ICASE_PATHSPECS=1`: the file replaced by a folder answered with its removed line
+alone, the folder replaced by the file with its added line alone, the uncommitted changes of a file replaced by a staged
+folder with the removed line alone, a file named `br[x].txt` replaced by a folder two deep with its removed line alone,
+and the two renames as renames. Under `GIT_LITERAL_PATHSPECS=1` it holds the three replies for `x` and the one for
+`br[x].txt` refused with the path named, and the two renames still as renames.
 
 ### The user's configuration
 
@@ -115,7 +184,7 @@ What answers each:
   (`CHANGED_FILE_CONFIGURATION`);
 - the parser, which reads no path from git's output, so the prefixes do not matter, and reads an empty line inside a
   hunk as an empty context line, which is how `diff.suppressBlankEmpty` prints one;
-- the literal pathspecs above.
+- the literal pathspecs above, and the folders left out of them.
 
 **Not answered: `GIT_DIFF_OPTS`.** With `GIT_DIFF_OPTS=--unified=10` git printed ten lines of context with `-U3` given
 as well, and nothing on the command line was found that it does not outrank; the case holding it reads the two hunks of
@@ -142,6 +211,9 @@ tag read, v1.6.0). `git-floor.spec.ts` holds each at or below 2.25.
 | merging close hunks | `--inter-hunk-context=<lines>` | v1.6.2 (v1.6.1 absent) | `diff-options.txt` |
 | a pathspec's long form | `:(<magic words>)` | v1.7.6 (v1.7.5 absent) | `glossary-content.txt` |
 | the `literal` word | `literal` | v1.8.5 (v1.8.4 absent) | `glossary-content.txt` |
+| the `glob` word | `glob` | v1.8.5 (v1.8.4 absent) | `glossary-content.txt` |
+| the `exclude` word | `exclude` | v1.9.0 (v1.8.5 absent) | `glossary-content.txt` |
+| an object's kind | `git cat-file -t` | v1.6.0, earlier not searched | `git-cat-file.txt` |
 
 `-M`, `--`, `-C`, `-c` and the other words of `baseArgs` are in S16's table already.
 
@@ -180,6 +252,7 @@ as the context line `m` and the added line `more`, its returns gone; with `core.
 | a binary file | success, `binary: true`, no hunk |
 | a mode change, a rename with no line changed, an empty file added | success, `binary: false`, no hunk |
 | a deleted file, an added or untracked file | success, every line removed, or added |
+| a file replaced by a folder of its name, or the reverse | success, the file's lines alone; refused under `GIT_LITERAL_PATHSPECS` |
 | a renamed file | success, the changed lines with context |
 | a copied file | the parser reads `copy from` and `copy to` as it reads a rename's header; see below |
 | a submodule | success: one hunk, `-Subproject commit <old>` and `+Subproject commit <new>`, git's short form |
@@ -229,6 +302,6 @@ choice and is what the first series above timed.
 ## Size
 
 `npm run gates:size`, production build, at Base `eb7b83a` and at this slice's head: `repository.cjs` 41 099 → 46 935
-bytes, `main.cjs` 13 263 → 13 829, `preload.cjs` 1 456 → 1 516, `renderer.js` 46 639 at both. The budgets of the first two
-moved by that growth and no more, `comment-e04-m02-s04` of `scripts/gates/size-budget.json`, which gives each module's
-share; the module manifest names the three modules this slice adds to the bundles.
+bytes, `main.cjs` 13 263 → 13 829, `preload.cjs` 1 456 → 1 516, `renderer.js` 46 639 at both. The budgets of the first
+two moved by that growth and no more, `comment-e04-m02-s04` of `scripts/gates/size-budget.json`, which gives each
+module's share; the module manifest names the three modules this slice adds to the bundles.
