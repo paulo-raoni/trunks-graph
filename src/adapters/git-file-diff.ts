@@ -8,22 +8,25 @@ import {
   createFileDiffParser,
   diffPairOf,
   diffPlaceOf,
+  fileDiffPathspecs,
   finishAddedFile,
   finishFileDiff,
   literalPathspecsOn,
-  pathspecOf,
+  outerPaths,
   pushFileDiff,
 } from '../core/parse/index';
 import type { DiffPlace } from '../core/parse/index';
 import type { FileDiffQuery } from '../ports/index';
 
-import { diffPlaceArgs, fileDiffArgs } from './git-commands';
+import { diffPlaceArgs, fileDiffArgs, objectTypeArgs } from './git-commands';
 import { runGit } from './git-process';
 
 /**
  * One file's diff (E04-M02-S04): two git processes for a file of a commit, a
  * stash or the uncommitted changes, one for an untracked file of the working
- * tree, none for a refused target.
+ * tree, none for a refused target; and where `GIT_LITERAL_PATHSPECS` is set, one
+ * `git cat-file` more for each path and side of the diff (`holdsFolder`), because
+ * then no pathspec can leave a folder's files out of a file's diff.
  *
  * Like `./git-details.ts` it holds no rule about what the output means: which
  * pair is read, how a path becomes a pathspec and what the patch says are
@@ -122,6 +125,51 @@ async function readUntracked(top: string, query: FileDiffQuery): Promise<Result<
   }
 }
 
+/**
+ * Whether `path` is a folder on one side of the diff: in the commit or tree
+ * `side` names, when `git cat-file -t` says `tree`; or in the working tree, `side`
+ * being `null`, when git names no object for it in the index and the disk holds a
+ * folder there. A path git cannot find is no folder.
+ */
+async function holdsFolder(
+  executable: string,
+  top: string,
+  side: string | null,
+  path: string,
+): Promise<boolean> {
+  const chunks: Uint8Array[] = [];
+  const outcome = await runGit({
+    executable,
+    args: objectTypeArgs(top, `${side ?? ''}:${path}`),
+    onOutput: (chunk) => {
+      chunks.push(chunk);
+    },
+  });
+  if (side !== null) {
+    return outcome.ok && Buffer.concat(chunks).toString('utf8').trim() === 'tree';
+  }
+  const found = outcome.ok ? null : await lstat(join(top, ...path.split('/'))).catch(() => null);
+  return found?.isDirectory() === true;
+}
+
+/**
+ * The first of `paths` that is a folder on either side of the diff and that no
+ * other of them lies below, or `null`. Asked only where every pathspec is
+ * literal, with one `git cat-file` for each path and side.
+ */
+async function folderAmongSides(
+  executable: string,
+  top: string,
+  sides: readonly (string | null)[],
+  paths: readonly string[],
+): Promise<string | null> {
+  const asked = paths.flatMap((path) =>
+    sides.map(async (side) => ((await holdsFolder(executable, top, side, path)) ? path : null)),
+  );
+  const found = new Set((await Promise.all(asked)).filter((path) => path !== null));
+  return outerPaths(paths).find((path) => found.has(path)) ?? null;
+}
+
 /** The diff `git diff` prints of the request's paths between the two sides of `place`. */
 async function readPatch(
   executable: string,
@@ -132,15 +180,18 @@ async function readPatch(
 ): Promise<Result<FileDiff>> {
   const literal = literalPathspecsOn(process.env['GIT_LITERAL_PATHSPECS']);
   const paths = query.oldPath === null ? [query.path] : [query.oldPath, query.path];
+  if (literal) {
+    const folder = await folderAmongSides(executable, place.top, [base, revision], paths);
+    if (folder !== null) {
+      return refused(
+        `\`${folder}\` is a folder on one side of the diff, and GIT_LITERAL_PATHSPECS leaves no way to read the file apart from it.`,
+      );
+    }
+  }
   const parser = createFileDiffParser();
   const outcome = await runGit({
     executable,
-    args: fileDiffArgs(
-      place.top,
-      base,
-      revision,
-      paths.map((path) => pathspecOf(path, literal)),
-    ),
+    args: fileDiffArgs(place.top, base, revision, fileDiffPathspecs(paths, literal)),
     onOutput: (chunk) => {
       pushFileDiff(parser, chunk);
     },

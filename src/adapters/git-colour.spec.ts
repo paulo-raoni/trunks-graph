@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { HASH_BYTE_LENGTH } from '../contracts/index';
 import type { BranchSelection } from '../contracts/index';
+import { fileDiffPathspecs } from '../core/parse/index';
 import type { RepositoryPage } from '../ports/index';
 
 import { fixtureAt, gitLines, hexAt, refNameAt } from './fixtures.spec-support';
@@ -16,6 +17,7 @@ import {
   commitLogArgs,
   diffPlaceArgs,
   fileDiffArgs,
+  objectTypeArgs,
   PARSING_CONFIGURATION,
   referenceArgs,
   repositoryProbeArgs,
@@ -278,6 +280,7 @@ function withFormat(args: readonly string[], format: string): string[] {
 /** Every argument list the adapter exports, each built as the reader builds it, and its git command. */
 function exportedLists(where: string): readonly (readonly [string, readonly string[], string])[] {
   const selected: BranchSelection = { branches: ['refs/heads/side'], showRemoteBranches: false };
+  const hash = '0'.repeat(40);
   return [
     ['repositoryProbeArgs', repositoryProbeArgs(where), 'rev-parse'],
     ['commitLogArgs', commitLogArgs(where, 100_000), 'log'],
@@ -291,8 +294,17 @@ function exportedLists(where: string): readonly (readonly [string, readonly stri
     ['uncommittedDiffArgs', uncommittedDiffArgs(where, '0'.repeat(40)), 'diff'],
     ['diffPlaceArgs', diffPlaceArgs(where, '0'.repeat(40)), 'rev-parse'],
     ['diffPlaceArgs, the uncommitted changes', diffPlaceArgs(where, null), 'rev-parse'],
-    ['fileDiffArgs', fileDiffArgs(where, '0'.repeat(40), '1'.repeat(40), [':(literal)a']), 'diff'],
-    ['fileDiffArgs, the working tree', fileDiffArgs(where, '0'.repeat(40), null, ['a']), 'diff'],
+    [
+      'fileDiffArgs',
+      fileDiffArgs(where, hash, '1'.repeat(40), fileDiffPathspecs(['a'], false)),
+      'diff',
+    ],
+    [
+      'fileDiffArgs, the working tree',
+      fileDiffArgs(where, hash, null, fileDiffPathspecs(['a'], true)),
+      'diff',
+    ],
+    ['objectTypeArgs', objectTypeArgs(where, `${hash}:a`), 'cat-file'],
   ];
 }
 

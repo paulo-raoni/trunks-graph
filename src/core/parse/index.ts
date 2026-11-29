@@ -80,10 +80,11 @@ export {
   createFileDiffParser,
   diffPairOf,
   diffPlaceOf,
+  fileDiffPathspecs,
   finishAddedFile,
   finishFileDiff,
   literalPathspecsOn,
-  pathspecOf,
+  outerPaths,
   pushFileDiff,
 } from './file-diff';
 export type { DiffPair, DiffPlace, FileDiffParser } from './file-diff';
