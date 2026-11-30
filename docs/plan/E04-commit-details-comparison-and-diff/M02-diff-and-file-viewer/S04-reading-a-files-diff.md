@@ -41,8 +41,9 @@ then:
    and a root commit; for an untracked file of a commit, the empty tree and its third parent, and none without one
    (`BadRequest`); for the uncommitted changes, HEAD's commit, or the empty tree, and the working tree.
 3. `git diff <base> [<revision>] -- <pathspecs>`, run with `-C` on the top level (`fileDiffArgs`). The pathspecs are
-   the request's old path, when there is one, and its path, each read literally, and everything below each of them
-   taken out (`fileDiffPathspecs`, *Paths* and *A file and a folder of one name*, below). A rename is
+   the request's old path, when there is one, and its path, each read literally, and what is below a path taken out,
+   unless the other path of the request lies below it, in which case what else the commit changed there is taken out
+   file by file, by name (`fileDiffPathspecs`, *Paths* and *A file and a folder of one name*, below). A rename is
    then read as one section with `rename from` and `rename to` and only its changed lines, which the task's author
    measured; reading the two paths of the `details` fixture's rename gives that section (`git-file-diff.spec.ts`).
 4. An untracked file of the working tree is read from the disk instead (*An untracked file*, below).
@@ -62,6 +63,9 @@ Counted from the `start` events of `GIT_TRACE2_EVENT`, as `git-details.spec.ts` 
 | --- | --- |
 | a file of a commit or a stash, tracked | 2: `rev-parse`, `diff` (`git-file-diff.spec.ts`) |
 | the same with `GIT_LITERAL_PATHSPECS` set, no path a folder | 2 and one `git cat-file -t` for each path and side: 4 for one path (`git-file-diff-nesting.spec.ts`); 6 for a rename's two paths, counted from the rule and not run |
+| a pair one of whose paths lies below the other (a file into a folder of its name, or out of it), no setting | 3: `rev-parse`, the listing of the folder (`git diff --name-only`), `diff` (`git-file-diff-siblings.spec.ts`) |
+| the same under `GIT_LITERAL_PATHSPECS`, nothing else changed below the folder | 7: `rev-parse`, four `cat-file`, the listing, `diff` (`git-file-diff-siblings.spec.ts`) |
+| the same, other files changed below the folder | 6: no `diff`, then `BadRequest` (`git-file-diff-siblings.spec.ts`) |
 | the same, a path that is a folder on one side | `rev-parse` and the `cat-file`s, no `diff`: 3 for one path (`git-file-diff-nesting.spec.ts`), then `BadRequest` |
 | a stash's untracked file | 2: `rev-parse`, `diff` (`git-file-diff-cases.spec.ts`) |
 | an untracked file of a commit with no third parent | 1: `rev-parse`, then `BadRequest` |
@@ -134,16 +138,69 @@ the submodule `module` and replace files by folders, unless it says another run:
 - For a folder `br[x].txt/d/n.txt` the unescaped `:(exclude,glob)br[x].txt/**` printed `br[x].txt/d/n.txt` and the
   escaped `br[[]x].txt/**` did not. At depth one, `br[x].txt/n.txt`, the unescaped form did exclude it, which is why
   `git-file-diff-nesting.spec.ts` holds a folder two deep. A backslash escape, `br\[x].txt/**`, did not exclude at depth
-  two, and a path cannot hold a backslash (`isRelativeFilePath`).
-- Names holding `*` or `?` could not be built: git on this machine refused them as invalid paths. Their escape is held
-  by a case of the builder alone (`file-diff.test.ts`) and was not run against git.
+  two. A repository's path can hold a backslash: the reviewer of round 05 built a tree holding `a\b` with git 2.53.0
+  on Linux on 2026-11-29. It is the request's path that `isRelativeFilePath` refuses, so the builder never gets one.
+- Names holding `*` or `?` could not be built on this machine: git refused them as invalid paths. Their escape is held
+  by a case of the builder alone (`file-diff.test.ts`). The reviewer of round 05 ran them on 2026-11-29 with git 2.53.0
+  on Linux (WSL), one run each, not this lane: for a commit replacing the files `a*b`, `a?b` and `a[b]c` by folders
+  holding `d/n.txt`, `git diff --stat HEAD~1 HEAD -- ':(literal)<p>' '<exclusion>'` with the builder's exclusions
+  `:(exclude,glob)a[*]b/**`, `a[?]b/**` and `a[[]b]c/**` printed the file alone each time. This lane did not repeat it.
 
-**A path another path of the request lies below is not excluded.** A commit that moves `x` to `x/a.txt` is listed `R100
-x x/a.txt`, and the reverse `R100 x/a.txt x`. The task's critic measured on 2026-11-29, one run each, that with the
-exclusion of `x/` beside both paths the first reply became the deletion of `x` and the second a new file `x`. So the
-exclusion of a path is left out when another path of the request lies below it, and both replies are the renames
-`528eb71` answered. A file changed below `x` in the same commit would still be read with the rename, because the
-pathspecs cannot tell it from `x/a.txt`. That is inferred from what a pathspec can say, not measured.
+**A path another path of the request lies below is not excluded as a folder.** A commit that moves `x` to `x/a.txt` is
+listed `R100 x x/a.txt`, and the reverse `R100 x/a.txt x`. The task's critic measured on 2026-11-29, one run each, that
+with the exclusion of `x/` beside both paths the first reply became the deletion of `x` and the second a new file `x`.
+So the exclusion of a path is left out when another path of the request lies below it, and both replies are the
+renames `528eb71` answered.
+
+**What else the commit changed below `x` is measured, and left out by name.** `:(literal)x` matches every path below
+`x`, so at `7fa9f5d` the other files read as part of the rename. The reviewer of round 05 measured it on 2026-11-29
+with git 2.56.0.windows.4, one run each, through the adapter: a commit moving the file `x` to `x/a.txt` and adding
+`x/b.txt` answered `x/a.txt` with one hunk, `+another file`, the line of `x/b.txt`, where a rename with no line
+changed has no hunk; the reverse, a folder `x` holding `a.txt` and `b.txt` and a commit moving `x/a.txt` to `x` and
+removing `x/b.txt`, answered `x` with one hunk, `-deleted sibling`; each also under `GIT_LITERAL_PATHSPECS=1`. The
+task's critic measured, also with that git, that no pathspec alone separates them (`:(glob)x` still matched `x/b.txt`,
+and `:(exclude,glob)x/*` beat the positive `:(literal)x/a.txt` and turned the rename into `D x`), that `git diff`
+takes no pathspec from a file or from standard input, and that git prints sections in path order, so another file's
+section can come before the rename's.
+
+The design (E04-M02-FIX-07): for a request one of whose paths lies below the other, the adapter asks git for the names
+of every path changed in the shallower one, `git diff --no-renames --name-only -z <base> [<revision>] --
+:(literal)<folder>` (`folderChangesArgs`), takes out the two request paths, and gives each name left to the diff as
+`:(exclude,literal)<name>` (`fileDiffPathspecs`' third argument). The diff then holds the rename alone, so no section
+is dropped from git's output and no byte of one counts toward the bound. This reads names from git's output, which an
+earlier version of this section called excluded by S04's rule that the parser reads no path from it. The rule stands
+for the parser, which still reads none: the adapter reads them, with `-z` so that none is read from a quoted form, and
+no design found here holds the case without them, because only git can say which other files the commit changed.
+Keeping the section whose header reads `rename from` and `rename to` (the critic's lead) was argued and not run: it
+needs a path read from the header too, to tell the request's rename from another one below the same folder, and the
+bytes of the sections before it would count toward the bound unless the parser skipped them.
+
+The listing detects no renames (`--no-renames`, whatever `diff.renames` says): every changed path is listed under its
+own name. With `-M` git printed a rename's new name alone (the critic, 2026-11-29: the reverse case listed `x` and
+`x/b.txt`, not `x/a.txt`), so a name could escape the exclusion as a rename's source. That a source escapes is an
+inference from that output, not a case this lane built. Another inference: a rename with both ends below `x` cannot be
+committed, because `x` is a file on one side, so with `-M` too a source could escape only as the request's own. A name
+left to the diff is never a request path: the request's two paths are taken out of the listing first, and a refusal
+(below) covers the one way a name could match a request path anyway, the case of its letters under
+`GIT_ICASE_PATHSPECS`.
+
+Three refusals (`FailureKind.BadRequest`, each naming the request's path), all of a pair that has other files beside
+it, and a failing listing:
+
+- under `GIT_LITERAL_PATHSPECS`, where no exclusion exists: *`<path>` shares a folder with other changed files, and
+  GIT_LITERAL_PATHSPECS leaves no way to read it apart from them.* A pair with nothing else changed below the folder,
+  the `moved in` and `moved out` commits of `git-file-diff-nesting.spec.ts`, is still the rename;
+- a name that is a request path but for the case of its letters, which an exclusion by name would take out of the diff
+  under `GIT_ICASE_PATHSPECS`: refused under every setting, so a repository with `x/a.txt` and `x/A.txt` is refused
+  where a case-sensitive pathspec could have read it (*...one is named like it but for its case, which no pathspec
+  leaves out alone.*);
+- more names than one command line holds. Windows refuses a command line past 32 767 characters
+  (`spawn ENAMETOOLONG`), and a quote or backslash in a name is doubled there, so the pathspecs are held to 28 000
+  characters counted at twice their length and three more each, and a listing past 28 000 bytes is not kept: *...there
+  are more than one command line can leave out.* The count is a bound chosen with margin for the executable, the
+  configuration, the top level and the two object names (about 4 700 characters left), not a measurement of where git
+  failed;
+- the listing itself failing is git's failure (`GitFailed`), as the diff's would be; no case holds it.
 
 **Under `GIT_LITERAL_PATHSPECS`** git reads no magic word, so no exclusion exists. A request whose path, or old path, is
 a folder on either side of the diff is refused (`FailureKind.BadRequest`: *`<path>` is a folder on one side of the diff,
@@ -152,8 +209,10 @@ A path another path of the request lies below is not counted, as above. Which si
 cat-file -t <side>:<path>`, which printed `tree` or `blob` under that variable (the task's critic, 2026-11-29); for the
 working tree, where git names no object, by `git cat-file -t :<path>` failing and `lstat` finding a folder
 (`holdsFolder`, `src/adapters/git-file-diff.ts`). A submodule is a `commit` there and is no folder. This costs `git
-cat-file` processes only where the variable is set (*Git processes per request*). A refusal was chosen over reading the
-folder's paths from git's output, which S04's rule that the parser reads no path from it excludes.
+cat-file` processes only where the variable is set (*Git processes per request*). For a pair one of whose paths lies
+below the other the adapter reads the names of the other changed files from git's output, as above, and refuses only
+when there are some; refusing every such pair was not chosen, because the pair with nothing beside it is still read as
+the rename.
 
 `git-file-diff-nesting.spec.ts` builds one scratch repository and holds, under no setting, `GIT_GLOB_PATHSPECS=1`,
 `GIT_NOGLOB_PATHSPECS=1` and `GIT_ICASE_PATHSPECS=1`: the file replaced by a folder answered with its removed line
@@ -161,6 +220,16 @@ alone, the folder replaced by the file with its added line alone, the uncommitte
 folder with the removed line alone, a file named `br[x].txt` replaced by a folder two deep with its removed line alone,
 and the two renames as renames. Under `GIT_LITERAL_PATHSPECS=1` it holds the three replies for `x` and the one for
 `br[x].txt` refused with the path named, and the two renames still as renames.
+
+`git-file-diff-siblings.spec.ts` builds its own scratch repository and holds the renames beside other files. Under no
+setting, `GIT_GLOB_PATHSPECS=1`, `GIT_NOGLOB_PATHSPECS=1` and `GIT_ICASE_PATHSPECS=1`: the move of `x` to `x/a.txt` with
+`x/0.txt` (a name sorting before `a.txt`) and `x/b.txt` added, the move of `x/a.txt` to `x` with the two removed, and
+the uncommitted move with `x/b.txt` staged, each answered as the rename with no hunk. Under `GIT_LITERAL_PATHSPECS=1`:
+the three refused, and the two with nothing beside them still the rename. And the refusals for a pair beside 250 files
+of sixty characters (the pathspecs would pass the line) and beside 600 (the listing would), and beside `x/A.txt`. Each
+case but one was red with the pathspecs of `7fa9f5d` (the listing never made): 18 of the 19 failed, and the one that
+held is the pair with nothing beside it under `GIT_LITERAL_PATHSPECS`. A probe of each refusal's line turned its own
+case red and no other (the audit has them).
 
 ### The user's configuration
 
@@ -214,6 +283,8 @@ tag read, v1.6.0). `git-floor.spec.ts` holds each at or below 2.25.
 | the `glob` word | `glob` | v1.8.5 (v1.8.4 absent) | `glossary-content.txt` |
 | the `exclude` word | `exclude` | v1.9.0 (v1.8.5 absent) | `glossary-content.txt` |
 | an object's kind | `git cat-file -t` | v1.6.0, earlier not searched | `git-cat-file.txt` |
+| names only | `--name-only` | v1.6.0, earlier not searched | `diff-options.txt` |
+| no rename detection | `--no-renames` | v1.6.0, earlier not searched | `diff-options.txt` |
 
 `-M`, `--`, `-C`, `-c` and the other words of `baseArgs` are in S16's table already.
 
@@ -254,6 +325,7 @@ as the context line `m` and the added line `more`, its returns gone; with `core.
 | a deleted file, an added or untracked file | success, every line removed, or added |
 | a file replaced by a folder of its name, or the reverse | success, the file's lines alone; refused under `GIT_LITERAL_PATHSPECS` |
 | a renamed file | success, the changed lines with context |
+| a file moved into a folder of its name, or out of it, with other files changed beside it | success, the rename alone; refused under `GIT_LITERAL_PATHSPECS`, beside a name differing by case, or beside more names than a command line holds |
 | a copied file | the parser reads `copy from` and `copy to` as it reads a rename's header; see below |
 | a submodule | success: one hunk, `-Subproject commit <old>` and `+Subproject commit <new>`, git's short form |
 | a diff past the bound | success, `truncated: true`, at most the bound's lines, each whole |
