@@ -88,7 +88,8 @@ const ONE = '@@ -1 +1 @@';
 describe('what git is asked', () => {
   it('reads the top level, then every object name, one a line', () => {
     const [one, two] = ['a'.repeat(40), 'b'.repeat(64)];
-    expect(diffPlaceOf(`C:/t\n${one}\n${two}\n`)).toEqual({ top: 'C:/t', revisions: [one, two] });
+    const both = { top: 'C:/top', revisions: [one, two] };
+    expect(diffPlaceOf(`C:/top\n${one}\n${two}\n`)).toEqual(both);
     expect(diffPlaceOf('/a dir/x\n')).toEqual({ top: '/a dir/x', revisions: [] });
     expect(diffPlaceOf('/top')).toEqual({ top: '/top', revisions: [] });
     // And refuses output with no top level, or a line that is not an object name.
@@ -126,17 +127,13 @@ describe('what git is asked', () => {
     // Git read 1k, 1K and 2m as true and 0k as false (REVIEW-04, C-30); this reads all four as false.
     expect(['1k', '1K', '2m', '0k'].some((value) => literalPathspecsOn(value))).toBe(false);
     // Written short: `!` is an exclusion, `:(exclude,glob)`.
-    const specs = (paths: string[], beside?: string[]): string =>
-      fileDiffPathspecs(paths, false, beside).join(' ').replaceAll(':(exclude,glob)', '!');
+    const specs = (paths: string[]): string =>
+      fileDiffPathspecs(paths, false).join(' ').replaceAll(':(exclude,glob)', '!');
     expect(specs(['x', 'xy'])).toBe(':(literal)x :(literal)xy !x/** !xy/**');
     // x/a is below x, so x keeps its files: a rename into a folder is read from both paths. A glob's
     // own characters are each a class of one, so the folder is matched by its name alone.
-    // What else the commit changed below x is left out by name, as the path it is, not a pattern.
-    expect(specs(['x', 'x/a*?[c'], ['x/b*'])).toBe(
-      ':(literal)x :(literal)x/a*?[c !x/a[*][?][[]c/** :(exclude,literal)x/b*',
-    );
-    // Where every pathspec is literal already no exclusion exists, siblings or not.
-    expect(fileDiffPathspecs(['a/b*?[c', 'x'], true, ['y'])).toEqual(['a/b*?[c', 'x']);
+    expect(specs(['x', 'x/a*?[c'])).toBe(':(literal)x :(literal)x/a*?[c !x/a[*][?][[]c/**');
+    expect(fileDiffPathspecs(['a/b*?[c', 'x'], true)).toEqual(['a/b*?[c', 'x']);
   });
 });
 

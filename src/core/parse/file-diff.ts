@@ -49,8 +49,9 @@ import { EMPTY_TREE } from './uncommitted-files';
  * below it, so what is asked for is the path and, apart from it, nothing below
  * it ({@link fileDiffPathspecs}); where git is told to read every pathspec
  * literally that cannot be asked, and the adapter refuses the request. A rename
- * into or out of a folder of its own name is read apart from the other files the
- * commit changed below that folder, which the adapter lists and leaves out by name.
+ * into or out of a folder of its own name is the exception: its pathspecs match
+ * every file the commit changed below the folder, and the adapter feeds this
+ * parser only the section git prints as the rename (`renameSectionFeed`).
  *
  * **The bound** ({@link FILE_DIFF_LINE_LIMIT}, {@link FILE_DIFF_BYTE_LIMIT}). Only
  * the first `FILE_DIFF_BYTE_LIMIT` bytes are read, and only the lines that end
@@ -144,9 +145,11 @@ const TRUE_WORDS = ['true', 'yes', 'on'];
  * or ` yes`, ended git with its own failure whatever pathspec it was given.
  */
 export function literalPathspecsOn(value: string | undefined): boolean {
+  if (value === undefined) {
+    return false;
+  }
   const number = Number(value);
-  const word = value !== undefined && TRUE_WORDS.includes(value.toLowerCase());
-  return word || (Number.isFinite(number) && number !== 0);
+  return TRUE_WORDS.includes(value.toLowerCase()) || (Number.isFinite(number) && number !== 0);
 }
 
 /** `paths` without the ones another of them lies below. */
@@ -164,29 +167,22 @@ export function outerPaths(paths: readonly string[]): string[] {
  * out and leaves `x`, each `*`, `?` and `[` of a path being a class of its own
  * there. It is not `:(exclude,literal)x/`, which git also read as the submodule
  * `x` itself and left no change to print. A path another of `paths` lies below is
- * not excluded as a folder: the rename of `x` to `x/a.txt` is read from both
- * paths, and excluding below `x` would turn it into the deletion of `x`. What else
- * the commit changed below `x`, which `:(literal)x` matches, is `siblings`, each
- * left out by its own name (`:(exclude,literal)x/b.txt`): the adapter lists them,
- * and the rename stays a rename.
+ * not excluded: the rename of `x` to `x/a.txt` is read from both paths, and
+ * excluding below `x` would turn it into the deletion of `x`. What else the
+ * commit changed below `x` is then in git's patch, and the adapter leaves it out.
  *
  * With `literalAlready` git reads no magic word at all and would look for a file
  * named `:(literal)…`, so the paths are given as they are, with no exclusion: the
- * adapter refuses a request whose path is a folder there, or that has siblings.
+ * adapter refuses a request whose path is a folder there.
  */
-export function fileDiffPathspecs(
-  paths: readonly string[],
-  literalAlready: boolean,
-  siblings: readonly string[] = [],
-): string[] {
+export function fileDiffPathspecs(paths: readonly string[], literalAlready: boolean): string[] {
   if (literalAlready) {
     return [...paths];
   }
   const below = outerPaths(paths).map(
     (path) => `:(exclude,glob)${path.replace(/[*?[]/g, '[$&]')}/**`,
   );
-  const apart = siblings.map((name) => `:(exclude,literal)${name}`);
-  return [...paths.map((path) => `:(literal)${path}`), ...below, ...apart];
+  return [...paths.map((path) => `:(literal)${path}`), ...below];
 }
 
 /** A NUL among the first this many bytes makes an untracked file binary. */
@@ -386,7 +382,10 @@ function readLine(parser: FileDiffParser, line: Uint8Array): void {
 /** The pieces kept, then `tail`, as one line, and the pieces emptied. */
 function takeLine(parser: FileDiffParser, tail: Uint8Array): Uint8Array {
   const pieces = [...parser.pieces, tail];
-  const length = pieces.reduce((sum, piece) => sum + piece.length, 0);
+  let length = 0;
+  for (const piece of pieces) {
+    length += piece.length;
+  }
   const line = new Uint8Array(length);
   let at = 0;
   for (const piece of pieces) {

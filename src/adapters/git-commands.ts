@@ -561,35 +561,6 @@ export function fileDiffArgs(
 }
 
 /**
- * Every path changed in a folder between `base` and `revision`, or the working
- * tree when `revision` is `null`, NUL-terminated (`-z`, so no name is quoted).
- * Asked only for a rename into or out of a folder of its own name, to leave the
- * other files changed there out of the file's diff by name (`readSiblings` of
- * `./git-file-diff.ts`). `--no-renames` lists both names of a rename, whatever
- * `diff.renames` says, where `-M` prints the new name alone. It carries
- * {@link CHANGED_FILE_CONFIGURATION}. Its pathspec is the folder, read literally.
- */
-export function folderChangesArgs(
-  top: string,
-  base: string,
-  revision: string | null,
-  pathspecs: readonly string[],
-): string[] {
-  return [
-    ...baseArgs(top),
-    ...CHANGED_FILE_CONFIGURATION,
-    'diff',
-    '--no-renames',
-    '--name-only',
-    '-z',
-    base,
-    ...(revision === null ? [] : [revision]),
-    '--',
-    ...pathspecs,
-  ];
-}
-
-/**
  * The standard input that goes with `commitLogArgs(…, true)`: one name a line,
  * the stash bases on every branch and the selected names that are read under a
  * selection, in the order the command line would have given them.

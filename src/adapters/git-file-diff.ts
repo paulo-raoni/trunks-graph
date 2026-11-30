@@ -15,10 +15,10 @@ import {
   outerPaths,
   pushFileDiff,
 } from '../core/parse/index';
-import type { DiffPlace } from '../core/parse/index';
+import type { DiffPlace, FileDiffParser } from '../core/parse/index';
 import type { FileDiffQuery } from '../ports/index';
 
-import { diffPlaceArgs, fileDiffArgs, folderChangesArgs, objectTypeArgs } from './git-commands';
+import { diffPlaceArgs, fileDiffArgs, objectTypeArgs } from './git-commands';
 import { runGit } from './git-process';
 
 /**
@@ -26,9 +26,9 @@ import { runGit } from './git-process';
  * stash or the uncommitted changes, one for an untracked file of the working
  * tree, none for a refused target; and where `GIT_LITERAL_PATHSPECS` is set, one
  * `git cat-file` more for each path and side of the diff (`holdsFolder`), because
- * then no pathspec can leave a folder's files out of a file's diff; and one
- * listing more (`readSiblings`) for a file moved into a folder of its own name or
- * out of it, which names the other files changed there so that they are left out.
+ * then no pathspec can leave a folder's files out of a file's diff. A file moved into
+ * a folder of its own name, or out of it, costs none: its pathspecs match every file
+ * changed there, and `renameSectionFeed` keeps only the rename's section.
  *
  * Like `./git-details.ts` it holds no rule about what the output means: which
  * pair is read, how a path becomes a pathspec and what the patch says are
@@ -172,68 +172,57 @@ async function folderAmongSides(
   return outerPaths(paths).find((path) => found.has(path)) ?? null;
 }
 
-/**
- * The most bytes of a listing that is read, and the most characters the pathspecs of
- * one command may cost: a listing longer than the first names more than a command
- * line holds. Windows refuses one past 32 767 characters, and a quote or a backslash
- * in a name is doubled there, so a pathspec is counted at twice its length and three
- * more for its quotes and the space.
- */
-const LISTING_LIMIT = 28_000;
+/** The bytes of `rename from `, which start the header line of a rename that says where it came from. */
+const LEAD = 12;
 
-/** Whether `pathspecs` fit one command line. */
-function pathspecsFit(pathspecs: readonly string[]): boolean {
-  return pathspecs.reduce((cost, one) => cost + 2 * one.length + 3, 0) <= LISTING_LIMIT;
+const LINE_FEED = 0x0a;
+
+/**
+ * What feeds `parser` from git's patch of a file moved into a folder of its own
+ * name, or out of it. Both paths are read literally and a literal pathspec matches
+ * every path below it, so the patch holds a section for each other file the commit
+ * changed there, and none of them may be read as the rename's. Only the section whose
+ * header says `rename from` is kept; the bytes of the others never reach the parser,
+ * so they count toward neither its bound nor its memory: of each line only the first
+ * `LEAD` bytes are held, until `diff ` or `rename from ` is told from the rest. The
+ * kept section starts with a `diff ` line of the feed's own. No path is read: the
+ * request has one rename, which no other section is.
+ */
+export function renameSectionFeed(parser: FileDiffParser): (chunk: Uint8Array) => void {
+  let lead: Buffer | null = Buffer.alloc(0);
+  let kept = false;
+  return (chunk) => {
+    for (let at = 0; at < chunk.length;) {
+      const end = chunk.indexOf(LINE_FEED, at) + 1 || chunk.length;
+      let piece = chunk.subarray(at, end);
+      const ends = piece.at(-1) === LINE_FEED;
+      at = end;
+      if (lead !== null) {
+        const take = piece.subarray(0, LEAD - lead.length);
+        lead = Buffer.concat([lead, take]);
+        piece = piece.subarray(take.length);
+        if (lead.length === LEAD || ends) {
+          const start = lead.toString('latin1');
+          const renamed = start.startsWith('rename from ');
+          kept = renamed || (kept && !start.startsWith('diff '));
+          if (renamed) {
+            pushFileDiff(parser, Buffer.from('diff \n'));
+          }
+          pushKept(parser, kept, lead);
+          lead = null;
+        }
+      }
+      pushKept(parser, kept, piece);
+      lead = ends ? Buffer.alloc(0) : lead;
+    }
+  };
 }
 
-/**
- * The other files the commit changed below the folder a rename moves into or out
- * of, the shallower of the request's two paths, listed by name for
- * `fileDiffPathspecs` to leave out: none for a request that is no such rename,
- * and a refusal naming the path where they cannot be left out. The listing is read
- * with `-z`, so no name is read from a quoted form.
- */
-async function readSiblings(
-  executable: string,
-  place: DiffPlace,
-  sides: readonly [string, string | null],
-  query: FileDiffQuery,
-  paths: readonly string[],
-): Promise<Result<string[]>> {
-  const folder = paths.find((path) => !outerPaths(paths).includes(path));
-  if (folder === undefined) {
-    return { ok: true, value: [] };
+/** Feed `bytes` to `parser` when `kept`. */
+function pushKept(parser: FileDiffParser, kept: boolean, bytes: Uint8Array): void {
+  if (kept && bytes.length > 0) {
+    pushFileDiff(parser, bytes);
   }
-  const literal = literalPathspecsOn(process.env['GIT_LITERAL_PATHSPECS']);
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  const outcome = await runGit({
-    executable,
-    args: folderChangesArgs(place.top, ...sides, [literal ? folder : `:(literal)${folder}`]),
-    onOutput: (chunk) => {
-      size += chunk.length;
-      chunks.push(size <= LISTING_LIMIT ? chunk : new Uint8Array(0));
-    },
-  });
-  if (!outcome.ok) {
-    return outcome;
-  }
-  const listed = Buffer.concat(chunks).toString('utf8').split('\0');
-  const siblings = listed.filter((name) => name !== '' && !paths.includes(name));
-  const lower = paths.map((path) => path.toLowerCase());
-  const own = `\`${query.path}\` shares a folder with other changed files, and`;
-  if (size > LISTING_LIMIT || !pathspecsFit(fileDiffPathspecs(paths, false, siblings))) {
-    return refused(`${own} there are more than one command line can leave out.`);
-  }
-  if (literal && siblings.length > 0) {
-    return refused(`${own} GIT_LITERAL_PATHSPECS leaves no way to read it apart from them.`);
-  }
-  if (siblings.some((name) => lower.includes(name.toLowerCase()))) {
-    return refused(
-      `${own} one is named like it but for its case, which no pathspec leaves out alone.`,
-    );
-  }
-  return { ok: true, value: siblings };
 }
 
 /** The diff `git diff` prints of the request's paths between the two sides of `place`. */
@@ -254,22 +243,18 @@ async function readPatch(
       );
     }
   }
-  const siblings = await readSiblings(executable, place, [base, revision], query, paths);
-  if (!siblings.ok) {
-    return siblings;
-  }
   const parser = createFileDiffParser();
+  // A pair one of whose paths lies below the other is a rename into or out of a folder.
+  const feed =
+    outerPaths(paths).length < paths.length
+      ? renameSectionFeed(parser)
+      : (chunk: Uint8Array): void => {
+          pushFileDiff(parser, chunk);
+        };
   const outcome = await runGit({
     executable,
-    args: fileDiffArgs(
-      place.top,
-      base,
-      revision,
-      fileDiffPathspecs(paths, literal, siblings.value),
-    ),
-    onOutput: (chunk) => {
-      pushFileDiff(parser, chunk);
-    },
+    args: fileDiffArgs(place.top, base, revision, fileDiffPathspecs(paths, literal)),
+    onOutput: feed,
   });
   if (!outcome.ok) {
     return outcome;

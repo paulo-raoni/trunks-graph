@@ -17,7 +17,6 @@ import {
   commitLogArgs,
   diffPlaceArgs,
   fileDiffArgs,
-  folderChangesArgs,
   objectTypeArgs,
   PARSING_CONFIGURATION,
   referenceArgs,
@@ -295,13 +294,16 @@ function exportedLists(where: string): readonly (readonly [string, readonly stri
     ['uncommittedDiffArgs', uncommittedDiffArgs(where, '0'.repeat(40)), 'diff'],
     ['diffPlaceArgs', diffPlaceArgs(where, '0'.repeat(40)), 'rev-parse'],
     ['diffPlaceArgs, the uncommitted changes', diffPlaceArgs(where, null), 'rev-parse'],
-    ['fileDiffArgs', fileDiffArgs(where, hash, hash, fileDiffPathspecs(['a'], false)), 'diff'],
+    [
+      'fileDiffArgs',
+      fileDiffArgs(where, hash, '1'.repeat(40), fileDiffPathspecs(['a'], false)),
+      'diff',
+    ],
     [
       'fileDiffArgs, the working tree',
       fileDiffArgs(where, hash, null, fileDiffPathspecs(['a'], true)),
       'diff',
     ],
-    ['folderChangesArgs', folderChangesArgs(where, hash, '1'.repeat(40), [':(literal)x']), 'diff'],
     ['objectTypeArgs', objectTypeArgs(where, `${hash}:a`), 'cat-file'],
   ];
 }
