@@ -67,6 +67,14 @@ function longNames(count: number): string[] {
   );
 }
 
+/** The names of `count` files below `x`, each of fifty-one characters of three bytes and a few more. */
+function wideNames(count: number): string[] {
+  return Array.from(
+    { length: count },
+    (_, number) => `${String(number).padStart(4, '0')}-${'字'.repeat(51)}.txt`,
+  );
+}
+
 /** Write each of `names` below `x`. */
 function writeSiblings(names: readonly string[]): void {
   for (const name of names) {
@@ -93,18 +101,20 @@ beforeAll(() => {
   // And the move out of it, with the two removed in the commit.
   moveOut();
   commitAs('out');
-  // The same move into the folder, with 250 files beside it, whose names do not fit one command line.
-  moveIn();
-  writeSiblings(longNames(250));
-  commitAs('many');
-  moveOut();
-  commitAs('many back');
-  // And with 600, whose listing is longer than a command line holds.
-  moveIn();
-  writeSiblings(longNames(600));
-  commitAs('huge');
-  moveOut();
-  commitAs('huge back');
+  // The same move into the folder, with 250 files beside it, whose names do not fit one command line;
+  // with 600, whose listing is longer than a command line holds; and with 170 whose names are of
+  // three-byte characters: a listing over 28 000 bytes, of which the part read would fit one line.
+  for (const [name, names] of [
+    ['many', longNames(250)],
+    ['huge', longNames(600)],
+    ['wide', wideNames(170)],
+  ] as const) {
+    moveIn();
+    writeSiblings(names);
+    commitAs(name);
+    moveOut();
+    commitAs(`${name} back`);
+  }
   // A folder holding x/a.txt and x/A.txt, built without a working tree, which this machine's disk may not hold.
   const index = join(scratch, 'index-for-case');
   const lower = execFileSync('git', ['-C', repository, 'hash-object', '-w', '--stdin'], {
@@ -255,9 +265,10 @@ describe('a rename into or out of a folder of its name, under GIT_LITERAL_PATHSP
 });
 
 describe('a rename into or out of a folder of its name, for what one command line holds', () => {
-  it('refuses the move beside 250 files, whose names would pass the line, and 600, whose listing would', async () => {
+  it('refuses the move beside 250 files whose names pass the line, and 600 or 170 wide ones whose listing does', async () => {
     expect(await read('many', 'x/a.txt', 'x')).toEqual(refused('x/a.txt', TOO_MANY));
     expect(await read('huge', 'x/a.txt', 'x')).toEqual(refused('x/a.txt', TOO_MANY));
+    expect(await read('wide', 'x/a.txt', 'x')).toEqual(refused('x/a.txt', TOO_MANY));
   });
 
   it('refuses the move beside a file named like it but for its case, whatever the setting', async () => {
