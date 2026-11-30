@@ -28,6 +28,7 @@ Approved by the owner on 2026-11-26, with the repair of an open that a path name
 | S06 | the file at a revision and against the working file | 4 | From a file's menu, a person sees the file as it was at that revision, or its diff with the file in the working folder. |
 | S08 | test windows off the person's screen | 2 | **Dropped, with the owner's approval on 2026-11-26.** A window the end-to-end suites start opens on a display the person is not typing on, without taking the keyboard's focus, and every suite that reads frames or pixels stays as it reads now. |
 | S07 | encodings and the external diff tool | 5 | A file's text can be read in another encoding, remembered for the repository, and a commit's changes open in the user's configured `diff.tool` or `diff.guitool`. |
+| S09 | continuous integration on lane branches | 3 | The workflow runs every gate on a pushed lane or review branch, the wall-clock budgets as a paired comparison with the lane's Base on one runner, so a lane runs at most the quick tier locally (owner's ruling, 2026-11-30). |
 
 **S08 was added on 2026-11-26 from the owner's report:** the windows the suites start open on the display the owner
 types on and take the focus. A minimised window is not the answer: Chromium stops painting it, and the frame and pixel

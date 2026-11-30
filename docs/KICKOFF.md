@@ -51,8 +51,8 @@ GitHub under the MIT licence, and its README is in English.
   again. Only a `PASS` hands over to you.
 - **Branches:** `dev` for integration, `main` for promoted milestones only. **A complete delivery is one whole
   milestone** passing the checklist in §8, and promotion is tagged `v0.<minor>.<patch>`.
-- **Executors and reviewers never commit to `dev` or `main` and never push.** Executors commit only on their
-  own lane branch. The orchestrator commits to `dev` and `main` only as `AGENTS.md` §2 lists, and pushes, or
+- **Executors and reviewers never commit to `dev` or `main`.** Executors commit only on their own lane branch,
+  and push only that branch, for continuous integration (owner's ruling, 2026-11-30). The orchestrator commits to `dev` and `main` only as `AGENTS.md` §2 lists, and pushes, or
   creates or changes a remote or the hosted repository's visibility or settings, only when the owner explicitly
   asks for it in the current session.
 - **Evidence:** a gate counts only after it has been watched failing. The reviewer mutates a different line

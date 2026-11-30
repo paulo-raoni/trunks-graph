@@ -67,9 +67,17 @@ before its first task file is written.
   lists every replaced commit's old and new hash and tree. (Added 2026-10-17: review round 21 found that four
   task sections had allowed such rewrites, every one tree-identical, while this list did not, and three
   executors had committed a subject one character over §9's limit.)
+- **Push its own lane branch** to `origin`, under the same name, so that continuous integration runs the heavy
+  gates on it (§11). It force-pushes that branch only after a rebase or a replacement of commits this list allows.
+  To watch a gate fail in continuous integration (§7), it pushes the probe commit to `origin` as
+  `<its lane branch>--probe-<n>`, never to its lane branch, and deletes that remote branch once its run is read.
+  (Owner's ruling, 2026-11-30: lanes ran every gate locally because the owner's private repositories pay for
+  continuous integration by the minute. This repository is public and pays nothing, so that premise does not hold
+  here.)
 
-It MUST NOT: switch branches; create, delete or rename branches or tags; merge; push; touch any remote or the
-hosted repository's settings; open pull requests; add or remove worktrees; touch another worktree or the
+It MUST NOT: switch branches; create, delete or rename branches or tags; merge; push any branch but its own lane
+branch and its `--probe-<n>` branches, or any tag; touch any other remote ref or the hosted repository's settings;
+open pull requests; add or remove worktrees; touch another worktree or the
 primary checkout; edit or delete its task file; change dependencies its task does not name.
 
 **REVIEWER**
@@ -96,7 +104,10 @@ audit files; merge, push or tag; touch any remote or the hosted repository's set
   differ, to repair a message a gate refuses, saying so in the handoff and to the next reviewer. (Owner's ruling,
   2026-10-27: review round 04 of E03-M01 found a 101-character body line in an orchestrator commit, and no other
   role may change a commit on `dev`.)
-- **Push, only when the owner explicitly asks for it in the current session.**
+- **Push `dev`, `main` or a tag only when the owner explicitly asks for it in the current session.** Without
+  asking, it pushes a `review/e<ee>-m<mm>-<nn>` branch at a reviewed commit, so continuous integration runs on it,
+  and deletes from `origin` the lane and review branches of work that is merged or reviewed (owner's ruling,
+  2026-11-30).
 - **Create, rename, delete or reconfigure a remote, or change the hosted repository's visibility or settings,
   only when the owner explicitly asks for it in the current session.** Never otherwise.
 
@@ -316,7 +327,7 @@ contributions: a fork, a branch in it cut from `dev`, and a pull request against
 8. Write the audit, following `AUDIT_TEMPLATE.md`. It carries findings, not listings: **no file contents and
    no diffs**. The reviewer reads those from disk.
 9. Stop every process the task started, and **verify by port or by command line**, never by a shell's job
-   table. Leave the worktree clean and everything committed. **Do not push.**
+   table. Leave the worktree clean and everything committed. **Push only your own lane branch** (§2, §11).
 
 ---
 
@@ -568,17 +579,34 @@ machine, under the rule below. Run seconds after this project's own mutation gat
 on an unchanged product (E01-M01-FIX-28, 2026-10-04).
 
 **The reviewer runs everything**, `npm run gates` and then `npm run gates:budgets` on a free machine, at the
-reviewed commit, every round. That is what bounds the exposure of a narrower tier to one round.
+reviewed commit, every round. That is what bounds the exposure of a narrower tier to one round. Once the workflow
+runs on lane branches, continuous integration runs every gate on every lane and every reviewed commit, and the tiers
+bound only what is run locally (*Where evidence comes from*, below).
 
 These scripts were landed by E01-M01-S11, merged on 2026-10-10.
 
 ### Where evidence comes from
 
-**Executors never push (§2), so continuous integration never sees a lane branch.** The primary evidence for
-a slice is produced locally, in its worktree, and recorded in its audit with the probe that proved each gate
-can fail (§7). Continuous integration is the **ratchet on `dev` and `main`**: it runs when the orchestrator
-pushes, which happens only when the owner asks, and on the promotion pull request. A green pipeline is never
-accepted in place of an audit, and a red one is a finding regardless of what any audit claims.
+**The heavy gates run in continuous integration, on the lane branch.** (Owner's ruling, 2026-11-30, replacing the
+rule that executors never push. That rule came from the owner's private repositories, where continuous integration
+is paid by the minute, so every gate was run locally before a push. This repository is public and its runs cost
+nothing, and running mutation, e2e and the wall-clock budgets on the development machine cost hours per lane, most of
+them spent waiting for a machine other projects keep busy.)
+
+- **Locally**, an executor runs the tier its task names only up to `npm run gates:quick` (`gates:static` for a
+  Markdown-only lane), plus any single gate it needs while working, and the probes of §7 for the gates it adds.
+- **It then pushes its lane branch** (§2), and continuous integration runs every gate on its head: the full tier,
+  e2e, and the wall-clock budgets as the paired comparison with the lane's Base on the same runner. The audit names
+  the run, its commit and the conclusion of every job. A lane is merged only when that run is green at the lane's
+  head.
+- **The reviewer** reads the run on the `review/` branch the orchestrator pushes at the reviewed commit, and runs
+  locally only what it probes. Its mutation pass (§7) still mutates a line of its own choosing, locally or on a
+  pushed probe branch of the review.
+- A green pipeline is never accepted in place of an audit, and a red one is a finding regardless of what any audit
+  claims.
+
+**Until the workflow runs on lane branches** (the slice of E04-M02 that adapts `.github/workflows/ci.yml`), lanes
+follow the tiers above and the wall-clock rules below, locally, as before; that slice itself does so.
 
 ### One workflow, one line
 
@@ -589,7 +617,8 @@ orphan. One job depends on all the others and is the single required check.
 
 ### Pull requests
 
-Lane branches are never pushed and never get a pull request. **This project's own pull requests exist only for a
+Lane branches are pushed for continuous integration (§2) and never get a pull request. **This project's own pull
+requests exist only for a
 promotion**, `dev` into `main` at the end of a milestone (§8), opened only when the owner asks for the push. One
 milestone, one pull request, one tag. A pull request from a fork targets `dev` and follows §5, *Contributions from
 outside*.
@@ -674,4 +703,8 @@ machine no longer decides it. The rules above still define how load is sampled a
   recorded. On a machine that is not free, an absolute red beside a green paired verdict does not hold the lane.
   The reviewer runs the same paired series at the reviewed commit against the base tag. Until a free stretch or a
   reference machine reads the absolute limits again, every review lists them as a carried finding, with the
-  readings it took.
+  readings it took. In continuous integration a reading runs under `CI=true`, whose wide limits (ADR-0003 decision
+  4) are the absolute verdicts recorded, because a strict red would end a case before its later figures print; the
+  paired verdict alone decides the job. A figure missing from every reading of both trees, because a check the
+  runner fails on both ended its case first, is not a paired verdict: it is printed as unmeasured, holds nothing, and
+  is a carried finding (orchestrator's decisions, 2026-11-30, under the owner's ruling of that day).

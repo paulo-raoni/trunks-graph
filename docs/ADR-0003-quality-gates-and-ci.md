@@ -39,6 +39,12 @@ therefore be the same commands, or the ratchet checks something the lane never r
 > run seconds after the mutation gate, one of them went red on an unchanged product in the same lane's runs.
 > The reviewer runs everything at the reviewed commit, every round. `AGENTS.md` §11 holds the rule, and
 > E01-M01-S11 lands the scripts and says what each holds.
+>
+> **Amended 2026-11-30, by the owner's ruling.** The premise of the paragraph above was never written down: the
+> owner's private repositories pay for continuous integration by the minute, so their gates run locally before a
+> push. This repository is public and its runs cost nothing, so executors now push their own lane branch and CI runs
+> every gate on it, the wall-clock budgets as a paired comparison with the lane's Base on one runner. Locally a lane
+> runs at most `gates:quick`. `AGENTS.md` §2 and §11, *Where evidence comes from*, hold the rule.
 
 ## Decision 2 · The gates
 
