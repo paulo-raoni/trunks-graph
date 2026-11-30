@@ -144,7 +144,7 @@ const TRUE_WORDS = ['true', 'yes', 'on'];
  * or ` yes`, ended git with its own failure whatever pathspec it was given.
  */
 export function literalPathspecsOn(value: string | undefined): boolean {
-  const text = value ?? '0';
+  const text = value ?? '';
   const number = Number(text);
   return TRUE_WORDS.includes(text.toLowerCase()) || (Number.isFinite(number) && number !== 0);
 }

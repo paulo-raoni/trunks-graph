@@ -126,7 +126,7 @@ describe('what git is asked', () => {
     // Git read 1k, 1K and 2m as true and 0k as false (REVIEW-04, C-30); this reads all four as false.
     expect(['1k', '1K', '2m', '0k'].some((value) => literalPathspecsOn(value))).toBe(false);
     // Written short: `!` is an exclusion, `:(exclude,glob)`.
-    const specs = (paths: string[], beside: string[] = []): string =>
+    const specs = (paths: string[], beside?: string[]): string =>
       fileDiffPathspecs(paths, false, beside).join(' ').replaceAll(':(exclude,glob)', '!');
     expect(specs(['x', 'xy'])).toBe(':(literal)x :(literal)xy !x/** !xy/**');
     // x/a is below x, so x keeps its files: a rename into a folder is read from both paths. A glob's
