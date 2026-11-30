@@ -207,8 +207,8 @@ and the two renames as renames. Under `GIT_LITERAL_PATHSPECS=1` it holds the thr
 `git-file-diff-siblings.spec.ts` builds its own scratch repository and holds the renames beside other files. Under no
 setting, `GIT_GLOB_PATHSPECS=1`, `GIT_NOGLOB_PATHSPECS=1`, `GIT_ICASE_PATHSPECS=1` and `GIT_LITERAL_PATHSPECS=1`: the
 move of `x` to `x/a.txt` with `x/0.txt` (a name sorting before `a.txt`) and `x/b.txt` added, the move of `x/a.txt`
-to `x` with the two removed, the uncommitted move with `x/b.txt` staged, and the two moves with nothing beside them, each
-answered as the rename with no hunk. Under no setting: the move beside 600 files whose names fit no command line,
+to `x` with the two removed, the uncommitted move with `x/b.txt` staged, and the two moves with nothing beside them,
+each answered as the rename with no hunk. Under no setting: the move beside 600 files whose names fit no command line,
 beside two files each over the byte bound (one of them of one line of no end) and beside `x/A.txt`; and the count of
 git processes, 2, and 6 under `GIT_LITERAL_PATHSPECS=1`. Two more cases feed `renameSectionFeed` a patch in chunks of
 1 to 65 536 bytes, with two files of more than the byte bound around the rename. All 27 pass at the lane's head (git
