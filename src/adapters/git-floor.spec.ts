@@ -9,6 +9,7 @@ import {
   commitDetailsArgs,
   diffPlaceArgs,
   fileDiffArgs,
+  folderChangesArgs,
   objectTypeArgs,
   stashArgs,
   statusArgs,
@@ -74,6 +75,9 @@ const FIRST_DOCUMENTED: ReadonlyMap<string, readonly [number, number]> = new Map
   ['glob', [1, 8]],
   ['exclude', [1, 9]],
   ['-t', [1, 6]],
+  // Read by E04-M02-FIX-07 at v1.6.0, the oldest tag read, where both are documented (diff-options.txt).
+  ['--name-only', [1, 6]],
+  ['--no-renames', [1, 6]],
 ]);
 
 /** The requirement `docs/SETUP.md` states. */
@@ -162,6 +166,13 @@ describe('the details read, on the git the setup states', () => {
         '1'.repeat(40),
         fileDiffPathspecs(['a', 'b'], false),
       ),
+      fileDiffArgs(
+        'repository',
+        '0'.repeat(40),
+        null,
+        fileDiffPathspecs(['x', 'x/a.txt'], false, ['x/b.txt']),
+      ),
+      folderChangesArgs('repository', '0'.repeat(40), '1'.repeat(40), [':(literal)x']),
       objectTypeArgs('repository', `${'0'.repeat(40)}:a`),
     ];
     for (const list of lists) {

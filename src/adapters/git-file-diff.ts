@@ -18,7 +18,7 @@ import {
 import type { DiffPlace } from '../core/parse/index';
 import type { FileDiffQuery } from '../ports/index';
 
-import { diffPlaceArgs, fileDiffArgs, objectTypeArgs } from './git-commands';
+import { diffPlaceArgs, fileDiffArgs, folderChangesArgs, objectTypeArgs } from './git-commands';
 import { runGit } from './git-process';
 
 /**
@@ -26,7 +26,9 @@ import { runGit } from './git-process';
  * stash or the uncommitted changes, one for an untracked file of the working
  * tree, none for a refused target; and where `GIT_LITERAL_PATHSPECS` is set, one
  * `git cat-file` more for each path and side of the diff (`holdsFolder`), because
- * then no pathspec can leave a folder's files out of a file's diff.
+ * then no pathspec can leave a folder's files out of a file's diff; and one
+ * listing more (`readSiblings`) for a file moved into a folder of its own name or
+ * out of it, which names the other files changed there so that they are left out.
  *
  * Like `./git-details.ts` it holds no rule about what the output means: which
  * pair is read, how a path becomes a pathspec and what the patch says are
@@ -170,6 +172,70 @@ async function folderAmongSides(
   return outerPaths(paths).find((path) => found.has(path)) ?? null;
 }
 
+/**
+ * The most bytes of a listing that is read, and the most characters the pathspecs of
+ * one command may cost: a listing longer than the first names more than a command
+ * line holds. Windows refuses one past 32 767 characters, and a quote or a backslash
+ * in a name is doubled there, so a pathspec is counted at twice its length and three
+ * more for its quotes and the space.
+ */
+const LISTING_LIMIT = 28_000;
+
+/** Whether `pathspecs` fit one command line. */
+function pathspecsFit(pathspecs: readonly string[]): boolean {
+  return pathspecs.reduce((cost, one) => cost + 2 * one.length + 3, 0) <= LISTING_LIMIT;
+}
+
+/**
+ * The other files the commit changed below the folder a rename moves into or out
+ * of, the shallower of the request's two paths, listed by name for
+ * `fileDiffPathspecs` to leave out: none for a request that is no such rename,
+ * and a refusal naming the path where they cannot be left out. The listing is read
+ * with `-z`, so no name is read from a quoted form.
+ */
+async function readSiblings(
+  executable: string,
+  place: DiffPlace,
+  sides: readonly [string, string | null],
+  query: FileDiffQuery,
+  paths: readonly string[],
+): Promise<Result<string[]>> {
+  const folder = paths.find((path) => !outerPaths(paths).includes(path));
+  if (folder === undefined) {
+    return { ok: true, value: [] };
+  }
+  const literal = literalPathspecsOn(process.env['GIT_LITERAL_PATHSPECS']);
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const outcome = await runGit({
+    executable,
+    args: folderChangesArgs(place.top, ...sides, [literal ? folder : `:(literal)${folder}`]),
+    onOutput: (chunk) => {
+      size += chunk.length;
+      chunks.push(size <= LISTING_LIMIT ? chunk : new Uint8Array(0));
+    },
+  });
+  if (!outcome.ok) {
+    return outcome;
+  }
+  const listed = Buffer.concat(chunks).toString('utf8').split('\0');
+  const siblings = listed.filter((name) => name !== '' && !paths.includes(name));
+  const lower = paths.map((path) => path.toLowerCase());
+  const own = `\`${query.path}\` shares a folder with other changed files, and`;
+  if (size > LISTING_LIMIT || !pathspecsFit(fileDiffPathspecs(paths, false, siblings))) {
+    return refused(`${own} there are more than one command line can leave out.`);
+  }
+  if (literal && siblings.length > 0) {
+    return refused(`${own} GIT_LITERAL_PATHSPECS leaves no way to read it apart from them.`);
+  }
+  if (siblings.some((name) => lower.includes(name.toLowerCase()))) {
+    return refused(
+      `${own} one is named like it but for its case, which no pathspec leaves out alone.`,
+    );
+  }
+  return { ok: true, value: siblings };
+}
+
 /** The diff `git diff` prints of the request's paths between the two sides of `place`. */
 async function readPatch(
   executable: string,
@@ -188,10 +254,19 @@ async function readPatch(
       );
     }
   }
+  const siblings = await readSiblings(executable, place, [base, revision], query, paths);
+  if (!siblings.ok) {
+    return siblings;
+  }
   const parser = createFileDiffParser();
   const outcome = await runGit({
     executable,
-    args: fileDiffArgs(place.top, base, revision, fileDiffPathspecs(paths, literal)),
+    args: fileDiffArgs(
+      place.top,
+      base,
+      revision,
+      fileDiffPathspecs(paths, literal, siblings.value),
+    ),
     onOutput: (chunk) => {
       pushFileDiff(parser, chunk);
     },
