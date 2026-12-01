@@ -8,9 +8,9 @@ budgets are a paired comparison with the lane's Base on one runner. No file of `
 behaviour of Git Graph.
 
 Figures below were taken by this slice's executor on 2026-11-30 on the development machine (Windows 11), unless they
-name someone else. **The runs of continuous integration are not in this document yet**: the executor's push of the
-lane branch was refused by the permission system of its session, so no job duration, no run id and none of the three
-probes' red runs of the task's item 6 exist. The sections that need them say so in place.
+Figures below were taken by this slice's executor on 2026-11-30 and 2026-12-01, on the development machine (Windows 11)
+and on GitHub's `windows-latest` runners, unless they name someone else. Run ids are those of
+`paulo-raoni/trunks-graph`, read with `gh`.
 
 ## What runs on each kind of ref
 
@@ -108,13 +108,69 @@ a runner. Whether runners are calmer is what the first runs show.
 
 ## Measured durations, and the proofs that each gate can fail
 
-Not yet taken, see the opening of this document: the duration of each job and of each matrix job, the queue behind the
-Free plan's 20 concurrent jobs (a lane starts 16 jobs: build, base, static, unit, mutation, e2e, perf, size, and the eight
-matrix jobs, 8 + 8; two lanes of a wave compete for them, an inference from the count), and the red and green runs of the
-three probes. GitHub's documented limit on a job is 6 hours and the Free plan's is 20 concurrent jobs (docs.github.com,
-*Actions limits*, read by this executor on 2026-11-30). The `memory` job's ten readings each sit five idle minutes; 120
-minutes is the task's starting figure and is not measured.
+**Durations**, from run 46548599279 (head `76ad4b1`, 2026-12-01), each job's `startedAt` to `completedAt` as `gh run view
+--json jobs` printed them. The jobs of one run started within seconds of each other, so no job queued behind the Free
+plan's 20 concurrent jobs in that run; a lane starts 16 jobs, an inference from the count is that two lanes of a wave
+compete for the 20, and that was not measured.
 
-What was proved here, locally and watched failing (`AGENTS.md` §7): in `pairedVerdict`, `worse > spread` made `>=` turned
+| job | duration | job | duration |
+| --- | --- | --- | --- |
+| `base` | 15 s | `budgets (start-empty)` | 2 min 46 s |
+| `build` | 1 min 14 s | `budgets (start-open)` | 2 min 17 s |
+| `static` | 1 min 32 s | `budgets (start-load)` | 5 min 28 s |
+| `unit` (now `windows-latest`) | 3 min 26 s | `budgets (frames-scroll)` | 13 min 22 s |
+| `size` | 1 min 3 s | `budgets (cancel-memory)` | 42 min 5 s |
+| `performance` | 1 min 18 s | `budgets (memory)` | 1 h 12 min 25 s |
+| `end to end` | 8 min 18 s | `budgets (open-answering)` | 1 min 56 s |
+| `mutation` | 1 h 51 min 12 s | `budgets (benchmarks)` | 4 min 38 s |
+
+Run 46544008777 (head `ce9f9ba`) cancelled `cancel-memory` at its first limit, 30 minutes, which is why that job now has
+120 (`timeout-minutes` of every other case, 30, held: the slowest, `frames-scroll`, read 13 min 22 s). `memory` kept 120
+and read 1 h 12 min, `mutation` is not limited by this slice. GitHub's documented limit on a job is 6 hours (docs.github.com,
+*Actions limits*, read by this executor on 2026-11-30), so every job fits under it. The whole run takes the length of
+`mutation` and of `memory`, about two hours.
+
+**The unit job.** On `windows-latest`, run 46544008777's `unit` failed at one case of `test/gates/commits.test.ts` ("is
+read in a repository of its own"), which asserts that a scratch repository in the temporary folder is outside the
+workspace through a relative path. Inferred, not measured on a runner: the default temporary folder (the runner's own
+log shows paths under `C:\Users\RUNNER~1\AppData\Local\Temp` for Playwright) is on another drive than the workspace
+(`D:\a\...`), where a relative path comes back absolute. The step now sets `TEMP` and `TMP` to `runner.temp`, and
+the next run's `unit` job passed (run 46548599279). `mutation` then ran, which it had not on Linux.
+
+**What the first runs showed of the cases** (runs 46544008777 and 46548599279):
+
+- `start-empty` and `start-open`, the two cold-start cases, still end at `checkedAgainstChromium` on most readings and
+  print `unmeasured on the runner`, as the task expected. Reading 3 of the head in run 46563992830's `start-open`
+  passed that assertion and printed 852, while the Base's five did not: the rule "missing from some readings only is
+  red" read the job red on a noise the case cannot control. **A defect of the gate, raised and not repaired** (the
+  ratchet, §11): the same case on the same product reads green in other runs.
+- `cancel-memory` read RED in run 46548599279 on identical products: the utility process of ten cancelled opens, Base
+  median 23.5 MiB against the head's 27.8 (spread 3.5), and every process 128 against 132 (spread 3.1), the head's last
+  reading also exited 1. S09 changes no shipped file, so this is a false red of the rule on a runner, raised in the audit.
+- `benchmarks` read RED on the layout figure in run 46567930164 (probe 3), Base median 0.569 µs, head 0.587, Base
+  spread 0.009, with the layout code unchanged by that probe, and GREEN in runs 46544008777 and 46548599279.
+- `end to end`: `branches-dropdown.spec.ts:320` failed in both runs, read 80 against a limit under 80 in the task's own
+  evidence on `dev` run 45823589494.
+- `static`: `gates:commits` reads from `v0.4.0` and reports 37 and 46 findings, all in commits already on `dev`
+  before this lane (a 74-character subject of Base itself, a body line, and the rest) and in this lane's own
+  `76ad4b1` (subject of 75 characters, see the audit).
+
+**The proofs** (§7), one probe commit each, pushed only as `ci/e04-m02-s09-ci-on-lane-branches--probe-<n>`, the branch
+deleted once read, the lane head never moved. The jobs not named were not read for the probe, because the run was cancelled
+after the jobs named concluded.
+
+| probe | planted | prediction written before the push | run | result |
+| --- | --- | --- | --- | --- |
+| 1, `e767852` | 200 ms wait at the start of the function `connectOpenings` returns, `src/ui/opening.ts` | `budgets (start-load)` RED | 46563992830 | **missed**: start-load GREEN (Base median 239.1, head 236.8). That case times a Refresh after the open, not the open. |
+| 2, `ec5c6b4` | 200 ms wait after the Refresh reply, in the Refresh click handler of `src/ui/renderer.ts` | `budgets (start-load)` RED, the other budgets jobs as without the probe | 46566005403 | `start-load` RED: Base median 245.1, head 443.6, Base spread 9.4. `open-answering`, `frames-scroll`, `benchmarks`, `start-open`, `unit` green. |
+| 3, `94bac87` | 5 ms busy wait in the frame callback of `src/ui/graph-table.ts` | the three verdicts of `budgets (frames-scroll)` RED | 46567930164 | all three RED: mean work a frame 3.724 to 8.562, worst frame 5.038 to 10.58, longest 4.8 to 9.7. `benchmarks` also read red on the layout figure (see above). |
+| 4, `b0df08d` | `expect(currentPathOf(changes, 'a.txt')).toBe('b.txt');` removed from `src/core/parse/current-path.test.ts` | `mutation` RED on a survivor of `current-path.ts` | 46569934389 | **missed**: `mutation` green, `current-path.ts` at 100 % (the other assertions kill every mutant). |
+| 5, `b5d8fe6` | the assertion of `keeps fractional values exact` removed from `src/core/store/growth.test.ts` | `mutation` RED on `src/core/store/growth.ts:59:3` CallExpression, `target.set(source.subarray(0, used));` | 46583663151 | `mutation` RED (score 99.87 over 2981 mutants, 1 finding): the predicted survivor, `src/core/store/growth.ts:59:3`, not on the list. Every budgets job green, `cancel-memory` and `benchmarks` among them (red on the unchanged product in the runs above). |
+
+Probe 5's line was found by one local run of `node scripts/gates/mutation.js --mutate src/core/store/growth.ts` with the
+assertion removed (3 min 4 s, 16 mutants, one survivor not on the list, exit 1), taken to choose the line, not as the
+lane's evidence. Probes 1 and 4 are recorded because they did not fail the gate they were aimed at.
+
+What was proved here locally and watched failing (`AGENTS.md` §7): in `pairedVerdict`, `worse > spread` made `>=` turned
 three of the paired-verdict cases red, restored, green; in `laneBase`, the scope comparison made `=== undefined` turned five
 Base cases red, restored, green.
