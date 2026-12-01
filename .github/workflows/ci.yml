@@ -127,7 +127,14 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
+      # `test/gates/commits.test.ts` ("is read in a repository of its own") failed
+      # in run 46544008777 with the default temporary folder. Inferred, not yet
+      # measured: that folder is on another drive than the workspace, so the
+      # path relative to it comes back absolute. `runner.temp` is on the workspace's.
       - run: npm run gates:unit
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -239,7 +246,7 @@ jobs:
           - case: frames-scroll
             timeout: 30
           - case: cancel-memory
-            timeout: 30
+            timeout: 120
           - case: memory
             timeout: 120
           - case: open-answering

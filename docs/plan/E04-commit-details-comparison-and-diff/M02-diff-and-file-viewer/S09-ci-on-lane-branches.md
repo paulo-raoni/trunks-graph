@@ -80,7 +80,7 @@ cases, not six: `open-repository.spec.ts` carries one, `@budgets`-tagged, beside
 | `start-open` (30) | cold start to a painted first page | `holdToBaseline` line |
 | `start-load` (30) | ten thousand commits, one load | `holdToBaseline` line |
 | `frames-scroll` (30) | main-thread work per frame while scrolling | three `holdToBaseline` lines; each reading's reference percentile from the `kept reading` or `DISCARDED reading` line is recorded beside it |
-| `cancel-memory` (30) | ten cancelled opens against ten completed | the utility process and every process, in MiB, of each, from the case's own line at `budgets-cancel-memory.spec.ts:221` |
+| `cancel-memory` (120) | ten cancelled opens against ten completed | the utility process and every process, in MiB, of each, from the case's own line at `budgets-cancel-memory.spec.ts:221` |
 | `memory` (120) | fifty thousand commits | seven `holdToBaseline` lines |
 | `open-answering` (30) | the main process keeps answering | round trips answered and the worst round trip, from the case's own line; the load's milliseconds are printed and not read, since the case asserts neither |
 | `benchmarks` (30) | layout, parse, store | `compareInRegime` lines of `layout.timed` and `parse.timed`, the `report` line of `store.timed` (no regime prefix) |
