@@ -692,9 +692,14 @@ machine no longer decides it. The rules above still define how load is sampled a
   scrolled case's reference bound: both trees met the same machine, and each side's reference percentile is
   recorded beside its reading.
 - **The verdict.** For every verdict a case reports, the head is red when the median of its readings is worse than
-  the median of Base's readings by more than the spread of Base's readings (the largest minus the smallest).
-  Otherwise it is green. A lane that changes a budget case or a baseline compares the same case file run against
-  both trees, and says which file it ran.
+  the median of Base's readings by more than the spread of Base's readings (the largest minus the smallest) plus
+  5 % of Base's median. Otherwise it is green. A case with a red verdict is read once more, in a second series of
+  the same length, and the head is red only when that series reads it red too; the second series is part of the
+  method, not an extension of the first, and nothing further is read. A lane that changes a budget case or a
+  baseline compares the same case file run against both trees, and says which file it ran. (Owner's ruling,
+  2026-12-01: in continuous integration the spread alone read red on unchanged products, 292.5 ms against 295 ms
+  with a spread of 2.3 ms in E04-M02-S09's run 46599487467, while its planted regressions read 245 ms against
+  444 ms. A real slowing under 5 % now passes unseen.)
 - **Proving the method can fail** (§7). The first lane to use it plants, for every case, a regression the case
   should catch (the 200 ms delay in an open, the 5 ms a frame in the scroll), watches the paired verdict go red,
   removes it and watches it green, and records the four steps. Later lanes cite that record and probe only a case
@@ -705,6 +710,9 @@ machine no longer decides it. The rules above still define how load is sampled a
   reference machine reads the absolute limits again, every review lists them as a carried finding, with the
   readings it took. In continuous integration a reading runs under `CI=true`, whose wide limits (ADR-0003 decision
   4) are the absolute verdicts recorded, because a strict red would end a case before its later figures print; the
-  paired verdict alone decides the job. A figure missing from every reading of both trees, because a check the
-  runner fails on both ended its case first, is not a paired verdict: it is printed as unmeasured, holds nothing, and
-  is a carried finding (orchestrator's decisions, 2026-11-30, under the owner's ruling of that day).
+  paired verdict alone decides the job. A figure missing from any reading of Base, because a check the runner fails
+  ended its case first, is not a paired verdict: there is no Base to compare with. It is printed as unmeasured, holds
+  nothing, and is a carried finding. A figure every Base reading printed and a head reading did not is red
+  (orchestrator's decisions, 2026-11-30, under the owner's ruling of that day; the first sentence widened on
+  2026-12-01, when one head reading of a cold start passed the check that ended all five of Base's and the job read
+  red).
