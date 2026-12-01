@@ -12,32 +12,26 @@ import { gateModule, root } from './report';
  * and the three modules it is made of, which the workflow's `budgets` jobs call
  * (`AGENTS.md` §11, *Paired readings*).
  *
- * Four things are decided there and each is held here: the verdict of one figure
- * from the readings of the two trees, the lane scope a branch name holds, the Base
- * a lane or a promotion is compared with, and which case ids run which files.
+ * Three things are decided there and each is held here: the lane scope a branch
+ * name holds, the Base a lane or a promotion is compared with, and which case ids
+ * run which files. The verdict of one figure is held in `budgets-paired-verdict.test.ts`.
  *
  * The Base is read in a repository built here, in a temporary directory of this
  * run's own and removed after, never in this one: a lane cut from a merge commit,
  * a lane rebased onto a later `dev` commit, a branch with no lane commit, and a
  * history with and without a promotion tag.
  *
- * **The lines this hinges on** are the comparison of the head's median with the
- * Base's median and spread in `pairedVerdict`, which the first cases hold from
- * both sides (worse by exactly the spread is green, by more is red), and the
- * `scopeOfSubject` comparison in `laneBase`, which the Base cases hold.
+ * **The line this hinges on** is the `scopeOfSubject` comparison in `laneBase`,
+ * which the Base cases hold.
  */
 
-type Reading = number | undefined;
-type Verdict = { verdict: 'green' | 'red' | 'unmeasured'; why?: string };
 type Figure = { value: number; absolute: string };
 type Case = { vitest?: string[]; playwright?: object; figures: string[] };
 type Found = { hash: string; how: string };
 
 interface Paired {
-  readonly READINGS: number;
   readonly CASES: Readonly<Record<string, Case>>;
   readonly LINE_FIGURES: readonly string[];
-  readonly pairedVerdict: (b: readonly Reading[], h: readonly Reading[], s?: boolean) => Verdict;
   readonly laneScopeOf: (ref: string) => string | undefined;
   readonly isPromotionRef: (ref: string) => boolean;
   readonly laneBase: (directory: string, scope: string) => { hash: string; walked: number };
@@ -48,55 +42,6 @@ interface Paired {
 }
 
 const paired = await gateModule<Paired>('budgets-paired.js');
-
-/** The verdict of the Base's readings against as many identical readings of the head. */
-const against = (base: readonly number[], head: number, smaller = false): Verdict['verdict'] =>
-  paired.pairedVerdict(base, Array<number>(base.length).fill(head), smaller).verdict;
-
-describe('the paired verdict of one figure', () => {
-  const base = [100, 105, 110, 102, 108];
-
-  it('is green when the head is worse by exactly the spread of the Base, red by more', () => {
-    expect(against(base, 115)).toBe('green');
-    expect(against(base, 116)).toBe('red');
-  });
-
-  it('is green when the head is better, and red by any amount when the Base never varied', () => {
-    expect(against(base, 1)).toBe('green');
-    expect(paired.pairedVerdict([10, 10, 10, 10, 12], [10, 10, 10, 10, 9000]).verdict).toBe(
-      'green',
-    );
-    expect(against([100, 100, 100], 100)).toBe('green');
-    expect(against([100, 100, 100], 101)).toBe('red');
-  });
-
-  it('reads fewer as worse for a figure that asks it, by the same spread', () => {
-    const fewer = [20, 22, 24, 21, 23];
-    expect(against(fewer, 18, true)).toBe('green');
-    expect(against(fewer, 17, true)).toBe('red');
-  });
-
-  it('is fixed at five readings of each tree', () => {
-    expect(paired.READINGS).toBe(5);
-  });
-});
-
-describe('the paired verdict of a figure that is missing', () => {
-  it('is red for a figure missing from some readings, naming where', () => {
-    const fromHead = paired.pairedVerdict([1, 1, 1], [1, undefined, 1]);
-    expect([fromHead.verdict, fromHead.why]).toEqual([
-      'red',
-      'the figure is missing: the Base in 0 of 3, the head in 1 of 3',
-    ]);
-    expect(paired.pairedVerdict([1, undefined, 1], [1, 1, 1]).why).toContain('the Base in 1 of 3');
-    expect(paired.pairedVerdict([1, 1], [undefined, undefined]).verdict).toBe('red');
-  });
-
-  it('is unmeasured, and not red, for a figure missing from every reading of both trees', () => {
-    const none = [undefined, undefined];
-    expect(paired.pairedVerdict(none, none).verdict).toBe('unmeasured');
-  });
-});
 
 describe('the lane scope a branch name holds', () => {
   it.each([

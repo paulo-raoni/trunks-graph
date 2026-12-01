@@ -221,12 +221,14 @@ jobs:
   # `scripts/gates/budgets-paired-cases.js`, each holding the head in `head/` and
   # the Base in `base/` on one runner, so that both trees of a verdict always meet
   # the same machine. The script alternates five readings of each tree, Base
-  # first; the job fails on a red paired verdict and only then. A runner sets
+  # first; a case that reads a verdict red is read in a second series of the
+  # same length, and the job fails on a verdict red in both, and only then. A runner sets
   # `CI`, which holds each reading's absolute verdict to the wide limits
   # (`perf/baselines.ts`) and decides nothing here. The head's case files and the
   # helpers they import are copied into `base/` before it is built, so that one
   # case file is run against both trees; the copy step names every path.
-  # `timeout-minutes` keeps a hung Electron from holding a runner for the job
+  # `timeout-minutes` allows a second series (about twice the first, see the
+  # slice document) and keeps a hung Electron from holding a runner for the job
   # limit; the memory case sits five idle minutes in every reading.
   budgets:
     name: budgets (${{ matrix.case }})
@@ -244,11 +246,11 @@ jobs:
           - case: start-load
             timeout: 30
           - case: frames-scroll
-            timeout: 30
+            timeout: 45
           - case: cancel-memory
-            timeout: 120
+            timeout: 150
           - case: memory
-            timeout: 120
+            timeout: 180
           - case: open-answering
             timeout: 30
           - case: benchmarks

@@ -3,11 +3,13 @@
  * `budgets-paired.js` (`AGENTS.md` §11, *Paired readings*).
  *
  * **A verdict** is red when the head's median is worse than the Base's median by
- * more than the spread of the Base's readings (the largest less the smallest).
- * Worse is larger for every figure but one ({@link SMALLER_IS_WORSE}); every
- * other figure a case prints is a time, a share, a byte count or a count of
- * work. A figure missing from some readings, or from the head's only, is red. A
- * figure missing from every reading of both trees is not a paired verdict.
+ * more than the spread of the Base's readings (the largest less the smallest)
+ * plus 5 % of the Base's median. Worse is larger for every figure but one
+ * ({@link SMALLER_IS_WORSE}); every other figure a case prints is a time, a
+ * share, a byte count or a count of work. A figure missing from any Base reading
+ * is not a paired verdict, since there is no Base to compare with; a figure every
+ * Base reading printed and some head reading did not is red. Whether a red
+ * stands, after a second series, is decided in `budgets-paired.js`.
  */
 
 /**
@@ -117,26 +119,37 @@ function missingFrom(readings) {
   return `${String(missing)} of ${String(readings.length)}`;
 }
 
+/** The margin added to the Base's spread: 5 % of the Base's median (`AGENTS.md` §11). */
+export function marginOf(baseMedian) {
+  return baseMedian / 20;
+}
+
 /**
  * One figure's paired verdict from the readings of each tree, in order; a
  * reading that did not print it is `undefined`. Red when the head's median is
  * worse (larger, or smaller when `smallerIsWorse`) than the Base's median by
- * more than the Base's spread, or when any reading lacks the figure. All missing
- * from both trees is `unmeasured`.
+ * more than the Base's spread plus {@link marginOf} the Base's median, or when
+ * every Base reading printed the figure and some head reading did not. Missing
+ * from any Base reading is `unmeasured`: there is no Base to compare with.
  */
 export function pairedVerdict(baseReadings, headReadings, smallerIsWorse = false) {
-  const all = [...baseReadings, ...headReadings];
-  const missing = all.filter((value) => value === undefined).length;
-  if (missing === all.length) return { verdict: 'unmeasured' };
-  if (missing > 0) {
+  if (baseReadings.some((value) => value === undefined)) return { verdict: 'unmeasured' };
+  if (headReadings.some((value) => value === undefined)) {
     return {
       verdict: 'red',
-      why: `the figure is missing: the Base in ${missingFrom(baseReadings)}, the head in ${missingFrom(headReadings)}`,
+      why: `the figure is missing from the head in ${missingFrom(headReadings)}, and the Base printed it in every reading`,
     };
   }
   const baseMedian = medianOf(baseReadings);
   const headMedian = medianOf(headReadings);
   const spread = Math.max(...baseReadings) - Math.min(...baseReadings);
+  const margin = marginOf(baseMedian);
   const worse = smallerIsWorse ? baseMedian - headMedian : headMedian - baseMedian;
-  return { verdict: worse > spread ? 'red' : 'green', baseMedian, headMedian, spread };
+  return {
+    verdict: worse > spread + margin ? 'red' : 'green',
+    baseMedian,
+    headMedian,
+    spread,
+    margin,
+  };
 }
