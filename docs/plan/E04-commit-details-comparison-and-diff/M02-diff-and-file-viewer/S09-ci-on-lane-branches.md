@@ -7,7 +7,6 @@ The workflow `.github/workflows/ci.yml` now runs every job on a pushed lane, pro
 budgets are a paired comparison with the lane's Base on one runner. No file of `src/` changed. Nothing here is
 behaviour of Git Graph.
 
-Figures below were taken by this slice's executor on 2026-11-30 on the development machine (Windows 11), unless they
 Figures below were taken by this slice's executor on 2026-11-30 and 2026-12-01, on the development machine (Windows 11)
 and on GitHub's `windows-latest` runners, unless they name someone else. Run ids are those of
 `paulo-raoni/trunks-graph`, read with `gh`.
@@ -31,8 +30,8 @@ run of its head, and a probe branch's run must have concluded before the next pu
 
 **The `unit` job moved to `windows-latest`**, the verified platform (ADR-0001). On `ubuntu-latest`
 `test/fixtures/profile.test.ts:86` fails on every run, relying on a Windows-only lock (its header), and `mutation`,
-which needs `unit`, was skipped: run 45823589494 on `dev`, 2026-11-26, read by the task's critic. The duration of the
-job on Windows and whether `mutation` then runs: not measured, see above. `mutation` stays one job on `ubuntu-latest`;
+which needs `unit`, was skipped: run 45823589494 on `dev`, 2026-11-26, read by the task's critic. The job on Windows took
+3 min 26 s and `mutation` then ran (below). `mutation` stays one job on `ubuntu-latest`;
 sharding it by file would apply the gate's five clauses and Stryker's `break` of 85 to each share instead of to the whole
 run, which changes what the gate decides (`scripts/gates/mutation.js` header; Stryker 10.0.0 takes `--mutate`).
 
@@ -63,9 +62,13 @@ One job per case id of `scripts/gates/budgets-paired-cases.js`, each on one `win
 `test/e2e`, `test/fixtures`, `perf`, `playwright.config.js` and `vitest.perf.config.js` of the head into `base/` before it
 is built, printing each path with the number of its files and how many differ from the Base's. The series is five readings
 of each tree, Base first and alternating, the number fixed in the script; no reading is discarded. A verdict is red when the
-head's median is worse than the Base's median by more than the Base's spread; a figure missing from some readings, or from
-the head's only, is red; a figure missing from every reading of both trees is printed as unmeasured on the runner and holds
-nothing. Every reading runs under `CI=true`, whose wide limits are each reading's absolute verdict.
+head's median is worse than the Base's median by more than the Base's spread plus 5 % of the Base's median (`AGENTS.md`
+§11, amended 2026-12-01); the table prints the margin beside the spread. A case whose first series reads any verdict red is
+read in a second series of five readings of each tree, Base first, in the same job, and a verdict is red only when it is red
+in both; nothing further is read, and the table prints both series' verdicts. A case green in its first series runs no second
+one. A figure missing from any Base reading is printed as unmeasured on the runner, with the assertion that ended the case,
+and holds nothing; a figure every Base reading printed and some head reading did not is red. Every reading runs under
+`CI=true`, whose wide limits are each reading's absolute verdict.
 
 ### The cases
 
@@ -79,14 +82,14 @@ cases, not six: `open-repository.spec.ts` carries one, `@budgets`-tagged, beside
 | `start-empty` (30) | cold start to a painted window | `holdToBaseline` line, `... fastest of ten` |
 | `start-open` (30) | cold start to a painted first page | `holdToBaseline` line |
 | `start-load` (30) | ten thousand commits, one load | `holdToBaseline` line |
-| `frames-scroll` (30) | main-thread work per frame while scrolling | three `holdToBaseline` lines; each reading's reference percentile from the `kept reading` or `DISCARDED reading` line is recorded beside it |
-| `cancel-memory` (120) | ten cancelled opens against ten completed | the utility process and every process, in MiB, of each, from the case's own line at `budgets-cancel-memory.spec.ts:221` |
-| `memory` (120) | fifty thousand commits | seven `holdToBaseline` lines |
+| `frames-scroll` (45) | main-thread work per frame while scrolling | three `holdToBaseline` lines; each reading's reference percentile from the `kept reading` or `DISCARDED reading` line is recorded beside it |
+| `cancel-memory` (150) | ten cancelled opens against ten completed | the utility process and every process, in MiB, of each, from the case's own line at `budgets-cancel-memory.spec.ts:221` |
+| `memory` (180) | fifty thousand commits | seven `holdToBaseline` lines |
 | `open-answering` (30) | the main process keeps answering | round trips answered and the worst round trip, from the case's own line; the load's milliseconds are printed and not read, since the case asserts neither |
 | `benchmarks` (30) | layout, parse, store | `compareInRegime` lines of `layout.timed` and `parse.timed`, the `report` line of `store.timed` (no regime prefix) |
 
 **The one exception to "worse is larger"**: the round trips a load answered, which the case asserts to be more than ten.
-For it fewer is worse, by the same spread (`SMALLER_IS_WORSE`).
+For it fewer is worse, by the same spread and margin (`SMALLER_IS_WORSE`).
 
 **Which figures print before the case's first assertion** was read from the case files, not measured on a runner: in every
 case `holdToBaseline`, `held`, `compareInRegime` followed by a write, `report` and the case's own lines print and do not
@@ -174,3 +177,59 @@ lane's evidence. Probes 1 and 4 are recorded because they did not fail the gate 
 What was proved here locally and watched failing (`AGENTS.md` §7): in `pairedVerdict`, `worse > spread` made `>=` turned
 three of the paired-verdict cases red, restored, green; in `laneBase`, the scope comparison made `=== undefined` turned five
 Base cases red, restored, green.
+
+## The margin and the second series (session 3, 2026-12-02)
+
+`AGENTS.md` §11 was amended on 2026-12-01 (`9e2fd1c`) after run 46599487467 read `start-load` red on an unchanged product,
+Base median 292.5 against the head's 295, Base spread 2.3 (the owner's ruling quotes it). The script now does what the
+amendment says, in `budgets-paired-figures.js` and `budgets-paired.js`:
+
+- A verdict is red when the head's median is worse than the Base's median by more than the Base's spread plus 5 % of the
+  Base's median (`marginOf`, the median divided by 20, so that a figure exactly at the limit is exactly green). The table
+  prints the margin beside the spread.
+- A case whose first series reads any verdict red runs a second series of five readings of each tree, Base first, in the
+  same job, and a verdict is red only when red in both. A case green in its first series runs none. Nothing further is read.
+- A figure missing from any Base reading is `unmeasured on the runner` (green, carried, with the assertion that ended the
+  case): this covers the two cold-start cases and the one head reading of `start-open` that passed the check that ended all of
+  Base's (run 46563992830). A figure every Base reading printed and some head reading did not is red.
+
+The unit tests are in `test/gates/budgets-paired-verdict.test.ts` (new): the margin's limit exactly green and just above red,
+the missing-figure cases, red then green is green, red in both is red, and no second series when the first has no red. They are
+a second file because `max-lines` (300, blanks and comments skipped) refuses `budgets-paired.test.ts` at 329 lines with them;
+the file is outside the task's **May touch** list and raised in the audit. Probes of the new lines, each watched failing on
+2026-12-01 and restored: dropping the margin (3 cases red); ignoring the second series (1 red); ignoring the first
+(1 red); `some` made `every` on the Base's missing readings (1 red); the head-missing rule removed (1 red); `anyRed` made
+always false (2 red).
+
+**The second series costs about 3 min 30 s of a job, not a doubling of it**: run 46765022361's `budgets (start-load)`, the
+probe below, took 8 min 57 s with a second series and the head's own run 46765015025 took 5 min 26 s without one (each job's
+`startedAt` to `completedAt`; the setup of both trees is the same and is paid once). The `timeout-minutes` are re-derived
+from run 46765015025's durations on the assumption, labelled an inference, that a second series doubles the reading time of
+a case, which over-counts it:
+
+| job | first series, run 46765015025 | doubled | `timeout-minutes` |
+| --- | --- | --- | --- |
+| `start-empty` | 3 min 29 s | 7 min | 30 |
+| `start-open` | 3 min 15 s | 6 min 30 s | 30 |
+| `start-load` | 5 min 26 s | 10 min 52 s | 30 |
+| `open-answering` | 2 min 5 s | 4 min 10 s | 30 |
+| `benchmarks` | 3 min 56 s | 7 min 52 s | 30 |
+| `frames-scroll` | 12 min 48 s | 25 min 36 s | 45 |
+| `cancel-memory` | 41 min 6 s | 1 h 22 min | 150 |
+| `memory` | 1 h 11 min 40 s | 2 h 23 min | 180 |
+
+`mutation` took 1 h 44 min 4 s in the same run, `end to end` 11 min 4 s (the other jobs: `base` 9 s, `build` 52 s, `static`
+1 min 13 s, `unit` 2 min 15 s, `size` 1 min 4 s, `performance` 1 min 48 s). GitHub's documented job limit is 6 hours, so
+every job fits. The hashes in the session 2 sections above are those the commits had before the rebase onto `9e2fd1c`.
+
+**The probe of session 3** (`AGENTS.md` §7: a real regression still reads red through the margin and the confirmation). Probe
+2 again: the 200 ms wait after the Refresh reply in `src/ui/renderer.ts`, commit `5ade97e` on top of the lane head `ccd2c32`,
+pushed only as `ci/e04-m02-s09-ci-on-lane-branches--probe-2`, run 46765022361. Written prediction: `budgets (start-load)` RED
+in both series and the other budgets jobs green. Result: `budgets (start-load)` RED in both series, the first with Base
+median 307.1 against 506.6 (spread 2.7, margin 15.355) and the second with 306.4 against 507.6 (spread 5.1, margin 15.32);
+the other seven budgets jobs, `unit`, `static`, `build`, `size` and `performance` green. `end to end` also read a second
+failure, `branches-dropdown.spec.ts:343` (Refresh and Load More keep the selection), beside the `:320` that fails on `dev`: a
+second case the probe's wait broke, not read further. The verdict table was read against the raw output of the first series'
+ten readings for the case's one figure (Base 307.4, 307.1, 306.1, 305, 307.7; head 504.3, 513, 505.3, 514.6, 506.6): they
+agree. The lane head's own run, 46765015025 (head `ccd2c32`), read the same case green with no second series, and every
+budgets job green.
