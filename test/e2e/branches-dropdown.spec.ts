@@ -128,8 +128,22 @@ async function withWindow(repository: string | null, home: string, body: () => P
   }
 }
 
-function freshHome(): string {
-  return trackedDirectory(mkdtempSync(join(tmpdir(), 'git-graphical-standalone-branches-')));
+const freshHome = (): string =>
+  trackedDirectory(mkdtempSync(join(tmpdir(), 'git-graphical-standalone-branches-')));
+
+/**
+ * Returns the `--branches-width` that `fit` wrote on the picker, the widest entry's label in
+ * pixels, after requiring the box to be as wide as the stylesheet makes it: that plus 44, up
+ * to 320 and up to the picker's own width. The bar sets the picker's width and gives it a
+ * floor, so on a narrow window the box sits at the picker's width whatever its entries are.
+ * The variable is the part that follows the entries on every window; the box's width is
+ * checked against it wherever the bar leaves room, and against the picker where it does not.
+ */
+async function fitted(): Promise<number> {
+  const picker = page.locator('.branches');
+  const px = Number.parseFloat(((await picker.getAttribute('style')) ?? '').split(':')[1] ?? '');
+  expect((await rect(box())).w).toBeCloseTo(Math.min(px + 44, 320, (await rect(picker)).w), 1);
+  return px;
 }
 
 async function rect(locator: Locator): Promise<{ x: number; y: number; w: number; h: number }> {
@@ -235,8 +249,7 @@ function buildMany(directory: string): void {
 }
 
 test.beforeAll(() => {
-  const built = existsSync(join(repositoryRoot, 'dist', 'main.cjs'));
-  expect(built, 'run `npm run build` first').toBe(true);
+  expect(existsSync(join(repositoryRoot, 'dist', 'main.cjs')), 'run `npm run build`').toBe(true);
   remotesRepository = fixture('remotes', 'remotes', 5000);
   manyRepository = join(freshHome(), 'many');
   buildMany(manyRepository);
@@ -268,10 +281,9 @@ test('the bar shows Branches, the box and the checkbox, and the list opens under
     expect(corner).toEqual([opened.x, opened.w, opened.y + opened.h].map(Math.round));
     // Over the graph: the last entry, below the bar, is what the pointer meets there.
     await entry('origin/only-remote').hover({ trial: true });
-    const transparent = 'rgba(0, 0, 0, 0)';
-    await expect(entry('feature')).toHaveCSS('background-color', transparent);
+    await expect(entry('feature')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await entry('feature').hover();
-    await expect(entry('feature')).not.toHaveCSS('background-color', transparent);
+    await expect(entry('feature')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await page.locator('.graph').click({ position: { x: 5, y: 5 } });
     await expect(list()).toBeHidden();
     await expect(box()).toHaveAttribute('aria-expanded', 'false');
@@ -319,14 +331,14 @@ test('double-clicking Show All checks every entry, and toggles back', async () =
 
 test('unchecking Show Remote Branches drops remote entries, labels and selections', async () => {
   await withWindow(remotesRepository, freshHome(), async () => {
-    const wide = (await rect(box())).w;
+    const wide = await fitted();
     await play([
       { do: 'open, click:feature, click:origin/only-remote', box: 'feature & origin/only-remote' },
       { do: 'key:Escape, uncheck', box: 'feature', graph: [[FEATURE], false, false] },
       { do: 'open', checked: ['feature'], listed: ['Show All', ...LOCALS] },
     ]);
     // The box follows its widest entry, which is now a local one.
-    expect((await rect(box())).w).toBeLessThan(wide);
+    expect(await fitted()).toBeLessThan(wide);
     await play([
       // Checked again, it restores no remote selection.
       { do: 'check', box: 'feature', graph: [[FEATURE], false, true] },
@@ -336,7 +348,7 @@ test('unchecking Show Remote Branches drops remote entries, labels and selection
       { do: 'key:Escape, uncheck', box: 'Show All', graph: [EVERY_LOCAL, true, false] },
       { do: 'check', box: 'Show All', graph: [EVERY, true, true] },
     ]);
-    expect((await rect(box())).w).toBe(wide);
+    expect(await fitted()).toBe(wide);
   });
 });
 
