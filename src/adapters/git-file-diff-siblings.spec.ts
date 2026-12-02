@@ -7,18 +7,17 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { FILE_DIFF_BYTE_LIMIT } from '../contracts/index';
 import type { FileDiff, FileDiffRequest, Result } from '../contracts/index';
-import { createFileDiffParser, finishFileDiff } from '../core/parse/index';
 
-import { renameSectionFeed } from './git-file-diff';
 import { createGitRepositoryReader } from './git-repository-reader';
 
 /**
  * A file moved into a folder of its own name, or out of it, in a commit that also
  * changes other files below that folder (E04-M02-FIX-07, REVIEW-05 B-05): the
- * reply for the pair holds the rename alone, never a line of another file, because
- * the parser keeps only the section git prints as a rename. That holds under every
- * setting, `GIT_LITERAL_PATHSPECS` among them, and for files beside it that are
- * many, or named like it in another case, or larger than the byte bound.
+ * reply for the pair holds the move alone, never a line of another file, because
+ * the two files are read as two files (`fileMoveDiffArgs`, E04-M02-FIX-08). That
+ * holds under every setting, `GIT_LITERAL_PATHSPECS` among them, and for files
+ * beside it that are many, or named like it in another case, or larger than the
+ * byte bound.
  *
  * Every case runs on one scratch repository this suite builds and removes.
  */
@@ -258,63 +257,16 @@ describe('a rename into or out of a folder of its name, beside many files or lar
 });
 
 describe('the git processes of a rename into or out of a folder of its name', () => {
-  it('starts two, as for any other file: rev-parse and the diff', async () => {
+  it('starts three: rev-parse, the kind of the old path at the old side, and the diff', async () => {
     const [reply, count] = await traced(() => read('into', 'x/a.txt', 'x'));
     expect(reply).toEqual(success('x/a.txt', 'x'));
-    expect(count).toBe(2);
+    expect(count).toBe(3);
   });
 
-  it('starts, under GIT_LITERAL_PATHSPECS, the kind of each path on each side as well', async () => {
-    // rev-parse, one cat-file for each of two paths and two sides, the diff.
+  it('starts as many under GIT_LITERAL_PATHSPECS, which no longer asks the kind of each path and side', async () => {
     const literal = { GIT_LITERAL_PATHSPECS: '1' };
     const [reply, count] = await traced(() => under(literal, () => read('into', 'x/a.txt', 'x')));
     expect(reply).toEqual(success('x/a.txt', 'x'));
-    expect(count).toBe(6);
-  });
-});
-
-describe('the feed that keeps the rename of a patch, in whichever chunks git writes it', () => {
-  /** The section of a file added, as git prints it. */
-  const added = (name: string, body: string): string =>
-    `diff --git a/${name} b/${name}\nnew file mode 100644\nindex 0000000..1111111\n` +
-    `--- /dev/null\n+++ b/${name}\n@@ -0,0 +1 @@\n${body}\n`;
-  const head = 'diff --git a/x b/x/a.txt\nsimilarity index ';
-  const bare = `${head}100%\nrename from x\nrename to x/a.txt\n`;
-  const edited =
-    `${head}80%\nrename from x\nrename to x/a.txt\nindex 1111111..2222222 100644\n` +
-    '--- a/x\n+++ b/x/a.txt\n@@ -1 +1 @@\n-old\n+new\n';
-  const big = `+${'q'.repeat(FILE_DIFF_BYTE_LIMIT * 2)}`;
-
-  /** What the parser answers when `patch` is fed through the feed in chunks of `size`. */
-  function feedIn(patch: string, size: number): FileDiff | null {
-    const parser = createFileDiffParser();
-    const feed = renameSectionFeed(parser);
-    const bytes = Buffer.from(patch);
-    for (let at = 0; at < bytes.length; at += size) {
-      feed(bytes.subarray(at, at + size));
-    }
-    return finishFileDiff(parser, { path: 'x/a.txt', oldPath: 'x' });
-  }
-
-  it('holds the rename alone, whatever comes before or after it, even past the byte bound', () => {
-    const files = [added('x/0.txt', big), added('x/1', '+rename from y')];
-    const patch = `${files.join('')}${edited}${added('x/b.txt', big)}`;
-    const lines = [
-      { kind: 'removed', text: 'old' },
-      { kind: 'added', text: 'new' },
-    ];
-    for (const size of [1, 5, 11, 12, 13, 64, 65_536]) {
-      const diff = feedIn(patch, size);
-      expect(diff?.truncated, String(size)).toBe(false);
-      expect(diff?.hunks, String(size)).toEqual([
-        { oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, lines },
-      ]);
-    }
-  });
-
-  it('answers no change when no section is a rename, and a rename of no line with no hunk', () => {
-    expect(feedIn(added('x/b.txt', '+y'), 7)).toBeNull();
-    const patch = `${added('x/0.txt', '+z')}${bare}${added('x/b.txt', '+z')}`;
-    expect(feedIn(patch, 3)?.hunks).toEqual([]);
+    expect(count).toBe(3);
   });
 });
