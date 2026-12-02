@@ -48,7 +48,10 @@ import { EMPTY_TREE } from './uncommitted-files';
  * **A file and a folder of one name.** A pathspec matches the path and every path
  * below it, so what is asked for is the path and, apart from it, nothing below
  * it ({@link fileDiffPathspecs}); where git is told to read every pathspec
- * literally that cannot be asked, and the adapter refuses the request.
+ * literally that cannot be asked, and the adapter refuses the request. A rename
+ * into or out of a folder of its own name is the exception: its pathspecs match
+ * every file the commit changed below the folder, and the adapter feeds this
+ * parser only the section git prints as the rename (`renameSectionFeed`).
  *
  * **The bound** ({@link FILE_DIFF_LINE_LIMIT}, {@link FILE_DIFF_BYTE_LIMIT}). Only
  * the first `FILE_DIFF_BYTE_LIMIT` bytes are read, and only the lines that end
@@ -165,7 +168,8 @@ export function outerPaths(paths: readonly string[]): string[] {
  * there. It is not `:(exclude,literal)x/`, which git also read as the submodule
  * `x` itself and left no change to print. A path another of `paths` lies below is
  * not excluded: the rename of `x` to `x/a.txt` is read from both paths, and
- * excluding below `x` would turn it into the deletion of `x`.
+ * excluding below `x` would turn it into the deletion of `x`. What else the
+ * commit changed below `x` is then in git's patch, and the adapter leaves it out.
  *
  * With `literalAlready` git reads no magic word at all and would look for a file
  * named `:(literal)…`, so the paths are given as they are, with no exclusion: the
