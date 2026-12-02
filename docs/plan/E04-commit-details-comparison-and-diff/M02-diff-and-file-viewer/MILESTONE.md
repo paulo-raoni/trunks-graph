@@ -24,10 +24,10 @@ Approved by the owner on 2026-11-26, with the repair of an open that a path name
 | S02 | carried: the builds and the installer | 1 | The builds name Trunks Graph as their company and the owner in their copyright; the installer's leftovers, its comment and the packaging gate's blind spot repaired. |
 | S03 | carried: suites, gates and sentences | 1 | E07-M01's carried findings in the end-to-end suites, the budgets and mutation gates and the committed sentences repaired or measured. |
 | S04 | reading a file's diff | 2 | The application reads from git the changes of one file at a commit, a stash or the uncommitted changes, parsed into a shape the window can draw. |
-| S05 | the diff view | 3 | Clicking a changed file shows its diff: added and removed lines coloured, line numbers on both sides, one file at a time, closed with Escape. |
-| S06 | the file at a revision and against the working file | 4 | From a file's menu, a person sees the file as it was at that revision, or its diff with the file in the working folder. |
+| S05 | the diff view | 4 | Clicking a changed file shows its diff: added and removed lines coloured, line numbers on both sides, one file at a time, closed with Escape. |
+| S06 | the file at a revision and against the working file | 5 | From a file's menu, a person sees the file as it was at that revision, or its diff with the file in the working folder. |
 | S08 | test windows off the person's screen | 2 | **Dropped, with the owner's approval on 2026-11-26.** A window the end-to-end suites start opens on a display the person is not typing on, without taking the keyboard's focus, and every suite that reads frames or pixels stays as it reads now. |
-| S07 | encodings and the external diff tool | 5 | A file's text can be read in another encoding, remembered for the repository, and a commit's changes open in the user's configured `diff.tool` or `diff.guitool`. |
+| S07 | encodings and the external diff tool | 6 | A file's text can be read in another encoding, remembered for the repository, and a commit's changes open in the user's configured `diff.tool` or `diff.guitool`. |
 | S09 | continuous integration on lane branches | 3 | The workflow runs every gate on a pushed lane or review branch, the wall-clock budgets as a paired comparison with the lane's Base on one runner, so a lane runs at most the quick tier locally (owner's ruling, 2026-11-30). |
 | S10 | the branches dropdown in continuous integration | 3 | The Branches dropdown case that fails on every hosted runner, its box held at the bar's 80-pixel floor, is diagnosed there and passes on the runner and on the development machine. |
 
@@ -38,7 +38,7 @@ cases would read it. S08 runs beside S04 and shares no file with it.
 moving them off the screen they are drawn on is a risk to the frame and pixel cases, and the owner prefers the
 inconvenience to that risk.
 
-Scope and boundary of each slice live **only** in its task file (`AGENTS.md` §3). Waves 2 to 5 share
+Scope and boundary of each slice live **only** in its task file (`AGENTS.md` §3). Waves 2 to 6 share
 `src/app/handlers.ts`, the contracts index and the file pane, so they run one after another.
 
 **The orchestrator's choices, for the owner to overrule:**
