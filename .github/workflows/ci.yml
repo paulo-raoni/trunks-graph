@@ -13,16 +13,35 @@
 # work was merged, which is the wrong moment to find out.
 name: ci
 
+# Every job runs on every trigger (`AGENTS.md` §11, *Where evidence comes from*). A
+# push to a lane branch (`<type>/<lane scope>[-<slug>]`, `AGENTS.md` §5, whose
+# types are listed here), to a probe branch of one (`<lane branch>--probe-<n>`,
+# which the same globs match) or to a `review/` branch runs the heavy gates on
+# that head, so that a lane's evidence is the run of its head and not a gate run
+# on the development machine. A lane never gets a pull request.
 on:
   pull_request:
   push:
     branches:
       - dev
       - main
+      - 'feat/**'
+      - 'fix/**'
+      - 'refactor/**'
+      - 'perf/**'
+      - 'test/**'
+      - 'docs/**'
+      - 'build/**'
+      - 'ci/**'
+      - 'chore/**'
+      - 'review/**'
   workflow_dispatch:
 
 # One row per commit that still matters: a push that supersedes a running build
-# cancels it rather than queueing behind it.
+# cancels it rather than queueing behind it. Each branch is its own group, so a
+# new push to a lane cancels that lane's running run, and `gate` below reads the
+# cancelled jobs as failed: a lane's evidence is the run of its head, and a probe
+# branch's run must have concluded before the next push to it.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -94,10 +113,13 @@ jobs:
       - run: npm run gates:commits
       - run: npm run gates:placeholders
 
+  # On Windows, the verified platform (ADR-0001): `test/fixtures/profile.test.ts`
+  # relies on a lock only Windows holds (its header), and fails on every run on
+  # Linux, which kept `mutation`, which needs this job, from ever running.
   unit:
     name: unit
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -105,7 +127,14 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
+      # `test/gates/commits.test.ts` ("is read in a repository of its own") failed
+      # in run 46544008777 with the default temporary folder. Inferred, not yet
+      # measured: that folder is on another drive than the workspace, so the
+      # path relative to it comes back absolute. `runner.temp` is on the workspace's.
       - run: npm run gates:unit
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -167,33 +196,99 @@ jobs:
             test-results/
           retention-days: 3
 
-  # The wall-clock budgets, alone (`AGENTS.md` §11, *Gate tiers*): the timed
-  # benchmarks of `perf/`, which the performance job below leaves out, and the
-  # other set of `playwright.config.js`, on the runner the end-to-end job uses. It
-  # needs the build job as that job does, so that a build that fails is reported
-  # once and not here as well, but it does not download the bundles:
-  # `gates:budgets` builds for itself, here as in a worktree. A runner sets
-  # `CI`, which holds every entry that carries a `ciTolerance` to its wide
-  # regime (`perf/baselines.ts`).
-  budgets:
-    name: budgets
-    needs: build
-    runs-on: windows-latest
+  # The Base the paired budgets comparison reads (`AGENTS.md` §11, *Paired
+  # readings*), decided by `scripts/gates/budgets-paired.js` from the pushed ref
+  # and printed with its subject: the lane's own Base for a lane or probe branch,
+  # the previous promotion tag for `dev`, `main`, a `review/` branch and a pull
+  # request. `fetch-depth: 0` because both walks read history and tags.
+  base:
+    name: base
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.base.outputs.base }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - id: base
+        run: npm run --silent gates:budgets:paired -- --print-base --ref "$GITHUB_REF" | tee -a "$GITHUB_OUTPUT"
+
+  # The wall-clock budgets, as a comparison with the Base and not as a limit
+  # (`AGENTS.md` §11, *Paired readings*): one job per case id of
+  # `scripts/gates/budgets-paired-cases.js`, each holding the head in `head/` and
+  # the Base in `base/` on one runner, so that both trees of a verdict always meet
+  # the same machine. The script alternates five readings of each tree, Base
+  # first; a case that reads a verdict red is read in a second series of the
+  # same length, and the job fails on a verdict red in both, and only then. A runner sets
+  # `CI`, which holds each reading's absolute verdict to the wide limits
+  # (`perf/baselines.ts`) and decides nothing here. The head's case files and the
+  # helpers they import are copied into `base/` before it is built, so that one
+  # case file is run against both trees; the copy step names every path.
+  # `timeout-minutes` allows a second series (about twice the first, see the
+  # slice document) and keeps a hung Electron from holding a runner for the job
+  # limit; the memory case sits five idle minutes in every reading.
+  budgets:
+    name: budgets (${{ matrix.case }})
+    needs: [build, base]
+    runs-on: windows-latest
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - case: start-empty
+            timeout: 30
+          - case: start-open
+            timeout: 30
+          - case: start-load
+            timeout: 30
+          - case: frames-scroll
+            timeout: 45
+          - case: cancel-memory
+            timeout: 150
+          - case: memory
+            timeout: 180
+          - case: open-answering
+            timeout: 30
+          - case: benchmarks
+            timeout: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: head
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.base.outputs.sha }}
+          path: base
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
+          cache-dependency-path: head/package-lock.json
       - run: npm ci
-      - run: npm run gates:budgets
-      - if: failure()
+        working-directory: head
+      - run: npm ci
+        working-directory: base
+      - run: npm run gates:budgets:paired -- --copy-cases --head . --base ../base
+        working-directory: head
+      - run: npm run gates:build
+        working-directory: head
+      - run: npm run gates:build
+        working-directory: base
+      - run: npm run gates:budgets:paired -- --case ${{ matrix.case }} --head . --base ../base
+        working-directory: head
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-budgets
-          path: |
-            playwright-report/
-            test-results/
+          name: budgets-paired-${{ matrix.case }}
+          path: head/budgets-paired/
           retention-days: 3
 
   perf:
@@ -239,6 +334,7 @@ jobs:
       - unit
       - mutation
       - e2e
+      - base
       - budgets
       - perf
       - size

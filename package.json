@@ -23,6 +23,7 @@
     "gates:budgets": "npm run gates:build && run-s --continue-on-error gates:budgets:benchmarks gates:budgets:e2e",
     "gates:budgets:benchmarks": "vitest run --config vitest.perf.config.js .timed.perf.test.ts",
     "gates:budgets:e2e": "playwright test --project=budgets",
+    "gates:budgets:paired": "node scripts/gates/budgets-paired.js",
     "gates:packaging": "node scripts/gates/packaging.js",
     "gates:format": "prettier --check .",
     "gates:lint": "eslint .",
