@@ -217,7 +217,9 @@ async function readMove(
     });
     if (!unstaged.ok) {
       return unstaged.kind === FailureKind.GitFailed && unstaged.exitCode === 1
-        ? refused(`\`${query.path}\` has changes that are not staged, which a move is not read with.`)
+        ? refused(
+            `\`${query.path}\` has changes that are not staged, which a move is not read with.`,
+          )
         : unstaged;
     }
   }
