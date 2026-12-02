@@ -38,6 +38,15 @@ function git(...args: string[]): string {
   }).trim();
 }
 
+/** Run git in the scratch repository with an identity and the given environment, for the plumbing commands. */
+function plumbing(environment: NodeJS.ProcessEnv, ...args: string[]): string {
+  const identity = ['-c', 'user.name=Scratch', '-c', 'user.email=scratch@fixture.invalid'];
+  return execFileSync('git', ['-C', repository, ...identity, ...args], {
+    encoding: 'utf8',
+    env: environment,
+  }).trim();
+}
+
 /** Commit everything, and remember the commit as `name`. */
 function commitAs(name: string): void {
   git('add', '--all');
@@ -118,19 +127,13 @@ beforeAll(() => {
     encoding: 'utf8',
   }).trim();
   const environment = { ...process.env, GIT_INDEX_FILE: index };
-  const identity = ['-c', 'user.name=Scratch', '-c', 'user.email=scratch@fixture.invalid'];
-  const plumbing = (...args: string[]): string =>
-    execFileSync('git', ['-C', repository, ...identity, ...args], {
-      encoding: 'utf8',
-      env: environment,
-    }).trim();
-  plumbing('read-tree', at.get('file') ?? '');
-  plumbing('rm', '--cached', '--quiet', 'x');
-  plumbing('update-index', '--add', '--cacheinfo', `100644,${lower},x/a.txt`);
-  plumbing('update-index', '--add', '--cacheinfo', `100644,${upper},x/A.txt`);
-  const tree = plumbing('write-tree');
+  plumbing(environment, 'read-tree', at.get('file') ?? '');
+  plumbing(environment, 'rm', '--cached', '--quiet', 'x');
+  plumbing(environment, 'update-index', '--add', '--cacheinfo', `100644,${lower},x/a.txt`);
+  plumbing(environment, 'update-index', '--add', '--cacheinfo', `100644,${upper},x/A.txt`);
+  const tree = plumbing(environment, 'write-tree');
   const parent = at.get('file') ?? '';
-  at.set('case', plumbing('commit-tree', tree, '-p', parent, '-m', 'case'));
+  at.set('case', plumbing(environment, 'commit-tree', tree, '-p', parent, '-m', 'case'));
   // The uncommitted changes: HEAD's file x removed, x/a.txt and x/b.txt staged.
   moveIn();
   writeFileSync(join(repository, 'x', 'b.txt'), 'another staged file\n');
