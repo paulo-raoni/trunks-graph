@@ -41,12 +41,12 @@ then:
    and a root commit; for an untracked file of a commit, the empty tree and its third parent, and none without one
    (`BadRequest`); for the uncommitted changes, HEAD's commit, or the empty tree, and the working tree.
 3. `git diff <base> [<revision>] -- <pathspecs>`, run with `-C` on the top level (`fileDiffArgs`). The pathspecs are
-   the request's old path, when there is one, and its path, each read literally, and what is below a path taken out,
-   except below a path the other path of the request lies below (`outerPaths`); for that pair, a file moved into a
-   folder of its own name or out of it, the adapter keeps only the section git prints as the rename
-   (`renameSectionFeed`). See `fileDiffPathspecs`, *Paths* and *A file and a folder of one name*, below. A rename is
-   then read as one section with `rename from` and `rename to` and only its changed lines, which the task's author
-   measured; reading the two paths of the `details` fixture's rename gives that section (`git-file-diff.spec.ts`).
+   the request's old path, when there is one, and its path, each read literally, and what is below a path taken out
+   (`fileDiffPathspecs`). For a pair one of whose paths lies below the other, a file moved into a folder of its own
+   name or out of it, no pathspec is given: the two files are named as blobs (`fileMoveDiffArgs`). See *Paths* and
+   *A file and a folder of one name*, below. A rename is then read as one section with `rename from` and `rename to`
+   and only its changed lines, which the task's author measured; reading the two paths of the `details` fixture's
+   rename gives that section (`git-file-diff.spec.ts`).
 4. An untracked file of the working tree is read from the disk instead (*An untracked file*, below).
 
 The diff names two revisions, so no path on a command line chooses which commit is shown: the trap the task's author
@@ -63,8 +63,9 @@ Counted from the `start` events of `GIT_TRACE2_EVENT`, as `git-details.spec.ts` 
 | request | processes |
 | --- | --- |
 | a file of a commit or a stash, tracked | 2: `rev-parse`, `diff` (`git-file-diff.spec.ts`) |
-| the same with `GIT_LITERAL_PATHSPECS` set, no path a folder | 2 and one `git cat-file -t` for each path and side: 4 for one path (`git-file-diff-nesting.spec.ts`); 6 for a rename's two paths (`git-file-diff-siblings.spec.ts`) |
-| a pair one of whose paths lies below the other (a file into a folder of its name, or out of it), no setting | 2, as for any file: `rev-parse`, `diff` (`git-file-diff-siblings.spec.ts`) |
+| the same with `GIT_LITERAL_PATHSPECS` set, no path a folder | 2 and one `git cat-file -t` for each path and side: 4 for one path (`git-file-diff-nesting.spec.ts`); 6 for a rename's two paths, neither below the other (`git-file-diff-moves.spec.ts`) |
+| a pair one of whose paths lies below the other (a file into a folder of its name, or out of it), a commit's | 3, under every setting: `rev-parse`, one `cat-file` for the old path at the old side, `diff` (`git-file-diff-moves.spec.ts`, `git-file-diff-siblings.spec.ts`) |
+| the same, the uncommitted changes' | 4: `rev-parse`, `cat-file`, `diff --quiet` of the new file against the index, `diff` (`git-file-diff-moves.spec.ts`) |
 | the same, a path that is a folder on one side | `rev-parse` and the `cat-file`s, no `diff`: 3 for one path (`git-file-diff-nesting.spec.ts`), then `BadRequest` |
 | a stash's untracked file | 2: `rev-parse`, `diff` (`git-file-diff-cases.spec.ts`) |
 | an untracked file of a commit with no third parent | 1: `rev-parse`, then `BadRequest` |
@@ -162,27 +163,44 @@ and `:(exclude,glob)x/*` beat the positive `:(literal)x/a.txt` and turned the re
 takes no pathspec from a file or from standard input, and that git prints sections in path order, so another file's
 section can come before the rename's.
 
-The design (E04-M02-FIX-07), for a request one of whose paths lies below the other: git is asked as for any file, with
-both paths read literally and nothing taken out below the deeper one, and the adapter feeds the parser only the section
-whose header says `rename from` (`renameSectionFeed`, `src/adapters/git-file-diff.ts`). The bytes of every other
-section never reach the parser, so they count toward neither its bound nor its memory, and a section of another file
-that git prints before the rename's, as `x/0.txt` does, truncates nothing. Of each line only its first 12 bytes, the
-length of `rename from `, are held, until `diff ` and `rename from ` are told from the rest; the kept section is
-preceded by a `diff ` line of the feed's own, which the parser counts as its section. The feed reads no path: not from
-a listing, and not from a header either, and S04's rule that no path is read from git's output holds for the adapter as
-well as for the parser. An earlier version of this lane listed the other files by name with a second git process and
-left each out as `:(exclude,literal)<name>`; it needed a refusal under `GIT_LITERAL_PATHSPECS`, a refusal for a name
-differing by case, and a bound on the names a command line holds. The design above needs none of the three and starts
-no process. An earlier session of this lane built the listing, and a later one tried the design above in its place: the
-five `git-file-diff*.spec.ts` suites and the new one passed (124 cases, git 2.56.0.windows.4, 2026-11-30, one run), so
-the listing was removed.
+The design (E04-M02-FIX-08), for a request one of whose paths lies below the other: no pathspec is given at all, and the
+two files are named as two blobs (`fileMoveDiffArgs`, `readMove` in `src/adapters/git-file-diff.ts`). For a commit, `git
+diff <base>:<old path> <revision>:<path> --`; for the uncommitted changes, `<base>:<old path>` against `:<path>`, the
+file the index holds. Git pairs renames only among the paths it is given, and here it is given two blobs, so no other
+file below the folder can be paired with either. The reviewer of round 06 measured on 2026-12-02, with git
+2.56.0.windows.4, one run each, on scratch repositories, that the earlier design (FIX-07's: both paths read literally,
+the section that says `rename from` kept) answered another file's diff: where `x` moved to `x/a.txt` with its lines 13
+to 20 changed and `w`, which shares its lines 1 to 16 with `x`, moved unchanged to `x/b.txt`, git listed `R059 x
+x/a.txt` and `R100 w x/b.txt` for the whole commit and, over the request's pathspecs, `A x/a.txt` and `R079 x x/b.txt`,
+and the request `x/a.txt` (old path `x`) was answered with the lines `w own line 17` to `20`; the reverse shape answered
+`x` (old path `x/a.txt`) with the lines of `x/b.txt`. The inference of FIX-07, that the section with `rename from` is
+the request's rename, is therefore false, and the narrowed diff's rename is not the list's by construction. The
+sentences that said so are gone. `git-file-diff-moves.spec.ts` builds both shapes and holds, under each of the five
+settings, the reply line by line: three context lines, the eight removed lines and the eight added ones, and nothing of
+`x/b.txt`.
 
-That the section with `rename from` is the request's rename is an inference from how git reads renames, held by the
-cases below and not measured beyond them: with `-M` a path is the source of at most one rename, and a rename with both
-ends below `x` cannot be committed, because `x` is a file on one side, so the patch of a pair one of whose paths lies
-below the other has at most one such section. A copy (`copy from`) is never kept. Where git prints no section with
-`rename from` for the pair, which this lane did not build, the reply is *Git printed no change of `<path>` there*
-(`BadRequest`), not a diff of another file.
+Where git prints nothing, because the two files are equal, the move changed no line: the parser is given a section of
+its own first (`diff `, as FIX-07's feed gave it), so the reply is a success with no hunk. A side that is missing, a
+side that is not a file, and a new file of the uncommitted changes that does not match the index end git with its exit
+status, and the reply is a refusal naming the paths (`BadRequest`), never `GitFailed`. The old path is asked what it is
+at the old side (`git cat-file -t`, one process, the same for every setting): `tree` is refused, because two trees given
+to `git diff` print a folder's diff. A new side that is a folder against an old side that is a blob made git print its
+usage and exit (the executor of FIX-08, 2026-12-02, one run), so it is refused too.
+
+The uncommitted changes are read from the index because no form git documents at 2.25 compares a blob with a file of the
+working tree (`git diff <blob> -- <file>` does it, and git 2.56.0.windows.4 aborted it with `BUG: ... unsupported magic`
+under `GIT_ICASE_PATHSPECS=1` and `GIT_GLOB_PATHSPECS=1` for a plain path, the executor's measurement of 2026-12-02; it
+is not used). So `git diff --quiet -- <path>` (`fileUnstagedArgs`) is asked first, and a new file that differs from the
+index is refused: *`<path>` has changes that are not staged, which a move is not read with*. That is a loss against
+`35b396e` for a moved file edited after it was staged, which it read from the working tree and could answer with another
+file's lines. The pathspec of the check is `:(literal)<path>`, or the path as it is under `GIT_LITERAL_PATHSPECS`. Under
+`GIT_ICASE_PATHSPECS` it also matches a file named like the new one in another case, which can only refuse more.
+
+No name is read from git's output: not a listing, not a header. The pair is the list's because the list's pair is the
+old path at the old side and the new path at the new side, and the diff reads exactly those. Where git's own pairing of
+the whole commit would differ from the narrowed one (`diff.renameLimit`, the similarity threshold, a second file as like
+the old path as the first), the reply is not affected, because nothing is paired. A request that no list would produce,
+for two files that are not a rename, is answered with the diff of those two files; that was not measured against a list.
 
 **Under `GIT_LITERAL_PATHSPECS`** git reads no magic word, so no exclusion exists. A request whose path, or old path, is
 a folder on either side of the diff is refused (`FailureKind.BadRequest`: *`<path>` is a folder on one side of the diff,
@@ -192,10 +210,9 @@ cat-file -t <side>:<path>`, which printed `tree` or `blob` under that variable (
 working tree, where git names no object, by `git cat-file -t :<path>` failing and `lstat` finding a folder
 (`holdsFolder`, `src/adapters/git-file-diff.ts`). A submodule is a `commit` there and is no folder. This costs `git
 cat-file` processes only where the variable is set (*Git processes per request*). A pair one of whose paths lies
-below the other is refused for none of its other files: no exclusion is needed to leave them out, because the adapter
-keeps only the rename's section of the patch, which is the same under this setting as under none (above). An earlier
-version of this section said a refusal was chosen over reading the folder's paths from git's output; the design above
-reads none, and refuses nothing it did not refuse at `7fa9f5d`.
+below the other is not read by pathspecs, so this setting changes nothing for it: it is read as two blobs under every
+setting (above), asks the kind of its old path once whatever the setting, and is answered as under none. At `35b396e`
+it asked the kind of each path on each side under this setting (6 processes); it now starts 3 for a commit's pair.
 
 `git-file-diff-nesting.spec.ts` builds one scratch repository and holds, under no setting, `GIT_GLOB_PATHSPECS=1`,
 `GIT_NOGLOB_PATHSPECS=1` and `GIT_ICASE_PATHSPECS=1`: the file replaced by a folder answered with its removed line
@@ -210,11 +227,16 @@ move of `x` to `x/a.txt` with `x/0.txt` (a name sorting before `a.txt`) and `x/b
 to `x` with the two removed, the uncommitted move with `x/b.txt` staged, and the two moves with nothing beside them,
 each answered as the rename with no hunk. Under no setting: the move beside 600 files whose names fit no command line,
 beside two files each over the byte bound (one of them of one line of no end) and beside `x/A.txt`; and the count of
-git processes, 2, and 6 under `GIT_LITERAL_PATHSPECS=1`. Two more cases feed `renameSectionFeed` a patch in chunks of
-1 to 65 536 bytes, with two files of more than the byte bound around the rename. All 27 pass at the lane's head (git
-2.56.0.windows.4, 2026-11-30). With the feed left out for these pairs, which is what `7fa9f5d` read, 20 of the 27
-failed, one run: the 7 that held are the two moves with nothing beside them, one for each of five settings, and the two
-feed cases, which read no git.
+git processes, 3, and 3 under `GIT_LITERAL_PATHSPECS=1` (FIX-07's counts were 2 and 6). The two cases that fed
+`renameSectionFeed` a patch in chunks are gone with the feed.
+
+`git-file-diff-moves.spec.ts` builds five scratch repositories and holds the two shapes of B-06 (the move of `x` to
+`x/a.txt` beside `w` moved to `x/b.txt`, and the move of `x/a.txt` to `x` beside `x/b.txt` moved to `y`) as commits and
+as staged uncommitted changes, each under no setting, `GIT_GLOB_PATHSPECS=1`, `GIT_NOGLOB_PATHSPECS=1`,
+`GIT_ICASE_PATHSPECS=1` and `GIT_LITERAL_PATHSPECS=1`, the hunk asserted line by line; a moved file edited after it was
+staged, refused under the five; a new file missing from the index, refused; an old path that is a folder, refused; and
+the git processes: 3 for a commit's pair and 4 for the uncommitted changes', and, for the neighbouring rename of
+`x/b.txt` to `y`, which no path lies below, 2, and 6 under `GIT_LITERAL_PATHSPECS=1`.
 
 ### The user's configuration
 
@@ -268,6 +290,9 @@ tag read, v1.6.0). `git-floor.spec.ts` holds each at or below 2.25.
 | the `glob` word | `glob` | v1.8.5 (v1.8.4 absent) | `glossary-content.txt` |
 | the `exclude` word | `exclude` | v1.9.0 (v1.8.5 absent) | `glossary-content.txt` |
 | an object's kind | `git cat-file -t` | v1.6.0, earlier not searched | `git-cat-file.txt` |
+| a quiet diff | `--quiet` | v1.6.0, earlier not searched | `diff-options.txt` |
+| two blobs | `git diff <blob> <blob>` | v1.9.0 (v1.8.0 absent; 1.8.1 to 1.8.5 not read) | `git-diff.txt` |
+| a revision's file | `<rev>:<path>` | v2.0.0 (v1.7.0 absent; 1.8.0 to 1.9.0 not read) | `revisions.txt` |
 
 `-M`, `--`, `-C`, `-c` and the other words of `baseArgs` are in S16's table already.
 
@@ -308,7 +333,7 @@ as the context line `m` and the added line `more`, its returns gone; with `core.
 | a deleted file, an added or untracked file | success, every line removed, or added |
 | a file replaced by a folder of its name, or the reverse | success, the file's lines alone; refused under `GIT_LITERAL_PATHSPECS` |
 | a renamed file | success, the changed lines with context |
-| a file moved into a folder of its name, or out of it, with other files changed beside it | success, the rename alone, under every setting |
+| a file moved into a folder of its name, or out of it, with other files changed beside it | success, the pair's own diff, under every setting; for the uncommitted changes, refused when the new file differs from the index |
 | a copied file | the parser reads `copy from` and `copy to` as it reads a rename's header; see below |
 | a submodule | success: one hunk, `-Subproject commit <old>` and `+Subproject commit <new>`, git's short form |
 | a diff past the bound | success, `truncated: true`, at most the bound's lines, each whole |
