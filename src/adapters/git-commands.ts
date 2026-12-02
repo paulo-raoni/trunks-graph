@@ -486,7 +486,7 @@ export function diffPlaceArgs(repositoryPath: string, hash: string | null): stri
 }
 
 /**
- * What kind of object `name` is (`<revision>:<path>`, or `:<path>` for the index),
+ * What kind of object `name` is (`<revision>:<path>`, or `:0:<path>` for the index),
  * which `git cat-file -t` prints as `blob`, `tree` or `commit`. Used only where
  * every pathspec is literal and the diff cannot leave a folder's files out of a
  * file's: `fileDiffPathspecs` of `src/core/parse/file-diff.ts`. `name` is built
@@ -563,8 +563,10 @@ export function fileDiffArgs(
 /**
  * Read the diff of a file moved into a folder of its own name, or out of it
  * (E04-M02-FIX-08), as the two files themselves: `<base>:<oldPath>` against
- * `<revision>:<path>`, or against `:<path>`, the file the index holds, when
- * `revision` is `null`. Two blobs are named and no pathspec is given.
+ * `<revision>:<path>`, or against `:0:<path>`, the file the index holds at stage 0,
+ * when `revision` is `null`. Two blobs are named and no pathspec is given. The stage
+ * is named so that a path starting with a digit from 0 to 3 and a colon is not read
+ * as a stage and another path (E04-M02-FIX-10).
  *
  * Git pairs renames only among the paths it is given, so over the pathspecs of the
  * two paths it paired the old path with another file below the folder that was
@@ -589,7 +591,7 @@ export function fileMoveDiffArgs(
     'diff',
     ...FILE_DIFF_OPTIONS,
     `${base}:${oldPath}`,
-    `${revision ?? ''}:${path}`,
+    `${revision ?? ':0'}:${path}`,
     '--',
   ];
 }

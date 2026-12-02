@@ -173,6 +173,19 @@ async function traced<T>(work: () => Promise<T>): Promise<[T, number]> {
   return [answer, starts.length];
 }
 
+/** The names `git cat-file` was asked for while `work` ran, from the `argv` of `GIT_TRACE2_EVENT`'s start events. */
+async function kindsAsked(work: () => Promise<unknown>): Promise<string[]> {
+  const trace = join(scratch, `kinds-${String(Math.random()).slice(2)}.json`);
+  writeFileSync(trace, '');
+  await under({ GIT_TRACE2_EVENT: trace, GIT_LITERAL_PATHSPECS: '1' }, work);
+  return readFileSync(trace, 'utf8')
+    .split('\n')
+    .filter((line) => line.includes('"event":"start"'))
+    .map((line) => (JSON.parse(line) as { argv: string[] }).argv)
+    .filter((argv) => argv.includes('cat-file'))
+    .map((argv) => argv.at(-1) ?? '');
+}
+
 /** The diff of one file at the commit of a repository, or at its uncommitted changes, through the adapter. */
 function read(name: string, path: string, oldPath: string | null): Promise<Result<FileDiff>> {
   const hash = commits.get(name);
@@ -284,6 +297,13 @@ describe('the moves read from the index', () => {
     const reply = await read('into staged', 'x/missing.txt', 'x');
     expect(reply.ok).toBe(false);
     expect(reply.ok ? '' : reply.kind).toBe(FailureKind.BadRequest);
+  });
+});
+
+describe('the names the index is asked for', () => {
+  it('names the stage of a file of the index, so that no path is read as a stage (B-08)', async () => {
+    const asked = await kindsAsked(() => read('into staged', 'x/b.txt', 'w'));
+    expect(asked.filter((name) => name.startsWith(':')).sort()).toEqual([':0:w', ':0:x/b.txt']);
   });
 });
 
