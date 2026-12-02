@@ -66,22 +66,56 @@ raised and not built: if the path gave way more before the picker reached its fl
 ## What the case asserts now
 
 The case reads the width in three places, as before, through one helper, `fitted`. The helper reads the
-`--branches-width` that `fit` wrote on the picker, and requires the box's width to equal the smallest of that
-variable plus 44, 320 and the picker's own width, to one decimal place. It returns the variable.
+`--branches-width` that `fit` wrote on the picker and returns it. It makes two requirements of the box, each to one
+decimal place.
 
+- In the bar's own layout the box equals the smallest of that variable plus 44, 320 and the picker's own width. On a
+  cramped bar the picker decides it, so this check guards `fit` and not the stylesheet's rule for the box. Review
+  round 06 (finding B-07) measured the sentence this document held before E04-M02-FIX-09, that a box which ignored
+  its variable was red on a roomy window and on a cramped one, and it was wrong. With `.branches__box`'s width read as
+  `calc(var(--branches-widht, 56px) + 44px)` and with `+ 44px` read as `+ 40px`, the seven cases passed on the
+  development machine (the reviewer's runs, 2026-12-02).
+- **The box's own rule is checked where the picker leaves it room.** The case hides the repository path
+  (`display: none`, set on the element and removed in a `finally`) and requires the box to be exactly the variable
+  plus 44, or 320 if that is less, nothing on that side read from the picker or the box. Room is shown first, from the
+  bar's width less its padding, its gaps and the width of every item it shows other than the picker, and must be at
+  least the width wanted. The hidden path is the one element that gives way to the picker, and the case reads nothing it
+  hides: the variable is read before it is hidden, `fit` runs only when the entries change, and the path is shown again
+  before the case acts on the page.
 - After unchecking Show Remote Branches the variable is smaller than at the start: the guarantee, the box following its
   widest entry, held on every window. A `fit` that stops narrowing leaves it at 118.
-- The box itself is still checked, against the stylesheet's formula, so a box that ignored its variable, or was wider
-  than 320 or than its picker, is red on a roomy window and on a cramped one.
-- After checking Show Remote Branches again the variable equals the first one, and the box has the formula's width.
-  The box's width has the formula's value in both states. The runner's window left no room, so there the equal variable
-  is what is meaningful, the box sitting at the picker's floor both times; the development machine's window left some
-  (81.4 and 124.5), and no window roomy enough to reach the 320 cap was tried.
+- After checking Show Remote Branches again the variable equals the first one, and both requirements hold again.
 
-The case keeps its title. Three other statements of the file changed: the `transparent` constant was inlined, `freshHome` became an arrow
-function, and the `built` constant of `beforeAll` was inlined with its message shortened to "run `npm run build`".
-They only keep the file under the 300 lines `max-lines` allows, which the new helper
-exceeded.
+Room in that layout, and the picker's and the box's widths in it, in CSS pixels (the widths are the same in the two
+columns because, with room, the picker is as wide as its box):
+
+| figure | development machine | runner |
+| --- | --- | --- |
+| room the bar leaves the picker | 658 | 402 |
+| variable 118: picker, box | 162, 162 | 162, 162 |
+| variable 54: picker, box | 98, 98 | 98, 98 |
+| variable 118 again: picker, box | 162, 162 | 162, 162 |
+
+Measured on 2026-12-02 by E04-M02-FIX-09's executor with a line that printed them, kept out of the lane's head: on the
+development machine in a run of the case, on the runner in the probe commit `54cfe56`, run 46857461407, job `end to
+end`. The 320 cap is not reached by any of them (the widest entry gives 162), and no layout reaching it was tried.
+
+Watched failing, one planted line at a time in `src/ui/renderer.css`, each reverted after its run (development
+machine, the case alone, after `npm run build`):
+
+| planted line | prediction | result |
+| --- | --- | --- |
+| `var(--branches-widht, 56px)` | red at the roomy box check, 100 received for 162 | red there, received 100 |
+| `+ 40px` for `+ 44px` | red at the roomy box check, 158 received for 162 | red there, received 158 |
+
+On the runner, the misspelt variable in probe commit `35cf95a`, run 46857474457, job `end to end`: the case was red
+with 100 received for 162 and the other six cases of the file were green.
+
+The case keeps its title. Statements of the file changed besides the helper, only to keep it under the 300 lines
+`max-lines` counts (no assertion of any case changed): the `transparent` constant was inlined, `freshHome` became an
+arrow function, the `built` constant of `beforeAll` was inlined with its message shortened to "run `npm run build`", and
+`measure`, which ran in the page as a typed function with the interface `PageScope` beside it, is now a string of the
+page's own code that `measure(...args)` evaluates, its arguments passed as JSON.
 
 ## Evidence
 
