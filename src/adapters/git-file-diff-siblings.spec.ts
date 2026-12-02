@@ -118,8 +118,12 @@ beforeAll(() => {
     encoding: 'utf8',
   }).trim();
   const environment = { ...process.env, GIT_INDEX_FILE: index };
+  const identity = ['-c', 'user.name=Scratch', '-c', 'user.email=scratch@fixture.invalid'];
   const plumbing = (...args: string[]): string =>
-    execFileSync('git', ['-C', repository, ...args], { encoding: 'utf8', env: environment }).trim();
+    execFileSync('git', ['-C', repository, ...identity, ...args], {
+      encoding: 'utf8',
+      env: environment,
+    }).trim();
   plumbing('read-tree', at.get('file') ?? '');
   plumbing('rm', '--cached', '--quiet', 'x');
   plumbing('update-index', '--add', '--cacheinfo', `100644,${lower},x/a.txt`);
