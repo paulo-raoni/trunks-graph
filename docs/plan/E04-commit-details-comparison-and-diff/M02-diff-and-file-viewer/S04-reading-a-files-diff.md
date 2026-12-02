@@ -165,9 +165,9 @@ section can come before the rename's.
 
 The design (E04-M02-FIX-08), for a request one of whose paths lies below the other: no pathspec is given at all, and the
 two files are named as two blobs (`fileMoveDiffArgs`, `readMove` in `src/adapters/git-file-diff.ts`). For a commit, `git
-diff <base>:<old path> <revision>:<path> --`; for the uncommitted changes, `<base>:<old path>` against `:<path>`, the
-file the index holds. Git pairs renames only among the paths it is given, and here it is given two blobs, so no other
-file below the folder can be paired with either. The reviewer of round 06 measured on 2026-12-02, with git
+diff <base>:<old path> <revision>:<path> --`; for the uncommitted changes, `<base>:<old path>` against `:0:<path>`, the
+file the index holds at stage 0 (E04-M02-FIX-10, below). Git pairs renames only among the paths it is given, and here
+it is given two blobs, so no other file below the folder can be paired with either. The reviewer of round 06 measured on 2026-12-02, with git
 2.56.0.windows.4, one run each, on scratch repositories, that the earlier design (FIX-07's: both paths read literally,
 the section that says `rename from` kept) answered another file's diff: where `x` moved to `x/a.txt` with its lines 13
 to 20 changed and `w`, which shares its lines 1 to 16 with `x`, moved unchanged to `x/b.txt`, git listed `R059 x
@@ -196,6 +196,22 @@ index is refused: *`<path>` has changes that are not staged, which a move is not
 file's lines. The pathspec of the check is `:(literal)<path>`, or the path as it is under `GIT_LITERAL_PATHSPECS`. Under
 `GIT_ICASE_PATHSPECS` it also matches a file named like the new one in another case, which can only refuse more.
 
+**The index's file is named with its stage** (E04-M02-FIX-10, REVIEW-07 B-08). Git reads `:<n>:<path>`, for `n` from 0
+to 3, as the file at stage `n` of the index, so the bare `:<path>` of the first design read a path that starts with a
+digit from 0 to 3 and a colon as another path. The reviewer of round 07 measured on 2026-12-02, one run, with git
+2.53.0 in WSL Ubuntu on a scratch repository: with the file `0:x` and `x/a.txt` committed, then `0:x` moved to
+`0:x/a.txt` with a line added, `git diff <HEAD>:0:x :0:x/a.txt --` printed the diff of `0:x` against `x/a.txt`, another
+file, and `git diff <HEAD>:0:x :0:0:x/a.txt --` printed the move's own added line alone. The executor of FIX-10
+repeated it on 2026-12-02, one run, with git 2.53.0 in WSL Ubuntu and the lists the builders make now: the same two
+outputs; and, for `holdsFolder`, with the file `x` in the index and a folder `0:x` on the disk only, `git cat-file -t
+:0:x` printed `blob` (the index's `x`), and `git cat-file -t :0:0:x` failed with *path '0:x' exists on disk, but not in
+the index*, which is the answer `holdsFolder` reads as a folder after `lstat`. Both sites, `fileMoveDiffArgs` and
+`holdsFolder`, now give `:0:<path>`; the commit side, `<hash>:<path>`, is unchanged, because an object name ends at its
+first colon (the reviewer's reading, one run). A name with a colon cannot be built on Windows, where the suites run, so
+the cases are two assertions on what is asked: the argument list of `fileMoveDiffArgs` (`git-floor.spec.ts`) and the
+names `git cat-file` is started with, read from `GIT_TRACE2_EVENT`, for the pair `w`, `x/b.txt` under
+`GIT_LITERAL_PATHSPECS` (`git-file-diff-moves.spec.ts`). The WSL runs are evidence, not committed cases.
+
 No name is read from git's output: not a listing, not a header. The pair is the list's because the list's pair is the
 old path at the old side and the new path at the new side, and the diff reads exactly those. Where git's own pairing of
 the whole commit would differ from the narrowed one (`diff.renameLimit`, the similarity threshold, a second file as like
@@ -207,9 +223,9 @@ a folder on either side of the diff is refused (`FailureKind.BadRequest`: *`<pat
 and GIT_LITERAL_PATHSPECS leaves no way to read the file apart from it.*), so a reply never holds another file's lines.
 A path another path of the request lies below is not counted, as above. Which side holds a folder is read by `git
 cat-file -t <side>:<path>`, which printed `tree` or `blob` under that variable (the task's critic, 2026-11-29); for the
-working tree, where git names no object, by `git cat-file -t :<path>` failing and `lstat` finding a folder
-(`holdsFolder`, `src/adapters/git-file-diff.ts`). A submodule is a `commit` there and is no folder. This costs `git
-cat-file` processes only where the variable is set (*Git processes per request*). A pair one of whose paths lies
+working tree, where git names no object, by `git cat-file -t :0:<path>` failing and `lstat` finding a folder
+(`holdsFolder`, `src/adapters/git-file-diff.ts`; the stage is named as above). A submodule is a `commit` there and is no folder. This
+costs `git cat-file` processes only where the variable is set (*Git processes per request*). A pair one of whose paths lies
 below the other is not read by pathspecs, so this setting changes nothing for it: it is read as two blobs under every
 setting (above), asks the kind of its old path once whatever the setting, and is answered as under none. At `35b396e`
 it asked the kind of each path on each side under this setting (6 processes); it now starts 3 for a commit's pair.
@@ -293,6 +309,7 @@ tag read, v1.6.0). `git-floor.spec.ts` holds each at or below 2.25.
 | a quiet diff | `--quiet` | v1.6.0, earlier not searched | `diff-options.txt` |
 | two blobs | `git diff <blob> <blob>` | v1.9.0 (v1.8.0 absent; 1.8.1 to 1.8.5 not read) | `git-diff.txt` |
 | a revision's file | `<rev>:<path>` | v2.0.0 (v1.7.0 absent; 1.8.0 to 1.9.0 not read) | `revisions.txt` |
+| the index's file at a stage | `:<n>:<path>` | v1.5.0, earlier not searched; as `:<n>:<path>` in `revisions.txt` from v1.7.5 (v1.7.3 absent) | `git-rev-parse.txt` at v1.5.0, which has no `revisions.txt`: "a colon, optionally followed by a stage number (0 to 3)" |
 
 `-M`, `--`, `-C`, `-c` and the other words of `baseArgs` are in S16's table already.
 

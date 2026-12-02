@@ -137,8 +137,8 @@ async function readUntracked(top: string, query: FileDiffQuery): Promise<Result<
 /**
  * Whether `path` is a folder on one side of the diff: in the commit or tree
  * `side` names, when `git cat-file -t` says `tree`; or in the working tree, `side`
- * being `null`, when git names no object for it in the index and the disk holds a
- * folder there. A path git cannot find is no folder.
+ * being `null`, when git names no object for it at stage 0 of the index (`:0:<path>`,
+ * so that no path is read as a stage) and the disk holds a folder there. A path git cannot find is no folder.
  */
 async function holdsFolder(
   executable: string,
@@ -149,7 +149,7 @@ async function holdsFolder(
   const chunks: Uint8Array[] = [];
   const outcome = await runGit({
     executable,
-    args: objectTypeArgs(top, `${side ?? ''}:${path}`),
+    args: objectTypeArgs(top, `${side ?? ':0'}:${path}`),
     onOutput: (chunk) => {
       chunks.push(chunk);
     },

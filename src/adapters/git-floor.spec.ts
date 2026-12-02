@@ -200,3 +200,11 @@ describe('the details read, on the git the setup states', () => {
     expect(hidden).toEqual(plain);
   });
 });
+
+describe('the names the file diff gives git for the index', () => {
+  it('names a file of the index with its stage, so that a path like 0:x/a.txt is not read as a stage', () => {
+    const args = fileMoveDiffArgs('repository', '0'.repeat(40), null, '0:x', '0:x/a.txt');
+    expect(args).toContain(':0:0:x/a.txt');
+    expect(args).toContain(`${'0'.repeat(40)}:0:x`);
+  });
+});
