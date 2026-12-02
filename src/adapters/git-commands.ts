@@ -561,6 +561,58 @@ export function fileDiffArgs(
 }
 
 /**
+ * Read the diff of a file moved into a folder of its own name, or out of it
+ * (E04-M02-FIX-08), as the two files themselves: `<base>:<oldPath>` against
+ * `<revision>:<path>`, or against `:<path>`, the file the index holds, when
+ * `revision` is `null`. Two blobs are named and no pathspec is given.
+ *
+ * Git pairs renames only among the paths it is given, so over the pathspecs of the
+ * two paths it paired the old path with another file below the folder that was
+ * more like it, and answered that file's diff (measured by the reviewer of
+ * REVIEW-06, B-06). Here nothing can be paired: the two sides are named.
+ *
+ * `base` and `revision` are object names read from git's own output, checked by
+ * `diffPlaceOf`, so `<name>:<path>` is never read as an option; the paths were
+ * checked by the main process. A `--` ends the revisions, so that a file of the
+ * working tree named like `<name>:<path>` cannot make the argument ambiguous.
+ */
+export function fileMoveDiffArgs(
+  top: string,
+  base: string,
+  revision: string | null,
+  oldPath: string,
+  path: string,
+): string[] {
+  return [
+    ...baseArgs(top),
+    ...CHANGED_FILE_CONFIGURATION,
+    'diff',
+    ...FILE_DIFF_OPTIONS,
+    `${base}:${oldPath}`,
+    `${revision ?? ''}:${path}`,
+    '--',
+  ];
+}
+
+/**
+ * Ask whether the file `path` of the working tree differs from the index's
+ * (`--quiet`, which ends git with status 1 when it does). A moved file's diff in
+ * the uncommitted changes is read from the index (`fileMoveDiffArgs`), which is
+ * the working tree's only while this prints nothing. The pathspec is `:(literal)`
+ * unless `literal` says git reads every pathspec so already.
+ */
+export function fileUnstagedArgs(top: string, path: string, literal: boolean): string[] {
+  return [
+    ...baseArgs(top),
+    ...CHANGED_FILE_CONFIGURATION,
+    'diff',
+    '--quiet',
+    '--',
+    literal ? path : `:(literal)${path}`,
+  ];
+}
+
+/**
  * The standard input that goes with `commitLogArgs(…, true)`: one name a line,
  * the stash bases on every branch and the selected names that are read under a
  * selection, in the order the command line would have given them.

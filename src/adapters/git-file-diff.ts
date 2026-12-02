@@ -18,7 +18,13 @@ import {
 import type { DiffPlace, FileDiffParser } from '../core/parse/index';
 import type { FileDiffQuery } from '../ports/index';
 
-import { diffPlaceArgs, fileDiffArgs, objectTypeArgs } from './git-commands';
+import {
+  diffPlaceArgs,
+  fileDiffArgs,
+  fileMoveDiffArgs,
+  fileUnstagedArgs,
+  objectTypeArgs,
+} from './git-commands';
 import { runGit } from './git-process';
 
 /**
@@ -27,8 +33,9 @@ import { runGit } from './git-process';
  * tree, none for a refused target; and where `GIT_LITERAL_PATHSPECS` is set, one
  * `git cat-file` more for each path and side of the diff (`holdsFolder`), because
  * then no pathspec can leave a folder's files out of a file's diff. A file moved into
- * a folder of its own name, or out of it, costs none: its pathspecs match every file
- * changed there, and `renameSectionFeed` keeps only the rename's section.
+ * a folder of its own name, or out of it, is read by no pathspec at all: `readMove`
+ * names its two sides (`fileMoveDiffArgs`), and costs one `git cat-file` more, whatever
+ * the setting, to find the old path no folder.
  *
  * Like `./git-details.ts` it holds no rule about what the output means: which
  * pair is read, how a path becomes a pathspec and what the patch says are
@@ -172,57 +179,64 @@ async function folderAmongSides(
   return outerPaths(paths).find((path) => found.has(path)) ?? null;
 }
 
-/** The bytes of `rename from `, which start the header line of a rename that says where it came from. */
-const LEAD = 12;
-
-const LINE_FEED = 0x0a;
-
-/**
- * What feeds `parser` from git's patch of a file moved into a folder of its own
- * name, or out of it. Both paths are read literally and a literal pathspec matches
- * every path below it, so the patch holds a section for each other file the commit
- * changed there, and none of them may be read as the rename's. Only the section whose
- * header says `rename from` is kept; the bytes of the others never reach the parser,
- * so they count toward neither its bound nor its memory: of each line only the first
- * `LEAD` bytes are held, until `diff ` or `rename from ` is told from the rest. The
- * kept section starts with a `diff ` line of the feed's own. No path is read: the
- * request has one rename, which no other section is.
- */
-export function renameSectionFeed(parser: FileDiffParser): (chunk: Uint8Array) => void {
-  let lead: Buffer | null = Buffer.alloc(0);
-  let kept = false;
-  return (chunk) => {
-    for (let at = 0; at < chunk.length;) {
-      const end = chunk.indexOf(LINE_FEED, at) + 1 || chunk.length;
-      let piece = chunk.subarray(at, end);
-      const ends = piece.at(-1) === LINE_FEED;
-      at = end;
-      if (lead !== null) {
-        const take = piece.subarray(0, LEAD - lead.length);
-        lead = Buffer.concat([lead, take]);
-        piece = piece.subarray(take.length);
-        if (lead.length === LEAD || ends) {
-          const start = lead.toString('latin1');
-          const renamed = start.startsWith('rename from ');
-          kept = renamed || (kept && !start.startsWith('diff '));
-          if (renamed) {
-            pushFileDiff(parser, Buffer.from('diff \n'));
-          }
-          pushKept(parser, kept, lead);
-          lead = null;
-        }
-      }
-      pushKept(parser, kept, piece);
-      lead = ends ? Buffer.alloc(0) : lead;
-    }
-  };
+/** The diff the parser has read, or a refusal when git printed no section. */
+function answerOf(parser: FileDiffParser, query: FileDiffQuery): Result<FileDiff> {
+  const diff = finishFileDiff(parser, query);
+  return diff === null
+    ? refused(`Git printed no change of \`${query.path}\` there.`)
+    : { ok: true, value: diff };
 }
 
-/** Feed `bytes` to `parser` when `kept`. */
-function pushKept(parser: FileDiffParser, kept: boolean, bytes: Uint8Array): void {
-  if (kept && bytes.length > 0) {
-    pushFileDiff(parser, bytes);
+/**
+ * The diff of a file moved into a folder of its own name, or out of it
+ * (E04-M02-FIX-08): the old path at `base` against the new path at `revision`, or in
+ * the index, each named as a file, so that no other file below the folder can be
+ * paired with either (`fileMoveDiffArgs`). Git prints nothing for two equal files,
+ * which is a move that changed no line, so the parser is given a section of its own
+ * first. A folder on the old side is refused: against it git would print a folder's
+ * diff. The uncommitted changes are read from the index, so a new file whose
+ * working-tree copy differs from it is refused too (`fileUnstagedArgs`). A pair git
+ * cannot read, because a side is missing or is not a file, ends with git's exit
+ * status, which is answered as a refusal.
+ */
+async function readMove(
+  executable: string,
+  place: DiffPlace,
+  base: string,
+  revision: string | null,
+  query: FileDiffQuery & { readonly oldPath: string },
+  literal: boolean,
+): Promise<Result<FileDiff>> {
+  if (await holdsFolder(executable, place.top, base, query.oldPath)) {
+    return refused(`\`${query.oldPath}\` is a folder on the old side of the diff.`);
   }
+  if (revision === null) {
+    const unstaged = await runGit({
+      executable,
+      args: fileUnstagedArgs(place.top, query.path, literal),
+    });
+    if (!unstaged.ok) {
+      return unstaged.kind === FailureKind.GitFailed && unstaged.exitCode === 1
+        ? refused(`\`${query.path}\` has changes that are not staged, which a move is not read with.`)
+        : unstaged;
+    }
+  }
+  const parser = createFileDiffParser();
+  pushFileDiff(parser, Buffer.from('diff \n'));
+  const outcome = await runGit({
+    executable,
+    args: fileMoveDiffArgs(place.top, base, revision, query.oldPath, query.path),
+    onOutput: (chunk) => {
+      pushFileDiff(parser, chunk);
+    },
+  });
+  if (!outcome.ok) {
+    const said = outcome.kind === FailureKind.GitFailed && outcome.exitCode !== undefined;
+    return said
+      ? refused(`Git could not read \`${query.oldPath}\` against \`${query.path}\`.`)
+      : outcome;
+  }
+  return answerOf(parser, query);
 }
 
 /** The diff `git diff` prints of the request's paths between the two sides of `place`. */
@@ -235,6 +249,17 @@ async function readPatch(
 ): Promise<Result<FileDiff>> {
   const literal = literalPathspecsOn(process.env['GIT_LITERAL_PATHSPECS']);
   const paths = query.oldPath === null ? [query.path] : [query.oldPath, query.path];
+  // A pair one of whose paths lies below the other: a file moved into a folder of its name, or out of it.
+  if (query.oldPath !== null && outerPaths(paths).length < paths.length) {
+    return readMove(
+      executable,
+      place,
+      base,
+      revision,
+      { ...query, oldPath: query.oldPath },
+      literal,
+    );
+  }
   if (literal) {
     const folder = await folderAmongSides(executable, place.top, [base, revision], paths);
     if (folder !== null) {
@@ -244,26 +269,14 @@ async function readPatch(
     }
   }
   const parser = createFileDiffParser();
-  // A pair one of whose paths lies below the other is a rename into or out of a folder.
-  const feed =
-    outerPaths(paths).length < paths.length
-      ? renameSectionFeed(parser)
-      : (chunk: Uint8Array): void => {
-          pushFileDiff(parser, chunk);
-        };
   const outcome = await runGit({
     executable,
     args: fileDiffArgs(place.top, base, revision, fileDiffPathspecs(paths, literal)),
-    onOutput: feed,
+    onOutput: (chunk) => {
+      pushFileDiff(parser, chunk);
+    },
   });
-  if (!outcome.ok) {
-    return outcome;
-  }
-  const diff = finishFileDiff(parser, query);
-  if (diff === null) {
-    return refused(`Git printed no change of \`${query.path}\` there.`);
-  }
-  return { ok: true, value: diff };
+  return outcome.ok ? answerOf(parser, query) : outcome;
 }
 
 /** The diff `query` asks for, read with the git at `executable`. */
