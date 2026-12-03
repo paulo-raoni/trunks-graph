@@ -27,6 +27,7 @@ async function showDiff(page: Page, subject = TWO_PEOPLE, file = 'renamed.txt'):
   await page.locator('.row', { hasText: subject }).locator('.row__subject').click();
   await expect(page.locator('.details__info')).not.toHaveText('Loading…');
   await page.locator('.details:not([hidden]) button[title="File List View"]').click();
+  await expect(page.locator('.files__row:not([hidden])').first()).toBeVisible();
   await page.locator('.files__row:not([hidden]) .files__name', { hasText: file }).first().click();
   await expect(page.locator('.diff__title')).toContainText(file);
   await expect(page.locator('.diff__row:not([hidden])').first()).toBeVisible();
