@@ -20,6 +20,9 @@ import { fixture, withOwnProfile } from './support/fixtures';
  * handlers `ipcMain` keeps, which is not a public part of Electron.
  */
 
+/** Two frames: when a change of the pane's rows has been drawn (as `changed-files.spec.ts` waits). */
+const FRAMES = 'new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)))';
+
 const TWO_PEOPLE = 'rename, delete, add and modify, by two people';
 
 /** Open the commit by two people in the list view of its files, and show a diff. */
@@ -28,10 +31,11 @@ async function showDiff(page: Page, subject = TWO_PEOPLE, file = 'renamed.txt'):
   await expect(page.locator('.details__info')).not.toHaveText('Loading…');
   await page.locator('.details:not([hidden]) button[title="File List View"]').click();
   await expect(page.locator('.files__row:not([hidden])').first()).toBeVisible();
-  // Wait for the row itself. In the runner a click timed out for thirty seconds on a name Playwright
+  // Two frames first, then the row itself. In the runner a click timed out for thirty seconds on a name Playwright
   // called not visible, which a sampler in the page saw visible; the cause is an inference, not
   // observed: the pool holds the tree's rows for a frame after the list view is chosen, and a click
   // resolved on one of them stays on an element the next frame hides.
+  await page.evaluate(FRAMES);
   const name = page.locator('.files__row:not([hidden]) .files__name', { hasText: file }).first();
   await expect(name).toBeVisible();
   await name.click();

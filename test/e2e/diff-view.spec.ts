@@ -15,6 +15,9 @@ import { fixture, withOwnProfile } from './support/fixtures';
  * number, the sign and the text).
  */
 
+/** Two frames: when a change of the pane's rows has been drawn (as `changed-files.spec.ts` waits). */
+const FRAMES = 'new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)))';
+
 const TWO_PEOPLE = 'rename, delete, add and modify, by two people';
 const OPEN = '.diff:not([hidden])';
 
@@ -63,10 +66,11 @@ async function openFiles(page: Page): Promise<void> {
 
 /** Click the file `path` in the files pane and wait until its diff is drawn. */
 async function clickFile(page: Page, path: string): Promise<void> {
-  // Wait for the row itself. In the runner a click timed out for thirty seconds on a name Playwright
+  // Two frames first, then the row itself. In the runner a click timed out for thirty seconds on a name Playwright
   // called not visible, which a sampler in the page saw visible; the cause is an inference, not
   // observed: the pool holds the tree's rows for a frame after the list view is chosen, and a click
   // resolved on one of them stays on an element the next frame hides.
+  await page.evaluate(FRAMES);
   const name = page.locator('.files__row:not([hidden]) .files__name', { hasText: path }).first();
   await expect(name).toBeVisible();
   await name.click();

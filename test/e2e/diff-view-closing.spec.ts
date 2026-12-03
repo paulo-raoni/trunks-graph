@@ -19,6 +19,9 @@ import { fixture, withOwnProfile } from './support/fixtures';
  * shows no diff.
  */
 
+/** Two frames: when a change of the pane's rows has been drawn (as `changed-files.spec.ts` waits). */
+const FRAMES = 'new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)))';
+
 const TWO_PEOPLE = 'rename, delete, add and modify, by two people';
 const MOVE_ON = 'move main on';
 const OPEN = '.diff:not([hidden])';
@@ -45,10 +48,9 @@ async function openFiles(page: Page, subject: string): Promise<void> {
 
 /** Click the first file of the pane and wait until the view is drawn. */
 async function showDiff(page: Page, file = ''): Promise<void> {
-  const row = page.locator('.files__row:not([hidden]) .files__name', { hasText: file });
-  // Waited for as in `clickFile` of `diff-view.spec.ts`, which says why.
-  await expect(row.first()).toBeVisible();
-  await row.first().click();
+  // Two frames first, as `clickFile` of `diff-view.spec.ts` says why.
+  await page.evaluate(FRAMES);
+  await page.locator('.files__row:not([hidden]) .files__name', { hasText: file }).first().click();
   await expect(page.locator(OPEN)).toHaveCount(1);
   await expect(page.locator('.details--docked')).toHaveCount(1);
 }
