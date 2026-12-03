@@ -327,6 +327,7 @@ test('the refusal of an edited move is shown in place of the body, with the pair
       await expect(row).toHaveAttribute('title', 'x/a.txt\nRenamed (x → x/a.txt)');
       await row.locator('.files__name').click();
       await expect(page.locator('.diff__title')).toHaveText('x → x/a.txt');
+      await expect(page.locator('.diff__message')).toBeVisible();
       await expect(page.locator('.diff__message')).toHaveText(
         '`x/a.txt` has changes that are not staged, which a move is not read with.',
       );
