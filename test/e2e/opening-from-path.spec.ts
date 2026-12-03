@@ -122,6 +122,14 @@ test('an open named on the command line shows the empty window, then its notice 
     await expect(page.locator(PATH)).toHaveText(slow, { timeout: HOOK_ENDS });
     await expect(page.locator(NOTICE)).toBeHidden();
     await expect(page.locator('.bar__open')).toBeEnabled();
+    // The reader records the first page's frame in an animation-frame callback after
+    // the last change, so a read made as the page appears can come first (a red of
+    // this case, measured in E04-M02-FIX-11): wait for a frame that names the path.
+    await expect
+      .poll(async () => (await reading(page)).frames.some((frame) => frame.path === slow), {
+        message: 'the reader recorded no frame that names the opened path',
+      })
+      .toBe(true);
     const { frames } = await reading(page);
     const drawn = frames.filter((frame) => frame.bar);
     const said = JSON.stringify(drawn);
