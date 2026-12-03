@@ -393,6 +393,7 @@ function connectBranches(shell: Shell, view: GraphTableView, session: Session): 
 function connectDetails(shell: Shell, view: GraphTableView, session: Session): void {
   connectKept(view, () => session.path, keeping.bind(null, shell));
   view.onFileAction((request) => window.gitGraphical.fileAction(request));
+  view.onFileDiff((request) => window.gitGraphical.fileDiff(request));
   view.onDetails((target, answer) => {
     run(
       shell,

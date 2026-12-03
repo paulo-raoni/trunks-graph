@@ -16,6 +16,10 @@ import {
   writeSizes,
 } from './details-panel';
 import type { DetailsListener, PanelState } from './details-panel';
+import { createDiffView } from './diff-body';
+import type { DiffListener, DiffView } from './diff-body';
+import { listenDiff } from './diff-open';
+import { watchPixelRatio } from './pixel-ratio';
 import {
   drawnRowCount,
   firstDrawnRow,
@@ -34,6 +38,7 @@ import { listenKeys } from './keys';
 import { rowViewAt } from './row-model';
 
 export type { DetailsListener } from './details-panel';
+export type { DiffListener } from './diff-body';
 
 /**
  * The virtualised table: a fixed pool of row elements over a spacer, and one
@@ -151,6 +156,11 @@ export interface GraphTableView extends ControlsView {
   readonly rereadUncommitted: () => void;
   /** Register what a file action of the files pane is done with (E04-M01-S10). */
   readonly onFileAction: (listener: ActionListener) => void;
+  /**
+   * Register what is called to read a file's diff when a person clicks the file in the
+   * files pane, and is handed the reply of (E04-M02-S05). With none set a click opens nothing.
+   */
+  readonly onFileDiff: (listener: DiffListener) => void;
   /** Add an option and its values to the files pane's options menu. */
   readonly addFileOptions: (group: OptionGroup) => void;
 }
@@ -165,6 +175,7 @@ interface TableParts {
   readonly canvas: HTMLCanvasElement;
   readonly context: CanvasRenderingContext2D;
   readonly area: DetailsArea;
+  readonly diff: DiffView;
 }
 
 /** Everything that changes: the details area's state, and the pool and the frame. */
@@ -237,12 +248,13 @@ function buildParts(root: HTMLElement): TableParts {
   const more = element('button', 'graph__more');
   const canvas = element('canvas', 'graph__canvas');
   const area = createDetailsArea();
+  const diff = createDiffView();
   more.type = 'button';
   more.textContent = LOAD_MORE_LABEL;
   more.hidden = true;
   spacer.append(area.root);
   scroll.append(buildHead(), spacer, more);
-  view.append(scroll, canvas, area.menu);
+  view.append(scroll, diff.root, canvas, area.menu);
   view.hidden = true;
   view.style.setProperty('--row-height', `${String(ROW_HEIGHT)}px`);
   root.replaceChildren(empty, view);
@@ -250,7 +262,7 @@ function buildParts(root: HTMLElement): TableParts {
   if (context === null) {
     throw new Error('This window has no 2D canvas context, so the graph cannot be drawn.');
   }
-  return { empty, view, scroll, spacer, more, canvas, context, area };
+  return { empty, view, scroll, spacer, more, canvas, context, area, diff };
 }
 
 /**
@@ -362,7 +374,7 @@ function clicked(parts: TableParts, state: TableState, event: MouseEvent): void 
 /** Show a page: size the spacer and the graph column, then ask for a frame. */
 function showPage(parts: TableParts, state: TableState, page: GraphPage): void {
   state.page = page;
-  keepDetails(state, page);
+  keepDetails(parts, state, page);
   parts.empty.hidden = true;
   parts.view.hidden = false;
   parts.view.style.setProperty(
@@ -371,25 +383,6 @@ function showPage(parts: TableParts, state: TableState, page: GraphPage): void {
   );
   parts.more.hidden = !page.hasMore;
   placeArea(parts, state);
-}
-
-/**
- * Repaint when the display's pixel ratio changes.
- *
- * A media query rather than a timer: the listener is registered once per
- * distinct ratio, fires when the window moves to a display that scales
- * differently or the user zooms, and wakes nothing in between. `once` is what
- * lets it re-arm against the new ratio instead of accumulating listeners.
- */
-function watchPixelRatio(schedule: () => void): void {
-  matchMedia(`(resolution: ${String(devicePixelRatio)}dppx)`).addEventListener(
-    'change',
-    () => {
-      watchPixelRatio(schedule);
-      schedule();
-    },
-    { once: true },
-  );
 }
 
 /** Register every listener of the view: each one asks for a frame or hands an intent on. */
@@ -403,6 +396,7 @@ function listen(parts: TableParts, state: TableState): void {
     closeDetails(parts, state);
   });
   listenKeys(parts, state);
+  listenDiff(parts, state);
   listenControls(parts, state);
   new ResizeObserver(state.schedule).observe(parts.view);
   watchPixelRatio(state.schedule);
@@ -447,6 +441,9 @@ function viewOf(parts: TableParts, state: TableState): GraphTableView {
     },
     onFileAction: (listener: ActionListener): void => {
       parts.area.pane.on.action = listener;
+    },
+    onFileDiff: (listener: DiffListener): void => {
+      parts.diff.on.diff = listener;
     },
     ...controlsOf(parts, state),
     addFileOptions: (group: OptionGroup): void => {

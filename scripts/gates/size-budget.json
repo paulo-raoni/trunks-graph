@@ -25,10 +25,11 @@
     "main.cjs": 13878,
     "preload.cjs": 2048,
     "repository.cjs": 48709,
-    "renderer.js": 48128,
+    "renderer.js": 53448,
     "index.html": 2048,
-    "renderer.css": 14336,
+    "renderer.css": 16875,
     "icon.png": 20480
   },
-  "total": 147348
+  "total": 155207,
+  "comment-e04-m02-s05": "TWO BUDGETS MOVED OUTWARD, renderer.js 48128 -> 53448 and renderer.css 14336 -> 16875, and the total by exactly their sum, 147348 -> 155207, argued here as the ratchet requires (AGENTS.md section 11). Measured by `npm run gates:size` on 2026-12-02 (production build; the command run in this lane's worktree at its head, and in a scratch copy of Base 89f7b03 made with git archive, which is not a worktree): renderer.js 46639 at Base and 51959 at head (+5320), renderer.css 14237 at Base and 16776 at head (+2539, the stylesheet is copied byte for byte). Each budget moved by the growth between the two and no more, the precedent of comment-e04-m02-s04 and comment-e04-m02-fix-08, so each bundle keeps the margin it had at Base (1489 and 99). The growth is the diff view of E04-M02-S05. Per module, bytesInOutput of the same production build at the two trees (scripts/build.js buildInto, read in a scratch script): renderer.js gains src/contracts/diff-rows.ts 1058, src/ui/diff-body.ts 3152, src/ui/diff-open.ts 491, src/contracts/file-diff.ts 22 (an import of two constants), src/ui/pixel-ratio.ts 128 (moved out of graph-table.ts to make room under the 300-line limit; graph-table.ts's own bytes net fell by 64 with the wiring it gained), and changes src/ui/details-panel.ts +345, src/ui/file-pane.ts +76, src/ui/keys.ts +41, src/ui/details-controls.ts +13, src/ui/graph-table.ts -64 and src/ui/renderer.ts +49. Made smaller first: the view is one element with a pool of rows, written by one function, and the request, the rows, the sentences and the title are four small pure functions that share their imports. main.cjs (13829), preload.cjs (1516) and index.html did not change; repository.cjs reads 48680 at head against 48677 at Base, +3 bytes inside its budget of 48709, which the lane did not cause: no file of src/adapters, src/app, src/core or src/preload differs from Base (git diff --stat 89f7b03 on those folders prints nothing), and a diff of the two minified bundles shows only renamed identifiers (the minifier names them by how often they are used, and src/contracts/index.ts has more exports)."
 }
