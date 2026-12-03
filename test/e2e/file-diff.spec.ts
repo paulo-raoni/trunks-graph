@@ -10,9 +10,9 @@ import { fixture, withOwnProfile } from './support/fixtures';
 
 /**
  * A file's diff asked for from the page, through the bridge, the main process's
- * check and the utility process (E04-M02-S04), on the `details` fixture. Nothing
- * of it is drawn yet (S05 draws it), so each reply is held whole as the page
- * receives it. The git processes the application starts are counted by git, as
+ * check and the utility process (E04-M02-S04), on the `details` fixture. The diff
+ * view draws these replies (E04-M02-S05, `diff-view.spec.ts`); here each reply is held
+ * whole as the page receives it. The git processes the application starts are counted by git, as
  * `budgets-git.spec.ts` counts them: `GIT_TRACE2_EVENT` in the application's
  * environment makes every git process it starts append a `start` event to a file.
  */
