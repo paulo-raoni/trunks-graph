@@ -163,3 +163,16 @@ live in `src/ui/diff-open.ts`; the element and its pool in `src/ui/diff-body.ts`
 and at head; the budgets moved by exactly that and the total by the sum (`comment-e04-m02-s05` of
 `scripts/gates/size-budget.json` has the per-module bytes). `repository.cjs` reads 3 bytes more (48 680 against 48 677)
 inside its budget: identifier renames of the minifier, no source of it differs from Base.
+
+## What the runner showed the end-to-end cases
+
+Continuous integration (Windows, `npm run gates:e2e`) failed this lane's cases on four heads, where the cases passed on
+the development machine. Measured on 2026-12-03 from the runner's own logs and from probes pushed to a branch of this
+lane (deleted since): in `diff-view.spec.ts`, `diff-view-over.spec.ts` and `diff-view-closing.spec.ts` the first click on a
+name below the first row, right after the list view was chosen, timed out after 30 seconds with Playwright's "element is
+not visible", on the same element that a sampler in the page, run every frame for four seconds, read as `visible`, with a
+box of 89 by 16 pixels, `checkVisibility()` true and the stage not inert (five runs, two to seven cases each). The
+window there is 1008 by 655 pixels. A click by the name's box instead landed on the row in seven of the eight cases and on
+nothing in one. What waits for the cause is not known. **Inference, not observed:** the files pane draws its rows one frame
+after a change and the click met rows of the view before. `changed-files.spec.ts` waits two frames for that, and the three
+cases now do too, before each click. Whether that is the cause is read from the run of the head that carries it.
