@@ -138,6 +138,15 @@ interface DiffLine {
 
 type DiffLineKind = "added" | "context" | "removed"
 
+interface DiffRow {
+    readonly kind: DiffLineKind | "hunk"
+    readonly newNumber: number | null
+    readonly oldNumber: number | null
+    readonly text: string
+}
+
+type DiffRowKind = import("./file-diff").DiffLineKind | "hunk"
+
 value FILE_DIFF_BYTE_LIMIT: 1048576
 
 value FILE_DIFF_LINE_LIMIT: 5000
@@ -409,11 +418,19 @@ value committerOf: (columns: CommitColumns, row: number) => Person
 
 value detailsTargetOf: (value: unknown) => DetailsTarget | null
 
+value diffNotesOf: (diff: FileDiff) => readonly string[]
+
+value diffRowsOf: (diff: FileDiff) => readonly DiffRow[]
+
+value diffTitleOf: (file: Pick<FileDiffRequest, "path" | "oldPath">) => string
+
 value draggedDivider: (pointer: number, left: number, width: number) => number
 
 value draggedHeight: (wanted: number, room: number) => number
 
 value fileActionRequestOf: (value: unknown) => FileActionRequest | null
+
+value fileDiffRequestFor: (target: DetailsTarget, file: Pick<FileRow, "path" | "oldPath" | "status">) => FileDiffRequest
 
 value fileDiffRequestOf: (value: unknown) => FileDiffRequest | null
 
@@ -446,6 +463,8 @@ value menuOf: (selection: BranchSelection) => BranchMenu
 value openingSelection: (kept: BranchSelection | null, showRemoteBranches: boolean | undefined) => BranchSelection
 
 value parentsOf: (columns: CommitColumns, row: number) => Uint32Array
+
+value placeInForce: (chosen: DetailsPlace, diffShown: boolean) => DetailsPlace
 
 value pressShowAll: (menu: BranchMenu, clicks: number, entries: readonly BranchEntry[]) => BranchMenu
 

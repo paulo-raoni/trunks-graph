@@ -222,3 +222,17 @@ export { FailureKind } from './result';
 export type { Failure, Result, Success } from './result';
 
 export type { WorkingTree } from './working-tree';
+
+/**
+ * What the diff view draws and decides (E04-M02-S05): the request a file's row makes,
+ * the rows and the sentences of a reply, the view's head, and the place the area is
+ * drawn in while a diff is shown.
+ */
+export {
+  diffNotesOf,
+  diffRowsOf,
+  diffTitleOf,
+  fileDiffRequestFor,
+  placeInForce,
+} from './diff-rows';
+export type { DiffRow, DiffRowKind } from './diff-rows';
