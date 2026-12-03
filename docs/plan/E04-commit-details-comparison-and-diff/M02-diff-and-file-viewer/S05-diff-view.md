@@ -112,9 +112,43 @@ Case `diff-view-cost.spec.ts`: the live row elements equal the pool's bound for 
 5 000 lines in 5 000 hunks (10 000 rows); a burst of 25 scroll events registered 1 frame and ran 1; idle for two seconds
 with a diff shown, and again with it closed, no frame. **Reading, not a verdict** (the span from the reply handed, a task,
 and two frames, in ms, five runs): 100 lines `25, 22, 19, 22, 32` and `39, 34, 22, 28, 23`; 10 000 rows `104, 96, 89, 98,
-67` and `123, 94, 86, 106, 97`. Taken on 2026-12-02 on a machine that was not measured free: **the load was not sampled
-by process identifier and start time as `AGENTS.md` §11 asks, so these readings are unqualified**; the lane adds no
-budget.
+67` and `123, 94, 86, 106, 97`. The first set was taken on 2026-12-02 with the load not sampled. The second set, `diff-view-cost.spec.ts` run alone on
+2026-12-02 from 22:59:03 to 22:59:23 (local time), is qualified: 100 lines `38, 37, 33, 33, 22`, 10 000 rows `113, 99, 88,
+75, 81`. The load was sampled every 2 to 3 seconds by a PowerShell script (`Win32_PerfFormattedData_PerfOS_Processor`
+for the whole machine), starting 70 seconds before the run. The run's own share was counted as the processor time of
+the processes whose command line holds the spec's name and of their descendants, each matched by process id and start
+time (within one second, because the two APIs round the start differently), and subtracted. The share of everything
+else was 54.0 % on average over the minute before the run (23 samples, the largest 100 %) and 77.1 % on average during it (6 samples,
+the largest 95.9 %). **The machine was not free by `AGENTS.md` §11's measure** (under 40 % on average and no sample over 75 %), so
+these readings are recorded and are not a verdict; the lane adds no budget. The sampler's own use is inside the "everything
+else" figure.
+
+## Stacking
+
+The view is at `z-index: 1`; the list's head and the Branches list are at 2, the opening notice at 3 and the files menu at
+10. Probes, each one run of the stacking cases against a rebuilt application on 2026-12-02: the view at 2 and at 4 turns
+`the list head is under the view and the Branches list over it` red and leaves the two cases of `diff-view-over.spec.ts`
+green; the view at 11 turns the options-menu case and the Branches case red; the notice's own `z-index` set to -1 turns the
+opening-notice case red. **The view at 4 does not turn the opening-notice case red**, measured: the reason is an inference, not measured: the
+stage is likely a stacking context of its own, in which case the view's number does not reach the notice. The
+files menu of a file's row never reaches the view: measured on 2026-12-02 in a window held at its least height (355 pixels of
+page, with the panel dragged to its least), that menu is 73 pixels tall and starts at 278 where the view ends at 235, so a
+view above 10 would show nothing there. The options menu is the same element and does reach it, and its case holds that it does
+(the menu's top above the view's foot) before it holds each line's hit.
+
+## What was looked at, and what was seen
+
+The built application on a repository the review made of three files in one commit, 2026-12-02, in the light and in the dark
+scheme, screenshots taken outside the worktree and deleted. A truncated diff (7 000 added lines in one file): the head, a
+note saying the diff stops at 5 000 lines or 1 048 576 bytes, one hunk row `@@ -0,0 +1,5000 @@` and the rows under it; the
+note is a line of its own above the hunk and is not coloured as a row. A line of 3 400 characters among two short ones: it is
+cut at the window's edge and scrolls to the right under a horizontal scrollbar, the added tint covering the visible width of
+every row. A file with tabs, a Japanese line and a column of tab-separated words: each tab is four columns, the Japanese
+line is two columns a character and stays one row. The light scheme was drawn from a diff with its rows, not from the
+loading state, and its added rows read as a pale green over white. Nothing was changed after seeing them. Not looked at:
+the failure's message as a person meets it (only held by text and visibility in `diff-view-closing.spec.ts`), the view
+with the panel docked and a truncated diff, and the scrolled-right end of the long line (measured above, not looked at in
+this pass).
 
 ## Making room under the line limit
 
