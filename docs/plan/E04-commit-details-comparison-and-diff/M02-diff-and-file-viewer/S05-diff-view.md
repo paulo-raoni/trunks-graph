@@ -173,6 +173,6 @@ name below the first row, right after the list view was chosen, timed out after 
 not visible", on the same element that a sampler in the page, run every frame for four seconds, read as `visible`, with a
 box of 89 by 16 pixels, `checkVisibility()` true and the stage not inert (five runs, two to seven cases each). The
 window there is 1008 by 655 pixels. A click by the name's box instead landed on the row in seven of the eight cases and on
-nothing in one. What waits for the cause is not known. **Inference, not observed:** the files pane draws its rows one frame
+nothing in one. The cause was not found by those probes. **Inference, not observed:** the files pane draws its rows one frame
 after a change and the click met rows of the view before. `changed-files.spec.ts` waits two frames for that, and the three
 cases now do too, before each click. Whether that is the cause is read from the run of the head that carries it.
