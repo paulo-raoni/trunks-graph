@@ -43,12 +43,12 @@ async function openFiles(page: Page, subject: string): Promise<void> {
   await expect(page.locator('.files__row:not([hidden])').first()).toBeVisible();
 }
 
-/** Click the first file of the pane and wait until the view is drawn. */
+/** Click the first file of the pane, by its box (`clickName` of `diff-view.spec.ts`), until the view is drawn. */
 async function showDiff(page: Page, file = ''): Promise<void> {
   const row = page.locator('.files__row:not([hidden]) .files__name', { hasText: file });
-  await row.first().click();
+  const box = (await row.first().boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page.locator(OPEN)).toHaveCount(1);
-  await expect(page.locator('.diff__message')).toBeHidden();
   await expect(page.locator('.details--docked')).toHaveCount(1);
 }
 

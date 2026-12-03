@@ -1,7 +1,23 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { fixture, withOwnProfile } from './support/fixtures';
+
+/**
+ * Click the middle of a row's name with the real pointer. Playwright's own click
+ * waited thirty seconds in the continuous-integration runner for a name it called
+ * not visible (a row below the first, the first click after the list view was
+ * chosen), though the name had a box, was `visible` to the style and
+ * `checkVisibility()`, and was in the pane: measured from the page there, five
+ * runs on 2026-12-03. The pointer goes to the box, so the click is held to land
+ * on the row by what the case asserts after it.
+ */
+async function clickName(page: Page, name: Locator): Promise<void> {
+  await expect.poll(async () => (await name.boundingBox())?.width ?? 0).toBeGreaterThan(0);
+  const box = await name.boundingBox();
+  if (box === null) throw new Error('the name has no box');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
 
 /**
  * The diff view (E04-M02-S05), on the `details` fixture and with replies built by
@@ -63,7 +79,10 @@ async function openFiles(page: Page): Promise<void> {
 
 /** Click the file `path` in the files pane and wait until its diff is drawn. */
 async function clickFile(page: Page, path: string): Promise<void> {
-  await page.locator('.files__row:not([hidden]) .files__name', { hasText: path }).first().click();
+  await clickName(
+    page,
+    page.locator('.files__row:not([hidden]) .files__name', { hasText: path }).first(),
+  );
   await expect(page.locator('.diff__title')).toContainText(path);
   await expect(page.locator('.diff__message')).toBeHidden();
 }
