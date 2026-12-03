@@ -3,6 +3,7 @@ import {
   draggedDivider,
   draggedHeight,
   heightRoom,
+  placeInForce,
 } from '../contracts/index';
 import type {
   DetailsLayout,
@@ -46,13 +47,17 @@ interface Start {
   readonly divider: number;
 }
 
-/** The height a pointer at `clientY` gives: the edge is the foot inline and the top docked. */
+/**
+ * The height a pointer at `clientY` gives: the edge is the foot inline and the top docked,
+ * by the place in force (`placeInForce`), which a diff shown makes docked.
+ */
 function heightAt(parts: PanelParts, state: PanelState, start: Start, clientY: number): number {
   const delta = clientY - start.pointer;
-  const inline = state.place === 'inline';
+  const place = placeInForce(state.place, state.diffShown);
+  const inline = place === 'inline';
   const available = inline ? parts.canvas.clientHeight : parts.view.clientHeight;
   const wanted = start.height + (inline ? delta : -delta);
-  const room = heightRoom(state.place, available, ROW_HEIGHT);
+  const room = heightRoom(place, available, ROW_HEIGHT);
   // The kept height can be above the room (kept inline, shown docked, where the stylesheet
   // shows no more than the room). A drag that does not shorten it never lowers it.
   return draggedHeight(wanted, wanted >= start.height ? Math.max(room, start.height) : room);

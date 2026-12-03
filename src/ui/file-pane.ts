@@ -52,6 +52,10 @@ export interface PaneListeners {
   view: ((view: FileView) => void) | null;
   /** The three options, after the menu changed one. */
   settings: ((settings: Settings) => void) | null;
+  /** A file's row was clicked outside its action buttons (E04-M02-S05), with what it was listed in. */
+  file: ((file: FileRow, target: DetailsTarget) => void) | null;
+  /** The files were replaced or cleared: whatever was shown for the old ones may no longer be theirs. */
+  reset: (() => void) | null;
 }
 
 /** What the area builds the pane's surroundings from, and drives it with. */
@@ -210,6 +214,8 @@ function clicked(parts: Parts, state: State, event: MouseEvent): void {
     rebuild(parts, state);
   } else if (button instanceof HTMLElement) {
     perform(parts, state, button.dataset['action'] as FileAction, row);
+  } else if (state.target !== null) {
+    state.on.file?.(row, state.target);
   }
 }
 
@@ -304,7 +310,7 @@ function initialState(): State {
     pool: [],
     slotRows: new Int32Array(0),
     frame: null,
-    on: { action: null, view: null, settings: null },
+    on: { action: null, view: null, settings: null, file: null, reset: null },
     groups: [],
   };
 }
@@ -328,6 +334,7 @@ export function createFilePane(): FilePane {
     state.files = files;
     state.target = target;
     restart(parts, state);
+    state.on.reset?.();
   };
   return {
     root: parts.root,
