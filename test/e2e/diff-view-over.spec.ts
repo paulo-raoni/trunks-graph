@@ -1,24 +1,8 @@
 import { expect, test } from '@playwright/test';
-import type { ElectronApplication, Locator, Page } from '@playwright/test';
+import type { ElectronApplication, Page } from '@playwright/test';
 
 import { CHANNELS } from '../../src/contracts/index';
 import { fixture, withOwnProfile } from './support/fixtures';
-
-/**
- * Click the middle of a row's name with the real pointer. Playwright's own click
- * waited thirty seconds in the continuous-integration runner for a name it called
- * not visible (a row below the first, the first click after the list view was
- * chosen), though the name had a box, was `visible` to the style and
- * `checkVisibility()`, and was in the pane: measured from the page there, five
- * runs on 2026-12-03. The pointer goes to the box, so the click is held to land
- * on the row by what the case asserts after it.
- */
-async function clickName(page: Page, name: Locator): Promise<void> {
-  await expect.poll(async () => (await name.boundingBox())?.width ?? 0).toBeGreaterThan(0);
-  const box = await name.boundingBox();
-  if (box === null) throw new Error('the name has no box');
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-}
 
 /**
  * What lies over the diff view (E04-M02-S05): the notice of a repository opening, a veil at
@@ -44,10 +28,13 @@ async function showDiff(page: Page, subject = TWO_PEOPLE, file = 'renamed.txt'):
   await expect(page.locator('.details__info')).not.toHaveText('Loading…');
   await page.locator('.details:not([hidden]) button[title="File List View"]').click();
   await expect(page.locator('.files__row:not([hidden])').first()).toBeVisible();
-  await clickName(
-    page,
-    page.locator('.files__row:not([hidden]) .files__name', { hasText: file }).first(),
-  );
+  // Wait for the row itself. In the runner a click timed out for thirty seconds on a name Playwright
+  // called not visible, which a sampler in the page saw visible; the cause is an inference, not
+  // observed: the pool holds the tree's rows for a frame after the list view is chosen, and a click
+  // resolved on one of them stays on an element the next frame hides.
+  const name = page.locator('.files__row:not([hidden]) .files__name', { hasText: file }).first();
+  await expect(name).toBeVisible();
+  await name.click();
   await expect(page.locator('.diff__title')).toContainText(file);
   await expect(page.locator('.diff__row:not([hidden])').first()).toBeVisible();
 }
