@@ -44,7 +44,7 @@ async function openFiles(page: Page, subject: string): Promise<void> {
 }
 
 /** Click the first file of the pane and wait until the view is drawn. */
-async function showDiff(page: Page, file?: string): Promise<void> {
+async function showDiff(page: Page, file = ''): Promise<void> {
   const row = page.locator('.files__row:not([hidden]) .files__name', { hasText: file });
   await row.first().click();
   await expect(page.locator(OPEN)).toHaveCount(1);
