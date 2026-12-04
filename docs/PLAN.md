@@ -808,6 +808,221 @@ Sentences, test hygiene and process:
     in place of the sign, as E04-M02's review round 01 read).
     This replaces the owner's first answer of 2026-11-25, which named Paulo Raoni in all three.
 
+E04-M02's first wave (S01 to S03) took these items; its slice documents and review rounds 01 to 05 record the work, read
+for this list by the orchestrator on 2026-12-04. Repaired: items 7 to 11, 13, 15, 16, 19 and 24 to 29, and 32. Closed
+without a repair: 6 (no record names the case), 18 (measured, changed nothing, as its task said) and 31 (closed in
+E04-M02's `MILESTONE.md`). Partly repaired, with what stands carried in the next section: 5, 12, 14, 17 and 20. Moved
+to E01-M02: 1. Still standing: 2, 3, 4, 21, 22, 23 and 30.
+
+### Carried past E04-M02 from its reviews
+
+Classed as **carried** under `AGENTS.md` §7 by E04-M02's review rounds 01 to 13; round 13, the final review of the
+whole sequence (at `55dea37`), listed the 65 still open. Each is an item of the next milestone the owner approves.
+Numbers are E04-M02's own (C-01 and up), not those of the lists above. The review files are deleted at promotion (§4),
+so each line keeps the finding's substance, in the state the latest round that re-read it left it.
+
+The first item, before any other:
+
+1. (C-64) Make the poll of `test/e2e/opening-from-path.spec.ts` (`processesNaming('git.exe', slow)`, line 121) print,
+   when it fails, every `git.exe` and `sh.exe` command line it saw and how long each `processesNaming` call took. The
+   poll read 0 for its whole 10 000 ms twice in at least 167 runner runs on an unchanged product (run 47050824579 at
+   `fd6ac83`, and attempt 1 of run 47329450332 at S11's lane head), and was never reproduced, FIX-11's 120 iterations
+   on the runner among them. A gate red on an unchanged product blocks by the letter of §7; rounds 10 and 13 carried it
+   because no repair can be watched failing without a cause, and the notice the case guards was seen in the failed run
+   before the poll. One red in 159 runs did not exclude a rate of about 3 % (round 10's Poisson bound).
+
+Gates, measurements and the machine:
+
+2. (C-01) The start budget's "painted" is the page's first paint and leaves out Chromium's presentation, while
+   ADR-0002 decision 6 is about time to pixels. The presentation added a median of 75 to 218.5 ms a reading at Base
+   across rounds 01 to 04, and no verdict holds it: that is how S01's 300 ms later first frame (round 01's B-02) and
+   FIX-02's frame reader's blind spot (B-03) stayed green. Whether the budget includes presentation is a question of the
+   budget's definition and its ratchet.
+3. (C-20) The absolute wall-clock limits: every reading of both trees failed some absolute limit in rounds 01 to 05, one
+   free reading (of Base, round 03) met all but the scrolled case's, and since round 06 the budgets ran only in
+   continuous integration. Continues E07-M01's C-07 and C-13 (items 2 and 4 above), held for a free or reference
+   machine.
+4. (C-46) The two cold-start budget cases are unmeasured on the runner: in every review run from round 06 to 13 every
+   reading of both trees ended at `budgets-start.spec.ts:120` (`paintedAt` against Chromium's first paint).
+5. (C-47) The second series and `timeout-minutes` of `cancel-memory` are untried on a runner. `memory`'s second series
+   ran once (round 09's run, 2 h 17 min, inside its limit).
+6. (C-42) A figure printed in whole milliseconds has a margin under one unit: `open-answering`'s worst round trip read
+   1 in every Base reading (spread 0, margin 0.05), so a head median of 2 reads red and only the second series stands
+   between it and a red job. `memory`'s four idle counts are the same shape, where that is the intent. A measurement
+   worth taking.
+7. (C-27) The paired memory verdict sits near the owner's 5 MiB allowance for the opening notice (TASK-S01, 2026-11-26):
+   red by 4.60 MiB in round 02, green by 3.51 in round 03, red by 3.51 against a spread of 3.31 in round 04 (accepted
+   under the ruling, with the series without the notice green), green by 2.23 in round 05, the head better in round 06.
+   For the owner's eye.
+8. (C-63) `memory`'s idle processor time read the head above Base in both series of round 09 (medians 0.068 against
+   0.031, then 0.063 against 0.052 per cent of one core) and has since read either way (rounds 10 to 13: below, above,
+   below, below at 0.057 against 0.083). That S05 costs anything idle is not established; its idle counts are 0 in both
+   trees. Read it again at the next reviewed commit.
+9. (C-12) S03 planted the memory case's six regressions together, so no verdict's red is shown to come from its own
+   plant (S03's slice document says so).
+10. (C-17) The cancel-memory case holds mebibytes, not states: a leak of one first page per cancel is under what it can
+    see (S01's measurement). Its bound held in every head reading of rounds 01 to 05.
+11. (C-39) The end-to-end gate went red twice at round 05's reviewed commit under another project's mutation run: five
+    cases, a different set each run, each a timeout; each passed in four alternating runs of its file within the hour.
+    `AGENTS.md` §11's free-machine rule covers the budgets alone, and these timeouts are wall-clock too. For the owner's
+    eye, beside C-13.
+12. (C-56) The cause of the runner's "element is not visible" on S05's cases was not found. Three lane heads of one
+    product failed 7, 1 and 2 of them, each a first click on a file's name; after a two-frame wait before each click
+    they passed in every run read since. The cause offered (the rows drawn a frame after the list view is chosen) is an
+    inference. Find it on the runner.
+13. (C-28) The frame reader's cases read only the window's third document: every launch reloads twice before reading.
+    The cold first document is held only by FIX-02's nine scripted launches. Read the first document, or measure that it
+    cannot differ.
+14. (C-29) `watchedWindow` does not check, after its second reload, that the reader ran before the renderer; a reader
+    that ran after it would read frames from mid-way. One assertion (`beforeRenderer`).
+15. (C-58) The case that holds each file's notes reads them as text (`wordsOf` reads `.diff__note` by `textContent`):
+    with every note hidden, *a click on a changed file draws its diff* stayed green (round 09's M3).
+16. (C-59) `showDiff` of `diff-view-closing.spec.ts` dropped its assertion that `.diff__message` is hidden, to stay
+    under the 300-line limit: the closing cases no longer hold that a diff was drawn rather than a failure.
+17. (C-71) The untracked file's flush is held by no test: with `converter.end()` removed from
+    `src/adapters/untracked-file.ts` every suite stays green, and an untracked file ending in half a character loses its
+    last line (round 12, by a transient case). Add the case (an untracked `shift_jis` file ending in a lead byte) beside
+    the cut-file case of `git-file-encoding.spec.ts`, which reads `'at-revision'` only.
+18. (C-09) The signal half of `endTree`'s guard has no case: with the guard reduced to `child.exitCode === null`, all
+    19 cases of `git-process-ending.spec.ts` and `git-process.spec.ts` passed (round 01's M2).
+19. (C-10) The end-to-end exit handler's stopping of processes is not exercised: with `launchedOn` made a no-op,
+    `profile-cleanup.spec.ts` stayed green (round 01's M4). Its removal of folders is exercised.
+20. (C-11) Leftover `git-graphical-standalone-*` folders in `%TEMP%` (49 counted in round 05; whose they are is not
+    known). No review run left one. Two gaps, neither shown to leak: the `-empty-` repository of the cold-start case is
+    removed in the case's `finally`, which a case that runs out never reaches, and is not registered with the exit
+    handler; and C-10.
+21. (C-18) `stopTree` of `test/e2e/support/profile.ts` runs `taskkill` by bare name, found on `PATH`, the gap S01
+    closed in the product.
+22. (C-25) A comment line of `resources/installer.nsh` ending in `\` is not read by the include check. Today the build
+    catches it: electron-builder 26.18.0 runs `makensis` with `-WX`, NSIS warns (6050), and `gates:packaging` is red.
+    The protection rests on the packager's default (`nsis.warningsAsErrors` unset).
+23. (C-08) No gate reads the uninstall entry's `Publisher`, nor the executables' `FileDescription` and
+    `OriginalFilename`. Round 01 read the application's `FileDescription` as `Trunks Graph`, its `OriginalFilename`
+    empty, and the installer's `FileDescription` as `package.json`'s description.
+24. (C-48) `budgets-paired/`, the paired script's output folder in the head tree, is not gitignored
+    (`git check-ignore -v budgets-paired/x.txt` exits 1, last checked at `f73d43f`).
+25. (C-55) A lane worktree whose `node_modules` is not a plain install cannot run `gates:quick`: FIX-10's audit records
+    `gates:boundaries` red with 47 violations at Base too, where a plain `npm ci` at the same commit is green (that the
+    install caused it is round 08's inference). Rounds 12 and 13 met npm's install-script policy leaving Electron's
+    binary uninstalled and copied it from the primary checkout. Joins E07-M01's C-34 (item 12 above). For the
+    orchestrator.
+26. (C-40) The pathspec exclusion is not measured on git 2.25, the floor: `git-floor.spec.ts` holds only that `glob`
+    and `exclude` are documented by then, and no git older than 2.53.0 is installed on the development machine.
+27. (C-52) The Branches box's 320-pixel cap is untried: the case's widest entry gives 162, and its roomy layout is made
+    by hiding the path, not the layout a person sees.
+28. An experiment the owner approved on 2026-11-28 for the milestone after E04-M02: run the end-to-end windows on a separate Windows virtual
+    desktop, so they neither cover the person's screen nor take the keyboard's focus. E04-M02-S08 sought the same and
+    was dropped on 2026-11-26 because moving the windows risked the frame and pixel cases (a minimised window is not
+    painted by Chromium). The experiment first measures whether every frame and pixel case reads the same there;
+    that a window on another virtual desktop is painted is not yet measured.
+
+The product:
+
+29. (C-61) A moved file edited after it was staged is refused (C-49, accepted by the owner on 2026-12-02), and the
+    diff view shows the refusal in the adapter's words: `` `x/a.txt` has changes that are not staged, which a move is
+    not read with. ``, with nothing that says what a person can do. **The owner ruled on 2026-12-03 that the message
+    must say what to do**, for instance stage the edit, which the refusal implies: improve it in the next milestone.
+30. (C-75) Opening the external diff tool on the checked-out commit lets an edit made in the tool to the right-hand file
+    reach the working file: round 13 reproduced it with git 2.56.0.windows.4 and `--no-symlinks` (after the tool exited
+    the file held the edit and `git status` showed it modified). It is git's own behaviour, the same for the command
+    typed by hand. The application starts the tool from a read-only view, and a person may not expect the working
+    folder to change. **The owner ruled on 2026-12-04 that the interface says it**: when the tool opens the
+    checked-out commit, a short warning tells the person that an edit to its right-hand side reaches the working file.
+31. (C-31) The file-diff read trusts the request to name a file the list holds: through the adapter, `.git/config`
+    asked as an untracked file answered the repository's configuration line by line, and a configuration can hold a
+    remote's credentials. The page never asks for it, so no person meets it; it is the bridge's exposure to a page that
+    misbehaves. **For the owner's eye:** refuse a path under `.git`, or confirm an untracked path against the status.
+32. (C-02, C-03) The uninstaller's copy, `Un_A.exe` (about 159 kB) in a `~nsu…tmp` folder of `%TEMP%`, stays after
+    an uninstall. NSIS registers it for deletion at the next restart only for an elevated uninstall: round 01 ran one
+    with a deny-only Administrators token and nothing was registered. That *Settings > Apps* starts it without those
+    rights is an inference. S02 left the file on a decision made in conversation, not in its task file. **For the
+    owner:** keep the file, or remove it with a helper process that outlives the uninstaller.
+33. (C-04) S02's uninstalls left entries in `PendingFileRenameOperations` under HKLM (94 strings in round 02, six naming
+    `Un_A.exe` or its folder); they name files that no longer exist and go at the next restart. Left as found.
+34. (C-32) An untracked file the user may not read is answered as `GitFailed` with an `EPERM` message that names an
+    absolute path, by the utility process's catch-all (`handle` in `src/app/repository-host.ts`); git did not fail
+    (round 04's first context measured it). With `stopped()` and the renderer's `run`, this is what is left of E07-M01's
+    C-03 (item 14 above); a failure kind for the application itself is open for the owner.
+35. (C-33) A binary untracked file past the byte bound is answered `truncated: true` (2 000 000 bytes with a NUL at
+    byte 10); a committed binary file never is. The view has to know which of the two flags to show.
+36. (C-30) `literalPathspecsOn` is not git's rule for every value: git 2.56.0 reads `GIT_LITERAL_PATHSPECS` of `1k`,
+    `1K` and `2m` as true and `0k` as false, the mirror false for all four. Under those values every tracked read is
+    refused, never answered with another file's lines. The sentences were corrected by FIX-06; the code is carried.
+37. (C-34) `GIT_DIFF_OPTS` is not overridden: with `--unified=10` set there the context is ten lines whatever `-U3`
+    asks (S04's measurement, held by its case). Clearing it needs `runGit`'s environment.
+38. (C-37) `fileDiffPathspecs` does not escape `\`: measured on Linux, a file `a\b` replaced by a folder is answered
+    with the folder's file merged in. No person meets it while `isRelativeFilePath` refuses a path holding `\`.
+39. (C-45) At a 1 024-pixel window the bar leaves the Branches picker its 80-pixel floor, so the box cannot follow its
+    entries there (the S10 slice document's table; not re-measured by a review).
+40. (C-76) Git's early exits from the external diff tool are not shown: the application says nothing when
+    `difftool.<name>.cmd` is not set, or when a path cannot be laid out (`question?.txt` on Windows), and in the second
+    case git leaves a `git-difftool.*` folder in the temporary directory (S11's slice document; not retaken by a
+    review). Decide whether to read git's first second of standard error.
+41. (C-16) `repository:startup` is answered by the main process and asked by nothing in the application; only a probe
+    in `test/e2e/open-repository.spec.ts` calls it. Remove it.
+42. (C-51) The nested-pair branch of `fileDiffPathspecs` (`src/core/parse/file-diff.ts`) is reached by no caller of the
+    product since FIX-08, only by its unit tests, and stays in the mutated scope.
+
+Sentences, test hygiene and process:
+
+43. (C-62) Sentences of S05's slice document its own diff contradicts: *Stacking* puts the list's head at 2 (it is at
+    1, `renderer.css`); *Where the view sits* says the opening notice and the files menu were not run against the view
+    (the *Stacking* section and `diff-view-over.spec.ts` ran them); *What was looked at* says "a repository the review
+    made" (the lane made it); and "failed this lane's cases on four heads" (three lane heads did).
+44. (C-41) Two sentences of S09's slice document: "the second series costs about 3 min 30 s of a job" is one case's
+    difference (`start-load`); for `memory` a second series is about another series of readings (an inference from
+    the same table). And it still calls run 46563992830's head reading of 852 "a defect of the gate, raised and not
+    repaired", which `9e2fd1c`'s amendment reads as unmeasured.
+45. (C-70) Sentences of S07 that claim more than holds them: `S07-file-encoding.md` line 77 gives the byte-order mark to
+    the end-to-end suite (only `src/adapters/git-file-encoding.spec.ts` holds it); `src/adapters/text-encoding.spec.ts`
+    lines 9 to 12 and `test/e2e/diff-view-encoding.spec.ts` line 22 give that suite more than its two encodings,
+    `windows-1252` and `shift_jis`, show.
+46. (C-69, C-72, C-77) Sentences made false by later slices outside their boundaries: `src/app/repository-protocol.ts`
+    line 98, "One file's changes" (the arm also carries a file's text and its diff with the working file);
+    `S04-reading-a-files-diff.md` line 26, "the request's four fields"; `src/ui/renderer.ts` lines 43 and 44 (the reply
+    now carries the encoding too); `S06-file-at-revision.md` line 53, "five fields" (six), and lines 132 to 134 on
+    `fileEntries` (a commit's menu now ends with a third group, and the call is in `file-context.ts`); and
+    `S05-diff-view.md` lines 134 to 136 with `test/e2e/diff-view-over.spec.ts` lines 13 to 17, "a menu of a file's row
+    is 73 pixels tall" and never reaches the view: round 11 measured a modified file's menu of six entries at 136
+    pixels. That it reaches the view at the least height is an inference; where it would, the menu takes every hit.
+47. (C-53) Three lines FIX-10 wrote in the S04 slice document outside a table are over 120 characters (lines 170, 227
+    and 228: 141, 133 and 123), which its audit said were not.
+48. (C-54) `objectTypeArgs`'s comment (`src/adapters/git-commands.ts`) says it is used only where every pathspec is
+    literal, but `readMove` calls it through `holdsFolder` for every move pair under every setting.
+49. (C-43) `AGENTS.md` §11 lets the reviewer mutate "on a pushed probe branch of the review"; §2 forbids the reviewer
+    to commit or push. Every round of this milestone mutated locally. For the orchestrator, as a documentation merge after promotion
+    (§8 item 6 admits no other `AGENTS.md` change in the promotion).
+50. (C-50, C-65) Three more fix lanes replaced unpushed commits of their own without a task section allowing it:
+    FIX-08 (`46c2f5c` reworded as `bbc8a97`, same tree), FIX-09 (its first commit amended twice, by its audit) and
+    FIX-11 (`7a89ccc`, a 75-character subject, replaced by `6a916bf`, same tree and parent). Each audit said so. Joins
+    owner decision 7 and item 30 above.
+51. (C-57) S05's executor pushed its five probes to one branch, `…--probe-1`, the last four with `-f`, where §2 has each
+    probe pushed under its own `--probe-<n>` and allows a force-push only of the lane branch. The branch was deleted;
+    FIX-11's task forbade it in words.
+52. (C-78) S11's lane was merged on `gh run rerun --failed` of a red end-to-end job (C-64's shape) with no code change.
+    §2 lists no rerun among the executor's actions, and §7 makes a red run a finding. The audit reported the red.
+53. (C-68) S06 was marked `COMPLETE` and merged without the evidence its task asked of continuous integration (the
+    mutation score and survivors, each budgets case's paired verdict): GitHub's log endpoints answered 502 to its
+    executor, and its audit says paired verdicts are "below", where none is. The evidence existed and was green (round
+    11 read it from run 47241264832). For the orchestrator, against §4's ruling of 2026-10-27.
+54. (C-73) S11 changed `src/ports/index.ts`, outside its **May touch**, for one type re-export it did not need, and its
+    audit lists the path as inside the boundary.
+55. (C-74) S11 built `--no-symlinks`, which its task's command line did not name, rather than raising it (§6 step 3);
+    measured, argued and held by a case, and the product needs it. A task's command line is to be run on the runner's
+    git before the task is written.
+56. (C-19, C-60, C-67) `npm run gates:quick` was not green as one run at the lane's head in S02, S05 and FIX-11; each
+    audit said so, and continuous integration ran every gate green at each head. FIX-11's red was
+    `changed-files.spec.ts:119` timing out at 1.0 min on a loaded machine, then passing alone in 43.7 s.
+57. (C-13) S03's paired series ran beside its own full gate run and S01's series, and two contexts shared one scratch
+    folder. A paired series tolerates load both arms meet; no reading is shown wrong.
+58. (C-14) `bb7ee58`'s body says "eight of ten completed" launches (ten were read), a 4 MiB bound (5) and opens
+    "cancelled while git reads" (after the read). Corrected by `28141b7`, `21fa19b` and the case's comment; a merged
+    body is not rewritten.
+59. (C-38) FIX-06's audit says `2297e61`'s body was rewrapped; its replacement's message is byte-identical. Not
+    committed.
+60. (C-66) FIX-11's audit gives playwright's `expect` timeout as 5 s; `playwright.config.js` sets 10 000 ms. Its
+    conclusion holds the more. Not committed.
+
 ### What shapes the plan rather than the code
 
 - **`MILESTONE.md` lists the full gate set for every milestone**, so the reviewer runs the same gates at
