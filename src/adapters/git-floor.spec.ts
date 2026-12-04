@@ -8,6 +8,9 @@ import { fileDiffPathspecs } from '../core/parse/index';
 import {
   commitDetailsArgs,
   diffPlaceArgs,
+  diffToolArgs,
+  directoryDiffArgs,
+  directoryDiffCheckArgs,
   fileAtRevisionArgs,
   fileDiffArgs,
   fileMoveDiffArgs,
@@ -79,6 +82,14 @@ const FIRST_DOCUMENTED: ReadonlyMap<string, readonly [number, number]> = new Map
   ['-t', [1, 6]],
   // Read by E04-M02-FIX-08 the same way; its slice document has the table.
   ['--quiet', [1, 6]],
+  // Read by E04-M02-S11 the same way, 2026-12-04, with `gh api` on Documentation/ of git/git at each `vX.Y.0`
+  // tag; its slice document has the table. `git-difftool.txt` first exists at v1.6.3, where `--no-prompt` and
+  // `--tool=<tool>` are named; `--dir-diff` is named at v1.7.11 and not at v1.7.10; `--get-regexp` of
+  // `git-config.txt` is present at v1.6.0, the oldest tag read.
+  ['--get-regexp', [1, 6]],
+  ['--no-prompt', [1, 6]],
+  ['--tool', [1, 6]],
+  ['--dir-diff', [1, 7]],
 ]);
 
 /** The requirement `docs/SETUP.md` states. */
@@ -98,6 +109,9 @@ function optionsOf(args: readonly string[]): string[] {
     }
     if (/^-\d+$/.test(word)) {
       return ['-<number>'];
+    }
+    if (word.startsWith('--tool=')) {
+      return ['--tool'];
     }
     return [/^-U\d+$/.test(word) ? '-U<number>' : word.startsWith('--format=') ? '--format' : word];
   });
@@ -174,6 +188,10 @@ describe('the details read, on the git the setup states', () => {
       fileUnstagedArgs('repository', 'x/a.txt', true),
       objectTypeArgs('repository', `${'0'.repeat(40)}:a`),
       fileAtRevisionArgs('repository', '0'.repeat(40), 'a'),
+      // A commit's changes in the diff tool (E04-M02-S11): which tool, whether anything changed, and the tool itself.
+      diffToolArgs('repository'),
+      directoryDiffCheckArgs('repository', '0'.repeat(40), '1'.repeat(40)),
+      directoryDiffArgs('repository', 'a tool', '0'.repeat(40), '1'.repeat(40)),
     ];
     for (const list of lists) {
       for (const option of optionsOf(list)) {

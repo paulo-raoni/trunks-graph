@@ -27,6 +27,8 @@ const OPEN = '.diff:not([hidden])';
 const LEAF = 'deep/er/still/leaf.txt';
 const ALL = ['View Diff', 'View File at This Revision', 'View Diff with Working File'];
 const COPIES = ['Copy Absolute File Path', 'Copy Relative File Path'];
+/** A commit's menu ends with this entry (E04-M02-S11); the uncommitted changes' has none. */
+const TOOL = 'Open External Directory Diff';
 
 /** The first seven characters of the commit `name` of the repository at `repository`. */
 function shortHash(repository: string, name: string): string {
@@ -98,12 +100,12 @@ test('a file’s menu lists the views of the file, then its actions, by the kind
     const page = await application.firstWindow();
     await expect(page.locator('.row', { hasText: TWO_PEOPLE })).toBeVisible({ timeout: 60_000 });
     await openFiles(page, TWO_PEOPLE);
-    const whole = [...ALL, 'Open File', ...COPIES];
+    const whole = [...ALL, 'Open File', ...COPIES, TOOL];
     for (const path of [LEAF, 'renamed.txt', 'added.txt']) {
       expect(await entriesOf(page, path), path).toEqual(whole);
       await page.keyboard.press('Escape');
     }
-    expect(await entriesOf(page, 'delete-me.txt')).toEqual(['View Diff', ...COPIES]);
+    expect(await entriesOf(page, 'delete-me.txt')).toEqual(['View Diff', ...COPIES, TOOL]);
     await openFiles(page, 'Uncommitted Changes');
     expect(await entriesOf(page, 'untracked ünï.txt')).toEqual([
       'View Diff',
@@ -160,7 +162,7 @@ test('a stash’s untracked file is shown at its revision', async () => {
     const stash = 'On main: stash with an untracked file';
     await expect(page.locator('.row', { hasText: stash })).toBeVisible({ timeout: 60_000 });
     await openFiles(page, stash);
-    expect(await entriesOf(page, 'untracked.txt')).toEqual([...ALL, 'Open File', ...COPIES]);
+    expect(await entriesOf(page, 'untracked.txt')).toEqual([...ALL, 'Open File', ...COPIES, TOOL]);
     await choose(page, 'View File at This Revision');
     await drawnFor(page, `untracked.txt at ${short}`);
     await expect.poll(() => rowsOf(page)).toEqual(['|1||stashed and never added']);

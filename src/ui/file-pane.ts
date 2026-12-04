@@ -3,19 +3,19 @@ import type {
   ChangedFile,
   DetailsTarget,
   FileAction,
-  FileActionRequest,
-  FileActionResponse,
   FileCompare,
   FileRow,
   FileTreeRow,
   FileView,
 } from '../contracts/index';
 
+import { openFileMenu, perform } from './file-context';
+import type { ActionListener } from './file-context';
 import { createNotice } from './file-notice';
 import type { Notice } from './file-notice';
 import { createPoolRow, FILE_ROW_HEIGHT, icon, make, writeRow } from './file-row';
 import type { PoolRow } from './file-row';
-import { createFileMenu, fileEntries, optionEntries, optionGroups } from './file-menu';
+import { createFileMenu, optionEntries, optionGroups } from './file-menu';
 import type { FileMenu, OptionGroup, Settings } from './file-menu';
 
 /**
@@ -41,9 +41,7 @@ export const FILE_OVERSCAN = 4;
 const UNSET = -2;
 
 export type { OptionChoice, OptionGroup } from './file-menu';
-
-/** What the pane calls to do a file action, and is told the outcome of. */
-export type ActionListener = (request: FileActionRequest) => Promise<FileActionResponse>;
+export type { ActionListener } from './file-context';
 
 /** What the pane tells its owner (E04-M01-S12 added the last two): each is called, when set, as it happens. */
 export interface PaneListeners {
@@ -193,14 +191,6 @@ function restart(parts: Parts, state: State): void {
   rebuild(parts, state);
 }
 
-function perform(parts: Parts, state: State, name: FileAction, file: FileRow): void {
-  parts.notice.show('');
-  if (state.target === null || state.on.action === null) {
-    return;
-  }
-  parts.notice.follow(state.on.action({ action: name, target: state.target, path: file.path }));
-}
-
 /** The row an event happened on, with its slot's row. */
 function rowOf(state: State, event: Event): FileTreeRow | null {
   const found = event.target instanceof Element ? event.target.closest('.files__row') : null;
@@ -218,7 +208,7 @@ function clicked(parts: Parts, state: State, event: MouseEvent): void {
     state.collapsed[row.collapsed ? 'delete' : 'add'](row.key);
     rebuild(parts, state);
   } else if (button instanceof HTMLElement) {
-    perform(parts, state, button.dataset['action'] as FileAction, row);
+    perform(parts.notice, state, button.dataset['action'] as FileAction, row);
   } else if (state.target !== null) {
     state.on.file?.(row, state.target, 'changes');
   }
@@ -230,17 +220,7 @@ function contextOf(parts: Parts, state: State, event: MouseEvent): void {
     return;
   }
   event.preventDefault();
-  const entries = fileEntries(
-    state.target,
-    row,
-    (compare, target) => {
-      state.on.file?.(row, target, compare);
-    },
-    (name) => {
-      perform(parts, state, name, row);
-    },
-  );
-  parts.menu.open(entries, event.clientX, event.clientY, event);
+  openFileMenu(parts.menu, parts.notice, state, row, event);
 }
 
 function tool(title: string, drawing: 'tree' | 'list' | 'options'): HTMLButtonElement {

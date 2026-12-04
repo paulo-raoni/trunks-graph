@@ -30,6 +30,8 @@ export const CHANNELS = /* @__PURE__ */ Object.freeze({
   fileAction: 'repository:file-action',
   /** Read the changes of one changed file, as lines grouped in hunks (E04-M02-S04). */
   fileDiff: 'repository:file-diff',
+  /** Open a commit's changes in the diff tool configured for git (E04-M02-S11). */
+  directoryDiff: 'repository:directory-diff',
   /** Report the application's own versions. Reads no repository. */
   applicationInfo: 'application:info',
   /** Report the colour scheme in force. Reads no repository. */

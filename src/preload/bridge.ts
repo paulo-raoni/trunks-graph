@@ -12,6 +12,8 @@ import type {
   DetailsOptionsResponse,
   DetailsRequest,
   DetailsResponse,
+  DirectoryDiffRequest,
+  DirectoryDiffResponse,
   FileActionRequest,
   FileActionResponse,
   FileDiffRequest,
@@ -61,6 +63,8 @@ const bridge: GitGraphicalBridge = {
     request<FileActionResponse>(CHANNELS.fileAction, actionRequest),
   fileDiff: (diffRequest: FileDiffRequest): Promise<FileDiffResponse> =>
     request<FileDiffResponse>(CHANNELS.fileDiff, diffRequest),
+  directoryDiff: (directoryRequest: DirectoryDiffRequest): Promise<DirectoryDiffResponse> =>
+    request<DirectoryDiffResponse>(CHANNELS.directoryDiff, directoryRequest),
   applicationInfo: (): Promise<ApplicationInfoResponse> =>
     request<ApplicationInfoResponse>(CHANNELS.applicationInfo),
   themeChoice: (): Promise<ThemeChoiceResponse> =>

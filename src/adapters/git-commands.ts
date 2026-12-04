@@ -628,6 +628,53 @@ export function fileUnstagedArgs(top: string, path: string, literal: boolean): s
 }
 
 /**
+ * Ask git which diff tools its configuration names (E04-M02-S11): every value of
+ * `diff.tool`, `diff.guitool`, `merge.tool` and `merge.guitool`, as `key`, a line
+ * feed, `value` and a NUL, which `diffToolOf` of `src/core/parse/diff-tool.ts` reads.
+ * Run in the top level, so that the repository's own configuration is read. Git
+ * ends with status 1 when none of the keys is set.
+ */
+export function diffToolArgs(top: string): string[] {
+  return [...baseArgs(top), 'config', '-z', '--get-regexp', '^(diff|merge)\\.(gui)?tool$'];
+}
+
+/**
+ * Ask whether `base` and `revision` differ at all, which `--quiet` answers with
+ * git's exit status: 0 for no change, 1 for a change (E04-M02-S11). Both are object
+ * names the reader checked, so neither can be read as an option.
+ */
+export function directoryDiffCheckArgs(top: string, base: string, revision: string): string[] {
+  return [...baseArgs(top), 'diff', '--quiet', base, revision];
+}
+
+/**
+ * Open the changes between `base` and `revision` in `tool`, as one directory on
+ * each side (E04-M02-S11). **`--tool=` is always given**, so that git never guesses
+ * a tool, which with none configured it did, and started `vim` (measured on
+ * 2026-12-04, git 2.56.0.windows.4). `tool` is read from git's own configuration and
+ * is one argument, whatever it holds; `base` and `revision` are object names the
+ * reader checked, and the revisions are given in full, never as `<revision>^!`,
+ * which compared a root commit with the working tree. The configuration of
+ * {@link baseArgs} reaches the tool through `GIT_CONFIG_PARAMETERS`.
+ */
+export function directoryDiffArgs(
+  top: string,
+  tool: string,
+  base: string,
+  revision: string,
+): string[] {
+  return [
+    ...baseArgs(top),
+    'difftool',
+    '--dir-diff',
+    '--no-prompt',
+    `--tool=${tool}`,
+    base,
+    revision,
+  ];
+}
+
+/**
  * The standard input that goes with `commitLogArgs(…, true)`: one name a line,
  * the stash bases on every branch and the selected names that are read under a
  * selection, in the order the command line would have given them.
