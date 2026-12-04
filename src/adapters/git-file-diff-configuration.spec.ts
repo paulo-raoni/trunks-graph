@@ -155,6 +155,7 @@ async function replies(): Promise<Result<FileDiff>[]> {
       target: { kind: 'uncommitted' } as const,
       oldPath: null,
       untracked: false,
+      compare: 'changes' as const,
       ...request,
     };
     read.push(await reader.readFileDiff({ ...query, repositoryPath: sub }));
@@ -253,6 +254,7 @@ describe('a setting this read does not override', () => {
       target,
       path: 'many.txt',
       oldPath: null,
+      compare: 'changes' as const,
       untracked: false,
       repositoryPath: sub,
     };

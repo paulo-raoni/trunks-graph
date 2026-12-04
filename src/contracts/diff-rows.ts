@@ -1,13 +1,14 @@
 import type { DetailsTarget } from './commit-details';
 import type { DetailsPlace } from './details-layout';
 import { FILE_DIFF_BYTE_LIMIT, FILE_DIFF_LINE_LIMIT } from './file-diff';
-import type { DiffLineKind, FileDiff, FileDiffRequest } from './file-diff';
+import type { DiffLineKind, FileCompare, FileDiff, FileDiffRequest } from './file-diff';
 import type { FileRow } from './file-tree';
 
 /**
- * The rules of the diff view (E04-M02-S05): which request a file's row makes, which
- * rows and which sentences a reply is drawn as, what the view's head says, and
- * where the details area sits while a diff is shown.
+ * The rules of the diff view (E04-M02-S05, S06): which request a file's row makes and
+ * which views of a file its menu offers, which rows and which sentences a reply is
+ * drawn as for each of them, what the view's head says, and where the details area
+ * sits while a diff is shown.
  *
  * Here and not in `src/ui/`, because the renderer holds no rule
  * (`docs/ADR-0002-architecture-and-performance.md` decision 1) and this ring is the
@@ -15,17 +16,39 @@ import type { FileRow } from './file-tree';
  * the sentences and the spelling of a hunk's row are this project's own choice.
  */
 
-/** The request for the diff of `file`, a row of the files listed in `target`. */
+/**
+ * The request for what `compare` says of `file`, a row of the files listed in
+ * `target`. The file's text at a revision, and its diff with the working file, are
+ * read at the file's own path, so a renamed file's old path is left out of them.
+ */
 export function fileDiffRequestFor(
   target: DetailsTarget,
   file: Pick<FileRow, 'path' | 'oldPath' | 'status'>,
+  compare: FileCompare,
 ): FileDiffRequest {
   return {
     target,
     path: file.path,
-    oldPath: file.oldPath,
+    oldPath: compare === 'changes' ? file.oldPath : null,
     untracked: file.status === 'untracked',
+    compare,
   };
+}
+
+/**
+ * What a file's menu offers to show, in its order: its changes for every file, and
+ * after them its text at the commit and its diff with the working file for a file of
+ * a commit that the commit holds. A deleted file is not in the commit, and a file of
+ * the uncommitted changes is at its revision in the working folder, which opening
+ * the file shows.
+ */
+export function fileViewsOf(
+  target: DetailsTarget,
+  file: Pick<FileRow, 'status'>,
+): readonly FileCompare[] {
+  return target.kind === 'commit' && file.status !== 'deleted'
+    ? ['changes', 'at-revision', 'with-working-file']
+    : ['changes'];
 }
 
 export type DiffRowKind = 'hunk' | DiffLineKind;
@@ -40,8 +63,21 @@ export interface DiffRow {
   readonly text: string;
 }
 
-/** The rows of a reply, in the order they are drawn. */
-export function diffRowsOf(diff: FileDiff): readonly DiffRow[] {
+/**
+ * The rows of a reply, in the order they are drawn. The file at a revision is its
+ * lines alone, numbered from 1 in the new column and none a change.
+ */
+export function diffRowsOf(diff: FileDiff, compare: FileCompare): readonly DiffRow[] {
+  if (compare === 'at-revision') {
+    return diff.hunks
+      .flatMap((hunk) => hunk.lines)
+      .map((line, index): DiffRow => ({
+        kind: 'context',
+        oldNumber: null,
+        newNumber: index + 1,
+        text: line.text,
+      }));
+  }
   const rows: DiffRow[] = [];
   for (const hunk of diff.hunks) {
     rows.push({
@@ -66,20 +102,22 @@ const BINARY_NOTE = 'Binary file: its content is not shown.';
 /** What the view says of a reply with no line to show. */
 const NO_CHANGE_NOTE = 'No line of this file changed.';
 
-/** What the view says about a reply besides its rows, in order; empty for an ordinary diff. */
-export function diffNotesOf(diff: FileDiff): readonly string[] {
-  if (diff.binary) {
-    return [BINARY_NOTE];
-  }
+/** The sentences of a diff whose sides are named by `old` and `added`, and that has none to show. */
+function changeNotesOf(
+  diff: FileDiff,
+  none: string,
+  old: string,
+  added: string,
+): readonly string[] {
   const notes: string[] = [];
   if (diff.hunks.length === 0 && !diff.truncated) {
-    notes.push(NO_CHANGE_NOTE);
+    notes.push(none);
   }
   if (diff.oldLacksFinalNewline) {
-    notes.push('The old file does not end with a line feed.');
+    notes.push(old);
   }
   if (diff.newLacksFinalNewline) {
-    notes.push('The new file does not end with a line feed.');
+    notes.push(added);
   }
   if (diff.truncated) {
     notes.push(
@@ -89,9 +127,63 @@ export function diffNotesOf(diff: FileDiff): readonly string[] {
   return notes;
 }
 
-/** The view's head: the file's path, or `<oldPath> → <path>` for a row that has an old path. */
-export function diffTitleOf(file: Pick<FileDiffRequest, 'path' | 'oldPath'>): string {
-  return file.oldPath === null ? file.path : `${file.oldPath} → ${file.path}`;
+/** The sentences of a file shown whole: it has no old side, so only the new file's line feed is said. */
+function textNotesOf(diff: FileDiff): readonly string[] {
+  const notes: string[] = [];
+  if (diff.hunks.length === 0 && !diff.truncated) {
+    notes.push('The file is empty.');
+  }
+  if (diff.newLacksFinalNewline) {
+    notes.push('The file does not end with a line feed.');
+  }
+  if (diff.truncated) {
+    notes.push(
+      `Only the first part of the file is shown: it stops at ${String(FILE_DIFF_LINE_LIMIT)} lines or ${String(FILE_DIFF_BYTE_LIMIT)} bytes.`,
+    );
+  }
+  return notes;
+}
+
+/** What the view says about a reply besides its rows, in order; empty for an ordinary diff. */
+export function diffNotesOf(diff: FileDiff, compare: FileCompare): readonly string[] {
+  if (diff.binary) {
+    return [BINARY_NOTE];
+  }
+  if (compare === 'at-revision') {
+    return textNotesOf(diff);
+  }
+  return compare === 'with-working-file'
+    ? changeNotesOf(
+        diff,
+        'The working file is the same as at this revision.',
+        'The file at this revision does not end with a line feed.',
+        'The working file does not end with a line feed.',
+      )
+    : changeNotesOf(
+        diff,
+        NO_CHANGE_NOTE,
+        'The old file does not end with a line feed.',
+        'The new file does not end with a line feed.',
+      );
+}
+
+/**
+ * The view's head: the file's path, or `<oldPath> → <path>` for a row that has an old
+ * path; for a file at a revision, `<path> at <hash7>`, and for its diff with the
+ * working file, `<path>: <hash7> against the working file`, `<hash7>` being the first
+ * seven characters of the target's hash.
+ */
+export function diffTitleOf(
+  request: Pick<FileDiffRequest, 'target' | 'path' | 'oldPath' | 'compare'>,
+): string {
+  const { target, path, oldPath, compare } = request;
+  if (compare === 'changes' || target.kind !== 'commit') {
+    return oldPath === null ? path : `${oldPath} → ${path}`;
+  }
+  const short = target.hash.slice(0, 7);
+  return compare === 'at-revision'
+    ? `${path} at ${short}`
+    : `${path}: ${short} against the working file`;
 }
 
 /**

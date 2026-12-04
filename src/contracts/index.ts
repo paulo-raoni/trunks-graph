@@ -126,6 +126,7 @@ export type {
   DiffHunk,
   DiffLine,
   DiffLineKind,
+  FileCompare,
   FileDiff,
   FileDiffRequest,
   FileDiffResponse,
@@ -233,6 +234,7 @@ export {
   diffRowsOf,
   diffTitleOf,
   fileDiffRequestFor,
+  fileViewsOf,
   placeInForce,
 } from './diff-rows';
 export type { DiffRow, DiffRowKind } from './diff-rows';

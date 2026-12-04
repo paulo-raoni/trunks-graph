@@ -1,5 +1,11 @@
 import { diffNotesOf, diffRowsOf } from '../contracts/index';
-import type { DiffRow, FileDiff, FileDiffRequest, FileDiffResponse } from '../contracts/index';
+import type {
+  DiffRow,
+  FileCompare,
+  FileDiff,
+  FileDiffRequest,
+  FileDiffResponse,
+} from '../contracts/index';
 
 import { LOADING_NOTE } from './details-area';
 
@@ -61,8 +67,8 @@ export interface DiffView {
   readonly begin: (title: string) => number;
   /** Whether opening `token` is the one the view is on: a reply to any other is stale. */
   readonly current: (token: number) => boolean;
-  /** Draw a reply's notes and rows. */
-  readonly draw: (diff: FileDiff) => void;
+  /** Draw a reply's notes and rows, as the request's `compare` says they are read. */
+  readonly draw: (diff: FileDiff, compare: FileCompare) => void;
   /** Say `message` in place of the body. */
   readonly fail: (message: string) => void;
   /** Hide the view and make a reply still on its way stale. */
@@ -235,9 +241,9 @@ function begin(parts: Parts, state: State, title: string): number {
 }
 
 /** Draw a reply: its notes, and its rows in the body. */
-function draw(parts: Parts, state: State, diff: FileDiff): void {
-  const notes = diffNotesOf(diff);
-  state.rows = diffRowsOf(diff);
+function draw(parts: Parts, state: State, diff: FileDiff, compare: FileCompare): void {
+  const notes = diffNotesOf(diff, compare);
+  state.rows = diffRowsOf(diff, compare);
   state.slotRows.fill(UNSET);
   parts.notes.replaceChildren(
     ...notes.map((note) => {
@@ -277,8 +283,8 @@ export function createDiffView(): DiffView {
     on: { diff: null },
     begin: (title: string): number => begin(parts, state, title),
     current: (token: number): boolean => token === state.token && !parts.root.hidden,
-    draw: (diff: FileDiff): void => {
-      draw(parts, state, diff);
+    draw: (diff: FileDiff, compare: FileCompare): void => {
+      draw(parts, state, diff, compare);
     },
     fail: (message: string): void => {
       say(parts, state, message);

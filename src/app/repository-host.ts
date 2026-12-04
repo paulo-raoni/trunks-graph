@@ -540,11 +540,10 @@ function filePlace(target: DetailsTarget, path: string, follow: boolean): Reply<
 
 /** One file's changes in the open repository (E04-M02-S04, `readOpen`). */
 function fileDiff(request: FileDiffRequest): Reply<FileDiff> {
-  const { target, path, oldPath, untracked } = request;
   return readOpen(
     'No repository is open, so there is no file to read.',
     'Another repository was opened while this file was being read, so this reply was dropped.',
-    (repositoryPath) => reader.readFileDiff({ repositoryPath, target, path, oldPath, untracked }),
+    (repositoryPath) => reader.readFileDiff({ ...request, repositoryPath }),
   );
 }
 

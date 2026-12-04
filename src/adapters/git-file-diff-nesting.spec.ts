@@ -160,6 +160,7 @@ function read(
     path,
     oldPath,
     untracked: false,
+    compare: 'changes',
   };
   return reader.readFileDiff({ ...request, repositoryPath: repository });
 }

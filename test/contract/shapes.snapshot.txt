@@ -175,6 +175,8 @@ interface FileActionRequest {
 
 type FileActionResponse = import("./result").Failure | import("./result").Success<import("./file-action").FileActionDone>
 
+type FileCompare = "changes" | "at-revision" | "with-working-file"
+
 interface FileCounts {
     readonly minus: string
     readonly plus: string
@@ -191,6 +193,7 @@ interface FileDiff {
 }
 
 interface FileDiffRequest {
+    readonly compare: "changes" | "at-revision" | "with-working-file"
     readonly oldPath: string | null
     readonly path: string
     readonly target: { readonly kind: "commit"; readonly hash: string; } | { readonly kind: "uncommitted"; }
@@ -418,11 +421,11 @@ value committerOf: (columns: CommitColumns, row: number) => Person
 
 value detailsTargetOf: (value: unknown) => DetailsTarget | null
 
-value diffNotesOf: (diff: FileDiff) => readonly string[]
+value diffNotesOf: (diff: FileDiff, compare: FileCompare) => readonly string[]
 
-value diffRowsOf: (diff: FileDiff) => readonly DiffRow[]
+value diffRowsOf: (diff: FileDiff, compare: FileCompare) => readonly DiffRow[]
 
-value diffTitleOf: (file: Pick<FileDiffRequest, "path" | "oldPath">) => string
+value diffTitleOf: (request: Pick<FileDiffRequest, "target" | "path" | "oldPath" | "compare">) => string
 
 value draggedDivider: (pointer: number, left: number, width: number) => number
 
@@ -430,11 +433,13 @@ value draggedHeight: (wanted: number, room: number) => number
 
 value fileActionRequestOf: (value: unknown) => FileActionRequest | null
 
-value fileDiffRequestFor: (target: DetailsTarget, file: Pick<FileRow, "path" | "oldPath" | "status">) => FileDiffRequest
+value fileDiffRequestFor: (target: DetailsTarget, file: Pick<FileRow, "path" | "oldPath" | "status">, compare: FileCompare) => FileDiffRequest
 
 value fileDiffRequestOf: (value: unknown) => FileDiffRequest | null
 
 value fileRowsOf: (files: readonly ChangedFile[], options: FileViewOptions) => readonly FileTreeRow[]
+
+value fileViewsOf: (target: DetailsTarget, file: Pick<FileRow, "status">) => readonly FileCompare[]
 
 value heightRoom: (place: DetailsPlace, available: number, row: number) => number
 

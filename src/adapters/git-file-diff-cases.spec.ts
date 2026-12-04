@@ -134,6 +134,7 @@ function read(
     target: { kind: 'uncommitted' } as const,
     oldPath: null,
     untracked: false,
+    compare: 'changes' as const,
     ...request,
   };
   return reader.readFileDiff({ ...query, repositoryPath });
