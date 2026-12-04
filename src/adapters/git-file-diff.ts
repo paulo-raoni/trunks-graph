@@ -1,7 +1,7 @@
-import { lstat, open, realpath } from 'node:fs/promises';
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { lstat } from 'node:fs/promises';
+import { join } from 'node:path';
 
-import { detailsTargetOf, FailureKind, FILE_DIFF_BYTE_LIMIT } from '../contracts/index';
+import { detailsTargetOf, FailureKind } from '../contracts/index';
 import type { FileDiff, Result } from '../contracts/index';
 import {
   createAddedFileParser,
@@ -27,6 +27,8 @@ import {
   objectTypeArgs,
 } from './git-commands';
 import { runGit } from './git-process';
+import { createTextConverter } from './text-encoding';
+import { readUntracked } from './untracked-file';
 
 /**
  * One file's diff (E04-M02-S04): two git processes for a file of a commit, a
@@ -68,7 +70,17 @@ import { runGit } from './git-process';
  * git: `git diff --no-index` exits 1 for every difference, which `runGit` answers
  * as git's failure. It is read only when it is a file, not a link, lying inside
  * the top level once every link and junction is resolved, and never past
- * `FILE_DIFF_BYTE_LIMIT`.
+ * `FILE_DIFF_BYTE_LIMIT`. Since E04-M02-S07 that read, with `liesBelow`, is
+ * `./untracked-file.ts`'s.
+ *
+ * **The file's encoding** (E04-M02-S07): git passes a file's bytes through unchanged,
+ * so every byte pushed to the parser from git, or from the disk, is first converted
+ * from `query.encoding` to UTF-8 (`./text-encoding.ts`), and the converter is flushed
+ * before the diff is finished. Under `utf-8` the bytes are the very ones git printed.
+ * The `diff 
+` sections pushed here are ASCII, which every encoding of the eight
+ * leaves as it is, so they go to the parser as they are. The bounds count the UTF-8
+ * bytes, after the conversion.
  */
 
 /** What a request is told when it names neither a commit by its full object name nor the uncommitted changes. */
@@ -78,9 +90,6 @@ const NOT_A_TARGET =
 /** What a request for a file at a revision, or against the working file, is told of any other target. */
 const NOT_A_COMMIT =
   'A file at a revision, or its diff with the working file, is read only for a commit.';
-
-/** Bytes read from an untracked file at a time. */
-const READ_SIZE = 65_536;
 
 /** A refusal of this application's own: before git ran, or after it answered without failing. */
 function refused(message: string): Result<never> {
@@ -105,46 +114,6 @@ async function readPlace(
     return outcome;
   }
   return { ok: true, value: diffPlaceOf(Buffer.concat(chunks).toString('utf8')) };
-}
-
-/** Whether `file` is below `top` once every link and junction of both is resolved. */
-async function liesBelow(top: string, file: string): Promise<boolean> {
-  const from = relative(await realpath(top), await realpath(file));
-  return from !== '' && !from.startsWith(`..${sep}`) && from !== '..' && !isAbsolute(from);
-}
-
-/** An untracked file of the working tree, read from the disk as wholly added. */
-async function readUntracked(top: string, query: FileDiffQuery): Promise<Result<FileDiff>> {
-  const file = join(top, ...query.path.split('/'));
-  const found = await lstat(file).catch(() => null);
-  if (found === null) {
-    return refused(`\`${query.path}\` is not in the working tree.`);
-  }
-  if (!found.isFile()) {
-    return refused(`\`${query.path}\` is not a file of the working tree.`);
-  }
-  if (!(await liesBelow(top, file))) {
-    return refused(`\`${query.path}\` leads out of the repository's working tree.`);
-  }
-  const parser = createAddedFileParser();
-  const handle = await open(file, 'r');
-  try {
-    const { size } = await handle.stat();
-    const wanted = Math.min(size, FILE_DIFF_BYTE_LIMIT);
-    const buffer = new Uint8Array(Math.min(READ_SIZE, wanted));
-    for (let taken = 0; taken < wanted;) {
-      const length = Math.min(buffer.length, wanted - taken);
-      const { bytesRead } = await handle.read(buffer, 0, length, taken);
-      if (bytesRead === 0) {
-        break;
-      }
-      pushFileDiff(parser, buffer.subarray(0, bytesRead));
-      taken += bytesRead;
-    }
-    return { ok: true, value: finishAddedFile(parser, query, size > wanted) };
-  } finally {
-    await handle.close();
-  }
 }
 
 /**
@@ -237,14 +206,16 @@ async function readMove(
     }
   }
   const parser = createFileDiffParser();
+  const converter = createTextConverter(query.encoding);
   pushFileDiff(parser, Buffer.from('diff \n'));
   const outcome = await runGit({
     executable,
     args: fileMoveDiffArgs(place.top, base, revision, query.oldPath, query.path),
     onOutput: (chunk) => {
-      pushFileDiff(parser, chunk);
+      pushFileDiff(parser, converter.push(chunk));
     },
   });
+  pushFileDiff(parser, converter.end());
   if (!outcome.ok) {
     const said = outcome.kind === FailureKind.GitFailed && outcome.exitCode !== undefined;
     return said
@@ -284,6 +255,7 @@ async function readPatch(
     }
   }
   const parser = createFileDiffParser();
+  const converter = createTextConverter(query.encoding);
   if (query.compare === 'with-working-file') {
     // Git prints nothing for a working file that is the commit's: a section of its own makes that a diff with no hunk.
     pushFileDiff(parser, Buffer.from('diff \n'));
@@ -292,9 +264,10 @@ async function readPatch(
     executable,
     args: fileDiffArgs(place.top, base, revision, fileDiffPathspecs(paths, literal)),
     onOutput: (chunk) => {
-      pushFileDiff(parser, chunk);
+      pushFileDiff(parser, converter.push(chunk));
     },
   });
+  pushFileDiff(parser, converter.end());
   return outcome.ok ? answerOf(parser, query) : outcome;
 }
 
@@ -306,13 +279,15 @@ async function readAtRevision(
   query: FileDiffQuery,
 ): Promise<Result<FileDiff>> {
   const parser = createAddedFileParser();
+  const converter = createTextConverter(query.encoding);
   const outcome = await runGit({
     executable,
     args: fileAtRevisionArgs(top, revision, query.path),
     onOutput: (chunk) => {
-      pushFileDiff(parser, chunk);
+      pushFileDiff(parser, converter.push(chunk));
     },
   });
+  pushFileDiff(parser, converter.end());
   if (!outcome.ok) {
     const said = outcome.kind === FailureKind.GitFailed && outcome.exitCode !== undefined;
     return said ? refused(`\`${query.path}\` is not a file at that commit.`) : outcome;

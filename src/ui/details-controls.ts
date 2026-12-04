@@ -125,7 +125,8 @@ function reportOptions(state: PanelState): void {
   state.optionsListener?.(optionsOf(state));
 }
 
-function reportLayout(state: PanelState, layout: Partial<DetailsLayout>): void {
+/** Merge `layout` into the repository's and tell the listener the whole of it, to be kept. */
+export function reportLayout(state: PanelState, layout: Partial<DetailsLayout>): void {
   state.layout = { ...state.layout, ...layout };
   state.layoutListener?.(state.layout);
 }

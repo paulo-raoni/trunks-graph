@@ -66,8 +66,9 @@ function of(
   oldPath: unknown = null,
   untracked: unknown = false,
   compare: unknown = 'changes',
+  encoding: unknown = 'utf-8',
 ): unknown {
-  return { target: { kind: 'commit', hash }, path, oldPath, untracked, compare };
+  return { target: { kind: 'commit', hash }, path, oldPath, untracked, compare, encoding };
 }
 
 /** Read a modified, a binary, a renamed and an untracked file, each reply whole. */
@@ -92,6 +93,7 @@ async function readsEach(page: Page, hash: string): Promise<void> {
     oldPath: null,
     untracked: true,
     compare: 'changes',
+    encoding: 'utf-8',
   };
   const added = [hunk([0, 0, 1, 1], '+untracked')];
   expect(await ask(page, untracked)).toEqual(success(path, { hunks: added }));
@@ -111,6 +113,7 @@ async function refusesEach(page: Page, hash: string, trace: string): Promise<voi
       oldPath: null,
       untracked: false,
       compare: 'changes',
+      encoding: 'utf-8',
     },
     of(hash, 'renamed.txt', 7),
     of(hash, 'u.txt', 'renamed.txt', true),
@@ -123,6 +126,13 @@ async function refusesEach(page: Page, hash: string, trace: string): Promise<voi
     of(hash, 'a.txt', null, false, 'changed'),
     of(hash, 'a.txt', null, false, null),
     { target: { kind: 'commit', hash }, path: 'a.txt', oldPath: null, untracked: false },
+    // E04-M02-S07: no encoding is a refusal, and so is a label that is not one of the eight.
+    ...[null, 'latin1', 'iso-8859-1', 'UTF-8', 'utf-16le', 8].map((encoding) =>
+      of(hash, 'a.txt', null, false, 'changes', encoding),
+    ),
+    Object.fromEntries(
+      Object.entries(of(hash, 'a.txt') as object).filter(([key]) => key !== 'encoding'),
+    ),
     null,
   ]) {
     expect(await ask(page, request), JSON.stringify(request)).toEqual({

@@ -104,7 +104,7 @@ export interface FilePlace {
 }
 
 /**
- * Which file's diff to read, and where (E04-M02-S04): the request's four fields,
+ * Which file's diff to read, and where (E04-M02-S04): the request's six fields,
  * which the main process checked (`fileDiffRequestOf` of
  * `src/contracts/file-diff.ts`), and the repository. The reader checks the target
  * again, because it reaches a command line.

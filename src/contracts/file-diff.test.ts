@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { FILE_DIFF_BYTE_LIMIT, FILE_DIFF_LINE_LIMIT, fileDiffRequestOf } from './file-diff';
 import type { FileCompare } from './file-diff';
+import { FILE_ENCODINGS } from './file-encoding';
 
 const HASH = 'cd'.repeat(20);
 const commit = { kind: 'commit', hash: HASH } as const;
@@ -15,6 +16,7 @@ const asked = (over: Record<string, unknown> = {}): Record<string, unknown> => (
   oldPath: null,
   untracked: false,
   compare: 'changes',
+  encoding: 'utf-8',
   ...over,
 });
 
@@ -39,7 +41,7 @@ describe('fileDiffRequestOf, accepting', () => {
     }
   });
 
-  it('answers a new object with the five fields alone and the target checked', () => {
+  it('answers a new object with the six fields alone and the target checked', () => {
     const given = {
       ...asked({ target: { kind: 'commit', hash: HASH, extra: 1 }, path: 'a' }),
       more: 'x',
@@ -53,6 +55,7 @@ describe('fileDiffRequestOf, accepting', () => {
       'oldPath',
       'untracked',
       'compare',
+      'encoding',
     ]);
     expect(Object.keys(request?.target ?? {})).toEqual(['kind', 'hash']);
   });
@@ -153,6 +156,27 @@ describe('fileDiffRequestOf, on what to show', () => {
       Object.entries(asked()).filter(([key]) => key !== 'compare'),
     );
     expect(fileDiffRequestOf(without)).toBeNull();
+  });
+});
+
+describe('fileDiffRequestOf, on the encoding', () => {
+  it.each(FILE_ENCODINGS)('accepts %s and answers it', (encoding) => {
+    expect(fileDiffRequestOf(asked({ encoding }))).toEqual(asked({ encoding }));
+  });
+
+  it('refuses an encoding that is none of the eight, and a request with none', () => {
+    for (const encoding of ['', 'latin1', 'iso-8859-1', 'UTF-8', 'utf-16le', 8, null, undefined]) {
+      expect(fileDiffRequestOf(asked({ encoding })), JSON.stringify(encoding)).toBeNull();
+    }
+    const without = Object.fromEntries(
+      Object.entries(asked()).filter(([key]) => key !== 'encoding'),
+    );
+    expect(fileDiffRequestOf(without)).toBeNull();
+  });
+
+  it('refuses a bad encoding of a renamed file too', () => {
+    expect(fileDiffRequestOf(asked({ oldPath: 'o', encoding: 'latin1' }))).toBeNull();
+    expect(fileDiffRequestOf(asked({ oldPath: 'o', encoding: 'big5' }))).not.toBeNull();
   });
 });
 
