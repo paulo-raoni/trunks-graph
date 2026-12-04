@@ -1,6 +1,8 @@
 import { detailsTargetOf } from './commit-details';
 import type { DetailsTarget } from './commit-details';
 import { isRelativeFilePath } from './file-action';
+import { fileEncodingOf } from './file-encoding';
+import type { FileEncoding } from './file-encoding';
 import type { Result } from './result';
 
 /**
@@ -21,6 +23,10 @@ import type { Result } from './result';
  * its changes, its whole text as it was at a commit, or the diff from the file at a
  * commit to the file in the working folder. The last two are read for a commit alone,
  * and `S06-file-at-revision.md` has how git is asked for them.
+ *
+ * It also says which encoding the file's text is decoded with (E04-M02-S07,
+ * {@link FileEncoding}): git hands a file's bytes over unchanged, so the text of
+ * every line, a hunk's context, additions and removals, is read in that encoding.
  */
 
 /**
@@ -43,6 +49,8 @@ export interface FileDiffRequest {
   readonly untracked: boolean;
   /** What to show of the file. */
   readonly compare: FileCompare;
+  /** The encoding the file's bytes are decoded with. */
+  readonly encoding: FileEncoding;
 }
 
 export type DiffLineKind = 'context' | 'added' | 'removed';
@@ -110,38 +118,53 @@ function compareOf(compare: unknown, target: DetailsTarget, oldPath: unknown): F
 }
 
 /**
+ * What a request of `target` and `oldPath` asks to read and how: its `compare` and its
+ * `encoding` as {@link compareOf} and {@link fileEncodingOf} accept them, or `null`
+ * when either is refused. The two fields are in the order of the request.
+ */
+function optionsOf(
+  value: { readonly compare?: unknown; readonly encoding?: unknown },
+  target: DetailsTarget,
+  oldPath: unknown,
+): Pick<FileDiffRequest, 'compare' | 'encoding'> | null {
+  const compare = compareOf(value.compare, target, oldPath);
+  const encoding = fileEncodingOf(value.encoding);
+  return compare === null || encoding === null ? null : { compare, encoding };
+}
+
+/**
  * The request `value` is, or `null`: a target {@link detailsTargetOf} accepts, a
  * `path` {@link isRelativeFilePath} accepts, an `oldPath` that is `null` or one it
  * accepts, an `untracked` that is a boolean, and a `compare` that is one of the
- * three of {@link FileCompare}. `oldPath` is `null` when `untracked` is true, and
- * `'at-revision'` and `'with-working-file'` are accepted only for a target of kind
- * `commit` and an `oldPath` of `null`. The answer is a new object holding those
- * five fields alone.
+ * three of {@link FileCompare}, and an `encoding` that is one of the eight of
+ * {@link FileEncoding}: none is a refusal, not a default. `oldPath` is `null` when
+ * `untracked` is true, and `'at-revision'` and `'with-working-file'` are accepted
+ * only for a target of kind `commit` and an `oldPath` of `null`. The answer is a new
+ * object holding those six fields alone.
  */
 export function fileDiffRequestOf(value: unknown): FileDiffRequest | null {
   if (typeof value !== 'object' || value === null) {
     return null;
   }
-  const { target, path, oldPath, untracked, compare } = value as {
+  const { target, path, oldPath, untracked } = value as {
     readonly target?: unknown;
     readonly path?: unknown;
     readonly oldPath?: unknown;
     readonly untracked?: unknown;
-    readonly compare?: unknown;
   };
   const checked = detailsTargetOf(target);
   if (checked === null || !isRelativeFilePath(path) || typeof untracked !== 'boolean') {
     return null;
   }
-  const asked = compareOf(compare, checked, oldPath);
+  const asked = optionsOf(value, checked, oldPath);
   if (asked === null) {
     return null;
   }
   if (oldPath === null) {
-    return { target: checked, path, oldPath, untracked, compare: asked };
+    return { target: checked, path, oldPath, untracked, ...asked };
   }
   if (untracked || !isRelativeFilePath(oldPath)) {
     return null;
   }
-  return { target: checked, path, oldPath, untracked, compare: asked };
+  return { target: checked, path, oldPath, untracked, ...asked };
 }

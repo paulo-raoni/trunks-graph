@@ -161,6 +161,7 @@ function read(
     oldPath,
     untracked: false,
     compare: 'changes',
+    encoding: 'utf-8' as const,
   };
   return reader.readFileDiff({ ...request, repositoryPath: repository });
 }

@@ -1,10 +1,11 @@
-import { diffNotesOf, diffRowsOf } from '../contracts/index';
+import { diffNotesOf, diffRowsOf, FILE_ENCODINGS } from '../contracts/index';
 import type {
   DiffRow,
   FileCompare,
   FileDiff,
   FileDiffRequest,
   FileDiffResponse,
+  FileEncoding,
 } from '../contracts/index';
 
 import { LOADING_NOTE } from './details-area';
@@ -34,6 +35,13 @@ import { LOADING_NOTE } from './details-area';
  * far as the widest line reaches.
  */
 
+/**
+ * The head also holds a select of the encoding the file's text is read in
+ * (E04-M02-S07), between the title and the close button. It only shows the
+ * encoding of the opening and says when a person chose another: which one is kept for
+ * the repository, and the file read again, are `./diff-open`'s.
+ */
+
 /** What the view calls to read a file's diff, and is handed the reply of. */
 export type DiffListener = (request: FileDiffRequest) => Promise<FileDiffResponse>;
 
@@ -42,6 +50,18 @@ export const DIFF_ROW_HEIGHT = 18;
 
 /** Rows kept above and below the body's own height, written before they are revealed. */
 export const DIFF_OVERSCAN = 6;
+
+/** What the select's option says of each encoding: this project's own wording. */
+const ENCODING_NAMES: Readonly<Record<FileEncoding, string>> = {
+  'utf-8': 'UTF-8',
+  'windows-1252': 'Western (Windows 1252)',
+  'windows-1250': 'Central European (Windows 1250)',
+  'windows-1251': 'Cyrillic (Windows 1251)',
+  shift_jis: 'Japanese (Shift JIS)',
+  gb18030: 'Chinese Simplified (GB 18030)',
+  big5: 'Chinese Traditional (Big5)',
+  'euc-kr': 'Korean (EUC-KR)',
+};
 
 /** The width of a tab, in characters: the stylesheet's `tab-size`. */
 const TAB_SIZE = 4;
@@ -61,10 +81,12 @@ interface Slot {
 export interface DiffView {
   readonly root: HTMLElement;
   readonly close: HTMLButtonElement;
+  /** The select of the encoding the file is read in; a change event says a person chose another. */
+  readonly encoding: HTMLSelectElement;
   /** What the view is told by, set by the caller that reads a diff. */
   readonly on: { diff: DiffListener | null };
-  /** Open the view on `title` saying that it is loading; the number says which opening this is. */
-  readonly begin: (title: string) => number;
+  /** Open the view on `title` and `encoding` saying that it is loading; the number says which opening this is. */
+  readonly begin: (title: string, encoding: FileEncoding) => number;
   /** Whether opening `token` is the one the view is on: a reply to any other is stale. */
   readonly current: (token: number) => boolean;
   /** Draw a reply's notes and rows, as the request's `compare` says they are read. */
@@ -78,6 +100,7 @@ export interface DiffView {
 interface Parts {
   readonly root: HTMLElement;
   readonly close: HTMLButtonElement;
+  readonly encoding: HTMLSelectElement;
   readonly title: HTMLElement;
   readonly notes: HTMLElement;
   readonly body: HTMLElement;
@@ -120,19 +143,29 @@ function buildParts(): Parts {
   const message = make('div', 'diff__message');
   const spacer = make('div', 'diff__spacer');
   const sizer = make('div', 'diff__sizer');
+  const encoding = make('select', 'diff__encoding');
+  encoding.title = 'Encoding';
+  encoding.ariaLabel = 'Encoding';
+  encoding.append(
+    ...FILE_ENCODINGS.map((name) => {
+      const option = make('option', 'diff__option');
+      [option.value, option.textContent] = [name, ENCODING_NAMES[name]];
+      return option;
+    }),
+  );
   const close = make('button', 'diff__close');
   close.type = 'button';
   close.textContent = '×';
   close.title = 'Close';
   close.ariaLabel = 'Close';
-  head.append(title, close);
+  head.append(title, encoding, close);
   spacer.append(sizer);
   body.tabIndex = 0;
   body.append(message, spacer);
   root.append(head, notes, body);
   root.hidden = true;
   root.style.setProperty('--diff-row-height', `${String(DIFF_ROW_HEIGHT)}px`);
-  return { root, close, title, notes, body, message, spacer, sizer };
+  return { root, close, encoding, title, notes, body, message, spacer, sizer };
 }
 
 /** The characters a monospace font draws two columns wide: East Asian text, wide forms, emoji. */
@@ -228,10 +261,11 @@ function say(parts: Parts, state: State, text: string): void {
   schedule(parts, state);
 }
 
-/** Open the view on `title`, saying that it is loading, with the body at its top-left corner. */
-function begin(parts: Parts, state: State, title: string): number {
+/** Open the view on `title` and `encoding`, saying that it is loading, with the body at its top-left corner. */
+function begin(parts: Parts, state: State, title: string, encoding: FileEncoding): number {
   state.token += 1;
   parts.title.textContent = title;
+  parts.encoding.value = encoding;
   parts.root.hidden = false;
   parts.body.scrollTop = 0;
   parts.body.scrollLeft = 0;
@@ -280,8 +314,9 @@ export function createDiffView(): DiffView {
   return {
     root: parts.root,
     close: parts.close,
+    encoding: parts.encoding,
     on: { diff: null },
-    begin: (title: string): number => begin(parts, state, title),
+    begin: (title: string, encoding: FileEncoding): number => begin(parts, state, title, encoding),
     current: (token: number): boolean => token === state.token && !parts.root.hidden,
     draw: (diff: FileDiff, compare: FileCompare): void => {
       draw(parts, state, diff, compare);

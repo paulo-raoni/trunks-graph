@@ -77,6 +77,7 @@ async function counted(
       oldPath: null,
       untracked: false,
       compare: 'changes' as const,
+      encoding: 'utf-8' as const,
       ...request,
       repositoryPath,
     };

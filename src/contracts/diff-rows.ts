@@ -2,6 +2,7 @@ import type { DetailsTarget } from './commit-details';
 import type { DetailsPlace } from './details-layout';
 import { FILE_DIFF_BYTE_LIMIT, FILE_DIFF_LINE_LIMIT } from './file-diff';
 import type { DiffLineKind, FileCompare, FileDiff, FileDiffRequest } from './file-diff';
+import type { FileEncoding } from './file-encoding';
 import type { FileRow } from './file-tree';
 
 /**
@@ -19,12 +20,14 @@ import type { FileRow } from './file-tree';
 /**
  * The request for what `compare` says of `file`, a row of the files listed in
  * `target`. The file's text at a revision, and its diff with the working file, are
- * read at the file's own path, so a renamed file's old path is left out of them.
+ * read at the file's own path, so a renamed file's old path is left out of them. The
+ * text is decoded with `encoding`, the repository's (E04-M02-S07).
  */
 export function fileDiffRequestFor(
   target: DetailsTarget,
   file: Pick<FileRow, 'path' | 'oldPath' | 'status'>,
   compare: FileCompare,
+  encoding: FileEncoding,
 ): FileDiffRequest {
   return {
     target,
@@ -32,6 +35,7 @@ export function fileDiffRequestFor(
     oldPath: compare === 'changes' ? file.oldPath : null,
     untracked: file.status === 'untracked',
     compare,
+    encoding,
   };
 }
 

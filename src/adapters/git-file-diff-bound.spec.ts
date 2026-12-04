@@ -80,15 +80,17 @@ function runningWith(marker: string): string[] {
     .filter((line) => line.includes(marker) && !line.includes('Get-CimInstance'));
 }
 
+/** What these requests share: no old path, the changes, and the default encoding. */
+const PLAIN = { oldPath: null, compare: 'changes', encoding: 'utf-8' } as const;
+
 describe('a diff past the bound', () => {
   it('holds the line bound’s lines, says it is truncated, and leaves no git of the read running', async () => {
     const reply = await reader.readFileDiff({
       repositoryPath: repository,
       target: { kind: 'commit', hash },
       path: 'big.txt',
-      oldPath: null,
       untracked: false,
-      compare: 'changes',
+      ...PLAIN,
     });
     if (!reply.ok) {
       throw new Error(reply.message);
@@ -119,9 +121,8 @@ describe('a diff past the bound', () => {
       repositoryPath: repository,
       target: { kind: 'uncommitted' },
       path: 'wide.txt',
-      oldPath: null,
       untracked: true,
-      compare: 'changes',
+      ...PLAIN,
     });
     const held = Math.floor(FILE_DIFF_BYTE_LIMIT / 1001);
     expect(reply.ok && reply.value.truncated).toBe(true);

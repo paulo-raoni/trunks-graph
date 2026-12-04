@@ -175,7 +175,7 @@ function read(
 ): Promise<Result<FileDiff>> {
   const target: DetailsTarget = { kind: 'commit', hash: at.get(from) ?? '' };
   const request = { target, path, oldPath: null, untracked: false, compare, repositoryPath };
-  return reader.readFileDiff({ ...request, ...over });
+  return reader.readFileDiff({ ...request, encoding: 'utf-8', ...over });
 }
 
 const NO_ENTRY = (path: string): string =>

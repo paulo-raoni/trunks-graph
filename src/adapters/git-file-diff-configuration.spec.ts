@@ -156,6 +156,7 @@ async function replies(): Promise<Result<FileDiff>[]> {
       oldPath: null,
       untracked: false,
       compare: 'changes' as const,
+      encoding: 'utf-8' as const,
       ...request,
     };
     read.push(await reader.readFileDiff({ ...query, repositoryPath: sub }));
@@ -255,6 +256,7 @@ describe('a setting this read does not override', () => {
       path: 'many.txt',
       oldPath: null,
       compare: 'changes' as const,
+      encoding: 'utf-8' as const,
       untracked: false,
       repositoryPath: sub,
     };

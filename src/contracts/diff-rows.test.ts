@@ -50,12 +50,15 @@ const statuses: FileStatus[] = [
 describe('fileDiffRequestFor', () => {
   it.each(statuses)('makes the request of a %s row', (status) => {
     const oldPath = status === 'renamed' ? 'o' : null;
-    expect(fileDiffRequestFor(commit, { path: 'n', oldPath, status }, 'changes')).toEqual({
+    expect(
+      fileDiffRequestFor(commit, { path: 'n', oldPath, status }, 'changes', 'shift_jis'),
+    ).toEqual({
       target: commit,
       path: 'n',
       oldPath,
       untracked: status === 'untracked',
       compare: 'changes',
+      encoding: 'shift_jis',
     });
   });
 
@@ -63,15 +66,16 @@ describe('fileDiffRequestFor', () => {
     'leaves the old path out of the request for %s, and keeps an untracked row untracked',
     (compare) => {
       const renamed = { path: 'n', oldPath: 'o', status: 'renamed' } as const;
-      expect(fileDiffRequestFor(commit, renamed, compare)).toEqual({
+      expect(fileDiffRequestFor(commit, renamed, compare, 'big5')).toEqual({
         target: commit,
         path: 'n',
         oldPath: null,
         untracked: false,
         compare,
+        encoding: 'big5',
       });
       const row = { path: 'u', oldPath: null, status: 'untracked' } as const;
-      expect(fileDiffRequestFor(commit, row, compare).untracked).toBe(true);
+      expect(fileDiffRequestFor(commit, row, compare, 'utf-8').untracked).toBe(true);
     },
   );
 });

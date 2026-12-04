@@ -1,13 +1,15 @@
 import { diffTitleOf, FailureKind, fileDiffRequestFor } from '../contracts/index';
+import { fileEncodingOf } from '../contracts/index';
 import type { DetailsTarget, FileCompare, FileDiffResponse, FileRow } from '../contracts/index';
 
+import { reportLayout } from './details-controls';
 import { closeDiff, placeArea } from './details-panel';
 import type { PanelParts, PanelState } from './details-panel';
 
 /**
  * Opening, answering and closing the diff view of a file (E04-M02-S05, S06): what a click
- * on a file's row does, what each view its menu offers does, and the three places the
- * view is told to close. The view's
+ * on a file's row does, what each view its menu offers does, a choice in the head's
+ * select of the encoding (E04-M02-S07), and the three places the view is told to close. The view's
  * own element is `./diff-body`; the rules are `src/contracts/diff-rows.ts`; where
  * the area sits while it is shown is `placeInForce`, read by `./details-panel`.
  *
@@ -29,8 +31,8 @@ export function openDiff(
   if (listener === null || state.open < 0) {
     return;
   }
-  const request = fileDiffRequestFor(target, file, compare);
-  const token = parts.diff.begin(diffTitleOf(request));
+  const request = fileDiffRequestFor(target, file, compare, state.layout.encoding);
+  const token = parts.diff.begin(diffTitleOf(request), request.encoding);
   if (!state.diffShown) {
     state.diffShown = true;
     placeArea(parts, state);
@@ -63,9 +65,19 @@ export function openDiff(
  * replaced or cleared close it, because what is shown may no longer be the file's.
  */
 export function listenDiff(parts: PanelParts, state: PanelState): void {
+  // The file the view shows, to read again when a person chooses another encoding.
+  let shown: Parameters<NonNullable<typeof parts.area.pane.on.file>> | null = null;
   parts.area.pane.on.file = (file, target, compare): void => {
+    shown = [file, target, compare];
     openDiff(parts, state, file, target, compare);
   };
+  parts.diff.encoding.addEventListener('change', () => {
+    const encoding = fileEncodingOf(parts.diff.encoding.value);
+    if (encoding !== null && shown !== null) {
+      reportLayout(state, { encoding });
+      openDiff(parts, state, ...shown);
+    }
+  });
   parts.area.pane.on.reset = (): void => {
     closeDiff(parts, state);
   };

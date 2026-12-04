@@ -122,6 +122,9 @@ export type {
  * git or the file system (E04-M02-S04).
  */
 export { FILE_DIFF_BYTE_LIMIT, FILE_DIFF_LINE_LIMIT, fileDiffRequestOf } from './file-diff';
+/** The encodings a file's text can be decoded with (E04-M02-S07). */
+export { DEFAULT_FILE_ENCODING, FILE_ENCODINGS, fileEncodingOf } from './file-encoding';
+export type { FileEncoding } from './file-encoding';
 export type {
   DiffHunk,
   DiffLine,

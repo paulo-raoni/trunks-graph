@@ -90,8 +90,11 @@ value DEFAULT_DETAILS_LAYOUT: DetailsLayout
 
 value DEFAULT_DETAILS_OPTIONS: DetailsOptions
 
+value DEFAULT_FILE_ENCODING: "utf-8" | "windows-1252" | "windows-1250" | "windows-1251" | "shift_jis" | "gb18030" | "big5" | "euc-kr"
+
 interface DetailsLayout {
     readonly divider: number
+    readonly encoding: "utf-8" | "windows-1252" | "windows-1250" | "windows-1251" | "shift_jis" | "gb18030" | "big5" | "euc-kr"
     readonly fileView: FileView | null
     readonly height: number
 }
@@ -151,6 +154,8 @@ value FILE_DIFF_BYTE_LIMIT: 1048576
 
 value FILE_DIFF_LINE_LIMIT: 5000
 
+value FILE_ENCODINGS: readonly FileEncoding[]
+
 interface Failure {
     readonly exitCode?: number
     readonly kind: "git-missing" | "not-a-repository" | "git-failed" | "bad-request" | "cancelled"
@@ -194,6 +199,7 @@ interface FileDiff {
 
 interface FileDiffRequest {
     readonly compare: "changes" | "at-revision" | "with-working-file"
+    readonly encoding: "utf-8" | "windows-1252" | "windows-1250" | "windows-1251" | "shift_jis" | "gb18030" | "big5" | "euc-kr"
     readonly oldPath: string | null
     readonly path: string
     readonly target: { readonly kind: "commit"; readonly hash: string; } | { readonly kind: "uncommitted"; }
@@ -201,6 +207,8 @@ interface FileDiffRequest {
 }
 
 type FileDiffResponse = import("./result").Failure | import("./result").Success<import("./file-diff").FileDiff>
+
+type FileEncoding = "utf-8" | "windows-1252" | "windows-1250" | "windows-1251" | "shift_jis" | "gb18030" | "big5" | "euc-kr"
 
 interface FileRow {
     readonly actions: readonly FileAction[]
@@ -433,9 +441,11 @@ value draggedHeight: (wanted: number, room: number) => number
 
 value fileActionRequestOf: (value: unknown) => FileActionRequest | null
 
-value fileDiffRequestFor: (target: DetailsTarget, file: Pick<FileRow, "path" | "oldPath" | "status">, compare: FileCompare) => FileDiffRequest
+value fileDiffRequestFor: (target: DetailsTarget, file: Pick<FileRow, "path" | "oldPath" | "status">, compare: FileCompare, encoding: FileEncoding) => FileDiffRequest
 
 value fileDiffRequestOf: (value: unknown) => FileDiffRequest | null
+
+value fileEncodingOf: (value: unknown) => FileEncoding | null
 
 value fileRowsOf: (files: readonly ChangedFile[], options: FileViewOptions) => readonly FileTreeRow[]
 
