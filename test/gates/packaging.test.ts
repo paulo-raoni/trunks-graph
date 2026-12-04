@@ -230,16 +230,16 @@ describe('the archive holds package.json and dist/, and nothing else', () => {
 
 describe('each executable names the product, the release, the company and the copyright', () => {
   const owner = { CompanyName: 'Trunks Graph', LegalCopyright: 'Copyright © 2026 Paulo Raoni' };
-  const versions = { ProductVersion: '0.4.0', FileVersion: '0.4.0.0' };
+  const versions = { ProductVersion: '0.5.0', FileVersion: '0.5.0.0' };
   const right = { ProductName: 'Trunks Graph', ...owner, ...versions };
 
-  it('the release is 0.4.0 of Trunks Graph', () => {
-    expect(gate.RELEASE).toEqual({ productName: 'Trunks Graph', version: '0.4.0' });
+  it('the release is 0.5.0 of Trunks Graph', () => {
+    expect(gate.RELEASE).toEqual({ productName: 'Trunks Graph', version: '0.5.0' });
   });
 
   it('the right name and version, in three numbers or four, have no finding', () => {
     expect(gate.versionFindings('the installer', right)).toEqual([]);
-    expect(gate.versionFindings('the installer', { ...right, FileVersion: '0.4.0' })).toEqual([]);
+    expect(gate.versionFindings('the installer', { ...right, FileVersion: '0.5.0' })).toEqual([]);
   });
 
   it("the copyright names LICENSE's year and holder with the sign ©, and Electron 44.3.0's own company and copyright are refused", () => {
@@ -265,8 +265,8 @@ describe('each executable names the product, the release, the company and the co
         FileVersion: '0.4.1.0',
       }),
     ).toEqual([
-      'the portable has ProductVersion "0.4.1", not 0.4.0',
-      'the portable has FileVersion "0.4.1.0", not 0.4.0',
+      'the portable has ProductVersion "0.4.1", not 0.5.0',
+      'the portable has FileVersion "0.4.1.0", not 0.5.0',
     ]);
   });
 

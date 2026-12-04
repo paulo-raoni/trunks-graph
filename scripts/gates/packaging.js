@@ -50,7 +50,7 @@ import { repositoryRoot, report } from './tree.js';
  * the input that produced it would agree with a wrong version planted there.
  * Moving the version moves this line in the same commit.
  */
-export const RELEASE = { productName: 'Trunks Graph', version: '0.4.0' };
+export const RELEASE = { productName: 'Trunks Graph', version: '0.5.0' };
 
 /**
  * The company and the copyright the files must name, both by the owner's ruling
