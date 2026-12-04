@@ -66,7 +66,7 @@ async function launched(args: string[], env: Record<string, string>): Promise<El
   return application;
 }
 
-test('the application is named Trunks Graph and is at 0.4.0', async () => {
+test('the application is named Trunks Graph and is at 0.5.0', async () => {
   const { parent } = parentWithFormer();
   const application = await launched([], { TRUNKS_GRAPH_APP_DATA: parent });
   const read = await application.evaluate(({ app }) => ({
@@ -76,7 +76,7 @@ test('the application is named Trunks Graph and is at 0.4.0', async () => {
   }));
   expect(read).toEqual({
     name: 'Trunks Graph',
-    version: '0.4.0',
+    version: '0.5.0',
     userData: join(parent, 'Trunks Graph'),
   });
   await expect.poll(async () => (await application.firstWindow()).title()).toBe('Trunks Graph');
