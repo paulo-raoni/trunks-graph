@@ -654,8 +654,13 @@ export function directoryDiffCheckArgs(top: string, base: string, revision: stri
  * 2026-12-04, git 2.56.0.windows.4). `tool` is read from git's own configuration and
  * is one argument, whatever it holds; `base` and `revision` are object names the
  * reader checked, and the revisions are given in full, never as `<revision>^!`,
- * which compared a root commit with the working tree. The configuration of
- * {@link baseArgs} reaches the tool through `GIT_CONFIG_PARAMETERS`.
+ * which compared a root commit with the working tree. **`--no-symlinks` is always
+ * given**: with the right-hand commit equal to HEAD's and the working files unchanged,
+ * git made each right-hand file a link to the working file, and on the Windows runner of
+ * continuous integration it could not make the link and ended, after the reply was given
+ * and before the tool ran (measured 2026-12-04, git 2.56.1.windows.1; the slice document
+ * has git's message). Copies need no link. The configuration of {@link baseArgs} reaches
+ * the tool through `GIT_CONFIG_PARAMETERS`.
  */
 export function directoryDiffArgs(
   top: string,
@@ -668,6 +673,7 @@ export function directoryDiffArgs(
     'difftool',
     '--dir-diff',
     '--no-prompt',
+    '--no-symlinks',
     `--tool=${tool}`,
     base,
     revision,

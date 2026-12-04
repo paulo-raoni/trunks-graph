@@ -32,6 +32,13 @@ const NO_CHANGE =
   'This commit changes no file against its first parent, so there is nothing to open in the diff tool.';
 const NOT_A_COMMIT = 'The external diff tool opens the changes of a commit only.';
 
+/** The refusal of this application's own that says `message`. */
+const refusedWith = (message: string): Result<never> => ({
+  ok: false,
+  kind: FailureKind.BadRequest,
+  message,
+});
+
 let scratch = '';
 let emptyGlobal = '';
 let counter = 0;
@@ -52,7 +59,8 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  rmSync(scratch, { recursive: true, force: true });
+  // Git is the last to leave a repository: it ends once the tool has, with the repository as its folder.
+  rmSync(scratch, { recursive: true, force: true, maxRetries: 50, retryDelay: 200 });
 });
 
 /**
@@ -273,12 +281,29 @@ describe('the tool that is run', () => {
   });
 });
 
+describe('what the tool is given', () => {
+  it('copies of the files, never links into the working folder, when the commit is the one checked out', async () => {
+    const made = makeCase();
+    const shape =
+      'for f in "$REMOTE"/*; do if [ -L "$f" ]; then echo "link ${f##*/}"; else echo "copy ${f##*/}"; fi; done ' +
+      '> "$MARK/out.tmp" && mv "$MARK/out.tmp" "$MARK/out"';
+    made.git('config', 'difftool.shape.cmd', shape);
+    made.git('config', 'diff.tool', 'shape');
+    // As on the runner of continuous integration, whose git links where it can, and where it cannot fails.
+    made.git('config', 'core.symlinks', 'true');
+    // The third commit is HEAD's and the working folder is clean: where git would link each file.
+    const [, , third = ''] = threeCommits(made);
+    expect(await open(made, third)).toEqual({ ok: true, value: { tool: 'shape' } });
+    expect(await written(made)).toBe('copy a.txt\ncopy n.txt\n');
+  });
+});
+
 describe('what is refused, before git is asked to open anything', () => {
   it('refuses a repository with no tool configured, and makes no folder', async () => {
     const made = makeCase();
     const [, , third = ''] = threeCommits(made);
     const opened = await open(made, third);
-    expect(opened).toEqual({ ok: false, kind: FailureKind.BadRequest, message: NO_TOOL });
+    expect(opened).toEqual(refusedWith(NO_TOOL));
     expect(foldersOf(made)).toEqual([]);
     expect(existsSync(join(made.marks, 'out'))).toBe(false);
   });
@@ -287,11 +312,7 @@ describe('what is refused, before git is asked to open anything', () => {
     const made = makeCase();
     made.git('config', 'diff.tool', '');
     const [, , third = ''] = threeCommits(made);
-    expect(await open(made, third)).toEqual({
-      ok: false,
-      kind: FailureKind.BadRequest,
-      message: NO_TOOL,
-    });
+    expect(await open(made, third)).toEqual(refusedWith(NO_TOOL));
     expect(foldersOf(made)).toEqual([]);
   });
 });
@@ -302,11 +323,7 @@ describe('what is refused of the commit asked for', () => {
     configure(made, { 'diff.tool': 'rec' });
     threeCommits(made);
     const empty = made.commit('empty');
-    expect(await open(made, empty)).toEqual({
-      ok: false,
-      kind: FailureKind.BadRequest,
-      message: NO_CHANGE,
-    });
+    expect(await open(made, empty)).toEqual(refusedWith(NO_CHANGE));
     expect(foldersOf(made)).toEqual([]);
     expect(existsSync(join(made.marks, 'out'))).toBe(false);
   });
@@ -327,11 +344,7 @@ describe('what is refused of the commit asked for', () => {
           target: target as never,
         }),
       );
-      expect(opened, JSON.stringify(target)).toEqual({
-        ok: false,
-        kind: FailureKind.BadRequest,
-        message: NOT_A_COMMIT,
-      });
+      expect(opened, JSON.stringify(target)).toEqual(refusedWith(NOT_A_COMMIT));
     }
     expect(foldersOf(made)).toEqual([]);
     expect(existsSync(join(made.marks, 'out'))).toBe(false);

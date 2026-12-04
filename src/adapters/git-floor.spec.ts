@@ -84,10 +84,11 @@ const FIRST_DOCUMENTED: ReadonlyMap<string, readonly [number, number]> = new Map
   ['--quiet', [1, 6]],
   // Read by E04-M02-S11 the same way, 2026-12-04, with `gh api` on Documentation/ of git/git at each `vX.Y.0`
   // tag; its slice document has the table. `git-difftool.txt` first exists at v1.6.3, where `--no-prompt` and
-  // `--tool=<tool>` are named; `--dir-diff` is named at v1.7.11 and not at v1.7.10; `--get-regexp` of
+  // `--tool=<tool>` are named; `--dir-diff` is named at v1.7.11 and not at v1.7.10; `--no-symlinks` is named at v1.8.0 and not at v1.7.12; `--get-regexp` of
   // `git-config.txt` is present at v1.6.0, the oldest tag read.
   ['--get-regexp', [1, 6]],
   ['--no-prompt', [1, 6]],
+  ['--no-symlinks', [1, 8]],
   ['--tool', [1, 6]],
   ['--dir-diff', [1, 7]],
 ]);
