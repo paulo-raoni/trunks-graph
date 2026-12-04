@@ -31,7 +31,7 @@ interface BranchSelection {
 
 value CHAIN_SEPARATOR: " / "
 
-value CHANNELS: { readonly startupRepository: "repository:startup"; readonly openRepository: "repository:open"; readonly cancelOpen: "repository:cancel-open"; readonly chooseFolder: "repository:choose-folder"; readonly loadMoreCommits: "repository:load-more-commits"; readonly refresh: "repository:refresh"; readonly commitDetails: "repository:commit-details"; readonly fileAction: "repository:file-action"; readonly fileDiff: "repository:file-diff"; readonly applicationInfo: "application:info"; readonly themeChoice: "theme:choice"; readonly chooseTheme: "theme:choose"; readonly detailsOptions: "details:options"; readonly chooseDetailsOptions: "details:choose-options"; readonly keepDetailsLayout: "details:keep-layout"; readonly unkeptChoice: "application:unkept-choice"; }
+value CHANNELS: { readonly startupRepository: "repository:startup"; readonly openRepository: "repository:open"; readonly cancelOpen: "repository:cancel-open"; readonly chooseFolder: "repository:choose-folder"; readonly loadMoreCommits: "repository:load-more-commits"; readonly refresh: "repository:refresh"; readonly commitDetails: "repository:commit-details"; readonly fileAction: "repository:file-action"; readonly fileDiff: "repository:file-diff"; readonly directoryDiff: "repository:directory-diff"; readonly applicationInfo: "application:info"; readonly themeChoice: "theme:choice"; readonly chooseTheme: "theme:choose"; readonly detailsOptions: "details:options"; readonly chooseDetailsOptions: "details:choose-options"; readonly keepDetailsLayout: "details:keep-layout"; readonly unkeptChoice: "application:unkept-choice"; }
 
 type CancelOpenResponse = import("./result").Failure | import("./result").Success<import("./ipc").CancelledOpen>
 
@@ -47,7 +47,7 @@ interface ChangedFile {
     readonly status: "added" | "modified" | "deleted" | "renamed" | "copied" | "type-changed" | "untracked"
 }
 
-type ChannelName = "repository:startup" | "repository:open" | "repository:cancel-open" | "repository:choose-folder" | "repository:load-more-commits" | "repository:refresh" | "repository:commit-details" | "repository:file-action" | "repository:file-diff" | "application:info" | "theme:choice" | "theme:choose" | "details:options" | "details:choose-options" | "details:keep-layout" | "application:unkept-choice"
+type ChannelName = "repository:startup" | "repository:open" | "repository:cancel-open" | "repository:choose-folder" | "repository:load-more-commits" | "repository:refresh" | "repository:commit-details" | "repository:file-action" | "repository:file-diff" | "repository:directory-diff" | "application:info" | "theme:choice" | "theme:choose" | "details:options" | "details:choose-options" | "details:keep-layout" | "application:unkept-choice"
 
 type ChooseFolderResponse = import("./result").Failure | import("./result").Success<import("./ipc").ChosenFolder>
 
@@ -149,6 +149,16 @@ interface DiffRow {
 }
 
 type DiffRowKind = import("./file-diff").DiffLineKind | "hunk"
+
+interface DirectoryDiffOpened {
+    readonly tool: string
+}
+
+interface DirectoryDiffRequest {
+    readonly target: { readonly kind: "commit"; readonly hash: string; }
+}
+
+type DirectoryDiffResponse = import("./result").Failure | import("./result").Success<import("./directory-diff").DirectoryDiffOpened>
 
 value FILE_DIFF_BYTE_LIMIT: 1048576
 
@@ -256,6 +266,7 @@ interface GitGraphicalBridge {
     readonly chooseTheme: (request: ChooseThemeRequest) => Promise<ChooseThemeResponse>
     readonly commitDetails: (request: DetailsRequest) => Promise<DetailsResponse>
     readonly detailsOptions: () => Promise<DetailsOptionsResponse>
+    readonly directoryDiff: (request: DirectoryDiffRequest) => Promise<DirectoryDiffResponse>
     readonly fileAction: (request: FileActionRequest) => Promise<FileActionResponse>
     readonly fileDiff: (request: FileDiffRequest) => Promise<FileDiffResponse>
     readonly keepDetailsLayout: (request: KeepDetailsLayoutRequest) => Promise<KeepDetailsLayoutResponse>
@@ -434,6 +445,8 @@ value diffNotesOf: (diff: FileDiff, compare: FileCompare) => readonly string[]
 value diffRowsOf: (diff: FileDiff, compare: FileCompare) => readonly DiffRow[]
 
 value diffTitleOf: (request: Pick<FileDiffRequest, "target" | "path" | "oldPath" | "compare">) => string
+
+value directoryDiffRequestOf: (value: unknown) => DirectoryDiffRequest | null
 
 value draggedDivider: (pointer: number, left: number, width: number) => number
 

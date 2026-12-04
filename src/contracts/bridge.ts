@@ -1,5 +1,6 @@
 import type { DetailsRequest, DetailsResponse } from './commit-details';
 import type { DetailsOptions } from './details-layout';
+import type { DirectoryDiffRequest, DirectoryDiffResponse } from './directory-diff';
 import type { FileActionRequest, FileActionResponse } from './file-action';
 import type { FileDiffRequest, FileDiffResponse } from './file-diff';
 import type {
@@ -74,6 +75,12 @@ export interface GitGraphicalBridge {
    * or the file system.
    */
   readonly fileDiff: (request: FileDiffRequest) => Promise<FileDiffResponse>;
+  /**
+   * Start git's diff tool on a commit's changes against its first parent, and
+   * answer once it has started, never once it has ended (E04-M02-S11). The request
+   * is checked once, in the main process, before anything of it reaches git.
+   */
+  readonly directoryDiff: (request: DirectoryDiffRequest) => Promise<DirectoryDiffResponse>;
   /** Report the application's own versions. */
   readonly applicationInfo: () => Promise<ApplicationInfoResponse>;
   /** Report the colour scheme in force. */

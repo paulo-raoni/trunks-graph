@@ -3,6 +3,8 @@ import type {
   CommitColumns,
   CommitDetails,
   DetailsTarget,
+  DirectoryDiffOpened,
+  DirectoryDiffRequest,
   FileDiff,
   FileDiffRequest,
   Refs,
@@ -114,6 +116,17 @@ export interface FileDiffQuery extends FileDiffRequest {
   readonly repositoryPath: string;
 }
 
+/**
+ * Which commit's changes to open in the diff tool, and where (E04-M02-S11): the
+ * request, which the main process checked (`directoryDiffRequestOf` of
+ * `src/contracts/directory-diff.ts`), and the repository. The reader checks the
+ * target again, because it reaches a command line.
+ */
+export interface DirectoryDiffQuery extends DirectoryDiffRequest {
+  /** A path inside the repository, as a page was read from. */
+  readonly repositoryPath: string;
+}
+
 /** Where the program that reads repositories was found, and which one it is. */
 export interface ReaderDescription {
   /** The absolute path the reader is running. */
@@ -149,4 +162,10 @@ export interface RepositoryReader {
    * or why they could not be read.
    */
   readFileDiff(query: FileDiffQuery): Promise<Result<FileDiff>>;
+  /**
+   * Start the diff tool configured for git on a commit's changes against its first
+   * parent, and answer once it has started: it is not waited for and not ended
+   * (E04-M02-S11). Refused when no tool is configured or the commit changes no file.
+   */
+  openDirectoryDiff(query: DirectoryDiffQuery): Promise<Result<DirectoryDiffOpened>>;
 }

@@ -1,6 +1,13 @@
-import type { CommitDetails, FileDiff, Result, UncommittedDetails } from '../contracts/index';
+import type {
+  CommitDetails,
+  DirectoryDiffOpened,
+  FileDiff,
+  Result,
+  UncommittedDetails,
+} from '../contracts/index';
 import type {
   DetailsQuery,
+  DirectoryDiffQuery,
   FileDiffQuery,
   PageRequest,
   ReaderDescription,
@@ -10,6 +17,7 @@ import type {
 import type { FilePlace, FilePlaceQuery } from '../ports/repository-reader';
 
 import { readGitDetails } from './git-details';
+import { readGitDirectoryDiff } from './git-directory-diff';
 import { readGitFileDiff } from './git-file-diff';
 import { readGitFilePlace } from './git-file-place';
 import { discoverGit } from './git-executable';
@@ -81,5 +89,7 @@ export function createGitRepositoryReader(options: GitReaderOptions = {}): Repos
       withGit((git) => readGitFilePlace(git, query)),
     readFileDiff: (query: FileDiffQuery): Promise<Result<FileDiff>> =>
       withGit((git) => readGitFileDiff(git, query)),
+    openDirectoryDiff: (query: DirectoryDiffQuery): Promise<Result<DirectoryDiffOpened>> =>
+      withGit((git) => readGitDirectoryDiff(git, query)),
   };
 }

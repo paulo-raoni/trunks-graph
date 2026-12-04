@@ -1,4 +1,10 @@
-import type { BranchSelection, DetailsTarget, FileDiffRequest, Result } from '../contracts/index';
+import type {
+  BranchSelection,
+  DetailsTarget,
+  DirectoryDiffRequest,
+  FileDiffRequest,
+  Result,
+} from '../contracts/index';
 
 /**
  * What crosses between the main process and the utility process that reads
@@ -94,7 +100,15 @@ export type RepositoryQuestion =
        * again.
        */
       readonly kind: 'file-diff';
-    } & FileDiffRequest);
+    } & FileDiffRequest)
+  | ({
+      /**
+       * A commit's changes opened in the diff tool configured for git (E04-M02-S11). The
+       * main process checked the request before it asked; the reader checks the target
+       * again.
+       */
+      readonly kind: 'directory-diff';
+    } & DirectoryDiffRequest);
 
 /**
  * A question with the number its answer will carry back.
@@ -111,7 +125,7 @@ export type RepositoryRequest = RepositoryQuestion & { readonly id: number };
  * an open, a load and a refresh, a `CancelledOpen` for `cancel-open`, a
  * `ReaderDescription` for `describe`, a `CommitDetails` or an
  * `UncommittedDetails` for `details`, a `FilePlace` for `file-place`, a `FileDiff` for
- * `file-diff` — so it is `unknown` here
+ * `file-diff`, a `DirectoryDiffOpened` for `directory-diff` — so it is `unknown` here
  * and is narrowed at the one place that knows which question it asked. A tagged
  * union would carry the tag over the wire and still be narrowed by a cast on
  * arrival, because nothing type-checks a structured clone.

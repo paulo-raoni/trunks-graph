@@ -24,6 +24,11 @@ import type { Result } from '../contracts/index';
  * **Standard error is kept, and it is what the user is shown.** `src/contracts/`
  * says a failure carries git's own message, because a friendlier sentence
  * written here is a sentence the user cannot act on.
+ *
+ * **One process is started and never ended by this application**: `startGit`, for
+ * the diff tool of a commit's changes (E04-M02-S11). Git's folder for the tool is
+ * removed by git alone, once the tool exits, and a git that is killed leaves it
+ * behind; every other process here is awaited, and ended when its read is.
  */
 
 /**
@@ -323,5 +328,55 @@ function watch(
   child.on('close', (code: number | null) => {
     signal?.removeEventListener('abort', end);
     settle(outcomeOf(run, state, code));
+  });
+}
+
+/**
+ * Start git and leave it: answer once it has started, never wait for it, and
+ * never end it (E04-M02-S11).
+ *
+ * This is the one process the application starts and does not end. It is a
+ * diff tool's `git difftool`, which stays as long as the person keeps the tool
+ * open, and **killing it leaves the folder it made in the temporary directory
+ * behind** (measured on 2026-12-04, git 2.56.0.windows.4): only git removes that
+ * folder, once the tool exits. So the process is detached, its standard input,
+ * output and error are ignored, it is `unref`ed so that it never keeps this
+ * process alive, and it is started outside {@link endedBy}, so that a cancelled
+ * read, a refresh, a closed window or the application's quit never ends it. The
+ * environment is {@link readingEnvironment}'s, like every other run.
+ *
+ * Answered `{ ok: true }` on git's `spawn` event; a git that could not be
+ * started is answered as {@link runGit} answers it.
+ */
+export function startGit(executable: string, args: readonly string[]): Promise<Result<void>> {
+  return new Promise<Result<void>>((settle) => {
+    let child: ChildProcess;
+    try {
+      child = spawn(executable, [...args], {
+        env: readingEnvironment(process.env),
+        detached: true,
+        stdio: 'ignore',
+        shell: false,
+      });
+    } catch (cause) {
+      const said = cause instanceof Error ? cause.message : String(cause);
+      settle(failedWith(`git could not be started: ${said}`, null));
+      return;
+    }
+    child.on('error', (cause: NodeJS.ErrnoException) => {
+      settle(
+        cause.code === 'ENOENT'
+          ? {
+              ok: false,
+              kind: FailureKind.GitMissing,
+              message: `${executable} could not be started`,
+            }
+          : failedWith(`git could not be started: ${cause.message}`, null),
+      );
+    });
+    child.once('spawn', () => {
+      child.unref();
+      settle({ ok: true, value: undefined });
+    });
   });
 }

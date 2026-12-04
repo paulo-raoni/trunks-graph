@@ -1,8 +1,9 @@
-import type { FileActionResponse } from '../contracts/index';
+import type { Result } from '../contracts/index';
 
 /**
- * The line of the changed-files pane that says why an action failed (E04-M01-S10), and
- * the rule that keeps a late reply off it (E07-M01-S02).
+ * The line of the changed-files pane that says why an action failed (E04-M01-S10), or why a
+ * commit could not be opened in the diff tool (E04-M02-S11), and the rule that keeps a late
+ * reply off it (E07-M01-S02).
  *
  * Whatever is shown, cleared or asked again **supersedes** the replies still on their
  * way: an action's reply comes back later than the click, and by then the pane may show
@@ -12,8 +13,11 @@ import type { FileActionResponse } from '../contracts/index';
 export interface Notice {
   /** Show `text`, or clear the line with `''`, and supersede every reply still on its way. */
   readonly show: (text: string) => void;
-  /** Show the failure of `reply`, unless something was shown or asked after this call. */
-  readonly follow: (reply: Promise<FileActionResponse>) => void;
+  /**
+   * Show the failure of `reply`, unless something was shown or asked after this call: the
+   * reply of any request that answers a `Result` (E04-M02-S11 widened it from a file action's).
+   */
+  readonly follow: (reply: Promise<Result<unknown>>) => void;
 }
 
 /** Make the notice of `line`, which is hidden while it has nothing to say. */
@@ -26,7 +30,7 @@ export function createNotice(line: HTMLElement): Notice {
   };
   return {
     show,
-    follow: (reply: Promise<FileActionResponse>): void => {
+    follow: (reply: Promise<Result<unknown>>): void => {
       const asked = latest;
       const say = (text: string): void => {
         if (asked === latest) show(text);
