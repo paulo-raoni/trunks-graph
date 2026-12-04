@@ -65,8 +65,9 @@ function of(
   path: string,
   oldPath: unknown = null,
   untracked: unknown = false,
+  compare: unknown = 'changes',
 ): unknown {
-  return { target: { kind: 'commit', hash }, path, oldPath, untracked };
+  return { target: { kind: 'commit', hash }, path, oldPath, untracked, compare };
 }
 
 /** Read a modified, a binary, a renamed and an untracked file, each reply whole. */
@@ -75,13 +76,23 @@ async function readsEach(page: Page, hash: string): Promise<void> {
   expect(await ask(page, of(hash, 'deep/er/still/leaf.txt'))).toEqual(
     success('deep/er/still/leaf.txt', { hunks: leaf }),
   );
+  const whole = [hunk([0, 0, 1, 2], '+leaf', '+and a second line')];
+  expect(await ask(page, of(hash, 'deep/er/still/leaf.txt', null, false, 'at-revision'))).toEqual(
+    success('deep/er/still/leaf.txt', { hunks: whole }),
+  );
   expect(await ask(page, of(hash, 'binary.dat'))).toEqual(success('binary.dat', { binary: true }));
   const renamed = [hunk([1, 5, 1, 5], ' one', ' two', '-three', '+THREE', ' four', ' five')];
   expect(await ask(page, of(hash, 'renamed.txt', 'rename-me.txt'))).toEqual(
     success('renamed.txt', { hunks: renamed }, 'rename-me.txt'),
   );
   const path = 'untracked ünï.txt';
-  const untracked = { target: { kind: 'uncommitted' }, path, oldPath: null, untracked: true };
+  const untracked = {
+    target: { kind: 'uncommitted' },
+    path,
+    oldPath: null,
+    untracked: true,
+    compare: 'changes',
+  };
   const added = [hunk([0, 0, 1, 1], '+untracked')];
   expect(await ask(page, untracked)).toEqual(success(path, { hunks: added }));
 }
@@ -99,10 +110,19 @@ async function refusesEach(page: Page, hash: string, trace: string): Promise<voi
       path: 'renamed.txt',
       oldPath: null,
       untracked: false,
+      compare: 'changes',
     },
     of(hash, 'renamed.txt', 7),
     of(hash, 'u.txt', 'renamed.txt', true),
     of(hash, 'u.txt', null, 'yes'),
+    ...['at-revision', 'with-working-file'].flatMap((compare) => [
+      { ...(of(hash, 'a.txt', null, false, compare) as object), target: { kind: 'uncommitted' } },
+      { ...(of(hash, 'a.txt', null, true, compare) as object), target: { kind: 'uncommitted' } },
+      of(hash, 'renamed.txt', 'rename-me.txt', false, compare),
+    ]),
+    of(hash, 'a.txt', null, false, 'changed'),
+    of(hash, 'a.txt', null, false, null),
+    { target: { kind: 'commit', hash }, path: 'a.txt', oldPath: null, untracked: false },
     null,
   ]) {
     expect(await ask(page, request), JSON.stringify(request)).toEqual({

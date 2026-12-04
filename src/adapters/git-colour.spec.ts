@@ -15,6 +15,7 @@ import {
   commitDetailsArgs,
   commitLogArgs,
   diffPlaceArgs,
+  fileAtRevisionArgs,
   fileDiffArgs,
   fileMoveDiffArgs,
   fileUnstagedArgs,
@@ -309,6 +310,7 @@ function exportedLists(where: string): readonly (readonly [string, readonly stri
     ['fileMoveDiffArgs, the index', fileMoveDiffArgs(where, hash, null, 'x', 'x/a.txt'), 'diff'],
     ['fileUnstagedArgs', fileUnstagedArgs(where, 'x/a.txt', false), 'diff'],
     ['objectTypeArgs', objectTypeArgs(where, `${hash}:a`), 'cat-file'],
+    ['fileAtRevisionArgs', fileAtRevisionArgs(where, hash, 'a'), 'cat-file'],
   ];
 }
 

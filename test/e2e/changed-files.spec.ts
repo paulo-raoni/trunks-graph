@@ -270,16 +270,21 @@ test('a deleted, an added and a modified file show their hover icons and their m
       await page.locator(ROWS, { hasText: name }).click({ button: 'right' });
       return page.locator('.files__menu:not([hidden]) > *').allTextContents();
     };
+    // The views of a file come first (E04-M02-S06): a deleted file of a commit has its changes alone.
+    const views = ['View Diff', 'View File at This Revision', 'View Diff with Working File'];
     expect(await entries('delete-me.txt')).toEqual([
+      'View Diff',
       'Copy Absolute File Path',
       'Copy Relative File Path',
     ]);
     expect(await entries('added.txt')).toEqual([
+      ...views,
       'Open File',
       'Copy Absolute File Path',
       'Copy Relative File Path',
     ]);
     expect(await entries('renamed.txt')).toEqual([
+      ...views,
       'Open File',
       'Copy Absolute File Path',
       'Copy Relative File Path',

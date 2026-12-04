@@ -16,9 +16,23 @@ import type { Result } from './result';
  * together, as the list holds it. An untracked file is read as wholly added. The
  * slice document, `S04-reading-a-files-diff.md`, has how git is asked and what
  * each request costs.
+ *
+ * A request also says what to show of the file (E04-M02-S06, {@link FileCompare}):
+ * its changes, its whole text as it was at a commit, or the diff from the file at a
+ * commit to the file in the working folder. The last two are read for a commit alone,
+ * and `S06-file-at-revision.md` has how git is asked for them.
  */
 
-/** Read the changes of one file listed in the details of `target`. */
+/**
+ * What a file's view shows: its changes (what a click on its row shows), its text
+ * at the commit, or its diff with the working file.
+ */
+export type FileCompare = 'changes' | 'at-revision' | 'with-working-file';
+
+/** The three values of {@link FileCompare}. */
+const COMPARES: readonly unknown[] = ['changes', 'at-revision', 'with-working-file'];
+
+/** Read what `compare` says of one file listed in the details of `target`. */
 export interface FileDiffRequest {
   readonly target: DetailsTarget;
   /** `ChangedFile.path`. */
@@ -27,6 +41,8 @@ export interface FileDiffRequest {
   readonly oldPath: string | null;
   /** Whether the list gave the file the status `untracked`. */
   readonly untracked: boolean;
+  /** What to show of the file. */
+  readonly compare: FileCompare;
 }
 
 export type DiffLineKind = 'context' | 'added' | 'removed';
@@ -82,30 +98,50 @@ export const FILE_DIFF_LINE_LIMIT = 5000;
 export const FILE_DIFF_BYTE_LIMIT = 1_048_576;
 
 /**
+ * The `compare` a request of `target` and `oldPath` can make, or `null`: one of the
+ * three, and the two views of a revision only for a commit and an `oldPath` of `null`.
+ */
+function compareOf(compare: unknown, target: DetailsTarget, oldPath: unknown): FileCompare | null {
+  if (!COMPARES.includes(compare)) {
+    return null;
+  }
+  const asked = compare as FileCompare;
+  return asked === 'changes' || (target.kind === 'commit' && oldPath === null) ? asked : null;
+}
+
+/**
  * The request `value` is, or `null`: a target {@link detailsTargetOf} accepts, a
  * `path` {@link isRelativeFilePath} accepts, an `oldPath` that is `null` or one it
- * accepts, and an `untracked` that is a boolean, with `oldPath` `null` when
- * `untracked` is true. The answer is a new object holding those four fields alone.
+ * accepts, an `untracked` that is a boolean, and a `compare` that is one of the
+ * three of {@link FileCompare}. `oldPath` is `null` when `untracked` is true, and
+ * `'at-revision'` and `'with-working-file'` are accepted only for a target of kind
+ * `commit` and an `oldPath` of `null`. The answer is a new object holding those
+ * five fields alone.
  */
 export function fileDiffRequestOf(value: unknown): FileDiffRequest | null {
   if (typeof value !== 'object' || value === null) {
     return null;
   }
-  const { target, path, oldPath, untracked } = value as {
+  const { target, path, oldPath, untracked, compare } = value as {
     readonly target?: unknown;
     readonly path?: unknown;
     readonly oldPath?: unknown;
     readonly untracked?: unknown;
+    readonly compare?: unknown;
   };
   const checked = detailsTargetOf(target);
   if (checked === null || !isRelativeFilePath(path) || typeof untracked !== 'boolean') {
     return null;
   }
+  const asked = compareOf(compare, checked, oldPath);
+  if (asked === null) {
+    return null;
+  }
   if (oldPath === null) {
-    return { target: checked, path, oldPath, untracked };
+    return { target: checked, path, oldPath, untracked, compare: asked };
   }
   if (untracked || !isRelativeFilePath(oldPath)) {
     return null;
   }
-  return { target: checked, path, oldPath, untracked };
+  return { target: checked, path, oldPath, untracked, compare: asked };
 }

@@ -73,7 +73,13 @@ async function counted(
   const saved = process.env['GIT_TRACE2_EVENT'];
   process.env['GIT_TRACE2_EVENT'] = trace;
   try {
-    const query = { oldPath: null, untracked: false, ...request, repositoryPath };
+    const query = {
+      oldPath: null,
+      untracked: false,
+      compare: 'changes' as const,
+      ...request,
+      repositoryPath,
+    };
     const reply = await reader.readFileDiff(query as FileDiffRequest & { repositoryPath: string });
     const started = readFileSync(trace, 'utf8')
       .split('\n')

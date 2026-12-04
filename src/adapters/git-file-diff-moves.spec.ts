@@ -194,6 +194,7 @@ function read(name: string, path: string, oldPath: string | null): Promise<Resul
     path,
     oldPath,
     untracked: false,
+    compare: 'changes',
   };
   return reader.readFileDiff({ ...request, repositoryPath: repositories.get(name) ?? '' });
 }

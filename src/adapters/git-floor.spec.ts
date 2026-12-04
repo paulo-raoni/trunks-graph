@@ -8,6 +8,7 @@ import { fileDiffPathspecs } from '../core/parse/index';
 import {
   commitDetailsArgs,
   diffPlaceArgs,
+  fileAtRevisionArgs,
   fileDiffArgs,
   fileMoveDiffArgs,
   fileUnstagedArgs,
@@ -172,6 +173,7 @@ describe('the details read, on the git the setup states', () => {
       fileUnstagedArgs('repository', 'x/a.txt', false),
       fileUnstagedArgs('repository', 'x/a.txt', true),
       objectTypeArgs('repository', `${'0'.repeat(40)}:a`),
+      fileAtRevisionArgs('repository', '0'.repeat(40), 'a'),
     ];
     for (const list of lists) {
       for (const option of optionsOf(list)) {

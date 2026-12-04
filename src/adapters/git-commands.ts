@@ -498,6 +498,19 @@ export function objectTypeArgs(top: string, name: string): string[] {
 }
 
 /**
+ * Read the bytes of the file `path` as the commit `revision` holds it
+ * (`git cat-file blob <revision>:<path>`, E04-M02-S06): the commit's own blob, with
+ * no filter, no textconv and no end-of-line conversion applied. A path the commit
+ * does not hold, and a submodule's entry, end git with status 128. `revision` is an
+ * object name read from git's own output, checked by `diffPlaceOf`, so
+ * `<revision>:<path>` is never read as an option; the path was checked by the main
+ * process.
+ */
+export function fileAtRevisionArgs(top: string, revision: string, path: string): string[] {
+  return [...baseArgs(top), 'cat-file', 'blob', `${revision}:${path}`];
+}
+
+/**
  * The options of a file's diff, each because a user's own configuration or
  * environment would otherwise change what the patch holds or replace it:
  *

@@ -1,4 +1,5 @@
-import type { FileAction, FileView } from '../contracts/index';
+import { fileViewsOf } from '../contracts/index';
+import type { DetailsTarget, FileAction, FileCompare, FileRow, FileView } from '../contracts/index';
 
 /**
  * The one menu of the changed-files pane (E04-M01-S10): the context menu of a
@@ -8,7 +9,8 @@ import type { FileAction, FileView } from '../contracts/index';
  * rewritten at each opening, never one per row
  * (`docs/ADR-0002-architecture-and-performance.md` decision 5). It is built from
  * elements and `textContent`, so no path is ever read as markup, and it holds no
- * rule about what an entry does: the pane says, this module shows.
+ * rule about what an entry does: the pane says, this module shows. A file's menu lists
+ * first the views of the file it offers (E04-M02-S06), then its actions.
  *
  * It closes when an entry is chosen, on a click anywhere else, when anything
  * scrolls, when the window loses focus and when the pane asks. Escape and the
@@ -53,6 +55,25 @@ const MENU_LABELS: Readonly<Record<FileAction, string>> = {
   'copy-relative-path': 'Copy Relative File Path',
 };
 
+const VIEW_LABELS: Readonly<Record<FileCompare, string>> = {
+  changes: 'View Diff',
+  'at-revision': 'View File at This Revision',
+  'with-working-file': 'View Diff with Working File',
+};
+
+/** The context menu's lines that show a file (E04-M02-S06): one entry for each of `views`, which `run` does. */
+export function viewEntries(
+  views: readonly FileCompare[],
+  run: (view: FileCompare) => void,
+): MenuEntry[] {
+  return views.map((view) => ({
+    label: VIEW_LABELS[view],
+    run: (): void => {
+      run(view);
+    },
+  }));
+}
+
 /** The context menu's lines for a file: one entry for each action it has, which `run` does. */
 export function actionEntries(
   actions: readonly FileAction[],
@@ -64,6 +85,26 @@ export function actionEntries(
       run(name);
     },
   }));
+}
+
+/**
+ * The context menu's lines for `file`, a row of the files listed in `target`: one for
+ * each view it offers, then one for each action it has. `target` is `null` before
+ * any file is listed, and no view is offered then.
+ */
+export function fileEntries(
+  target: DetailsTarget | null,
+  file: FileRow,
+  showView: (view: FileCompare, target: DetailsTarget) => void,
+  run: (action: FileAction) => void,
+): MenuEntry[] {
+  const views =
+    target === null
+      ? []
+      : viewEntries(fileViewsOf(target, file), (view) => {
+          showView(view, target);
+        });
+  return [...views, ...actionEntries(file.actions, run)];
 }
 
 /** The options menu's lines: each group's title, then its values, the chosen one marked. */

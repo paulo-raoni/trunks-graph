@@ -1,12 +1,13 @@
 import { diffTitleOf, FailureKind, fileDiffRequestFor } from '../contracts/index';
-import type { DetailsTarget, FileDiffResponse, FileRow } from '../contracts/index';
+import type { DetailsTarget, FileCompare, FileDiffResponse, FileRow } from '../contracts/index';
 
 import { closeDiff, placeArea } from './details-panel';
 import type { PanelParts, PanelState } from './details-panel';
 
 /**
- * Opening, answering and closing the diff view of a file (E04-M02-S05): what a click
- * on a file's row does, and the three places the view is told to close. The view's
+ * Opening, answering and closing the diff view of a file (E04-M02-S05, S06): what a click
+ * on a file's row does, what each view its menu offers does, and the three places the
+ * view is told to close. The view's
  * own element is `./diff-body`; the rules are `src/contracts/diff-rows.ts`; where
  * the area sits while it is shown is `placeInForce`, read by `./details-panel`.
  *
@@ -16,18 +17,19 @@ import type { PanelParts, PanelState } from './details-panel';
  * draws nothing and opens nothing.
  */
 
-/** What a person's click on file `file` of the files listed in `target` does. */
+/** What a person's click on file `file` of the files listed in `target`, or a view chosen in its menu, does. */
 export function openDiff(
   parts: PanelParts,
   state: PanelState,
   file: FileRow,
   target: DetailsTarget,
+  compare: FileCompare,
 ): void {
   const listener = parts.diff.on.diff;
   if (listener === null || state.open < 0) {
     return;
   }
-  const request = fileDiffRequestFor(target, file);
+  const request = fileDiffRequestFor(target, file, compare);
   const token = parts.diff.begin(diffTitleOf(request));
   if (!state.diffShown) {
     state.diffShown = true;
@@ -40,7 +42,7 @@ export function openDiff(
         return;
       }
       if (reply.ok) {
-        parts.diff.draw(reply.value);
+        parts.diff.draw(reply.value, request.compare);
       } else if (reply.kind === FailureKind.Cancelled) {
         closeDiff(parts, state);
       } else {
@@ -57,12 +59,12 @@ export function openDiff(
 
 /**
  * Register what the view hears of the files pane and of its own close button: a
- * file clicked opens its diff, and files replaced or cleared close it, because the
- * diff shown may no longer be the file's.
+ * file clicked opens its diff, a view chosen in its menu opens that view, and files
+ * replaced or cleared close it, because what is shown may no longer be the file's.
  */
 export function listenDiff(parts: PanelParts, state: PanelState): void {
-  parts.area.pane.on.file = (file, target): void => {
-    openDiff(parts, state, file, target);
+  parts.area.pane.on.file = (file, target, compare): void => {
+    openDiff(parts, state, file, target, compare);
   };
   parts.area.pane.on.reset = (): void => {
     closeDiff(parts, state);

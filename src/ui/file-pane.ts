@@ -5,6 +5,7 @@ import type {
   FileAction,
   FileActionRequest,
   FileActionResponse,
+  FileCompare,
   FileRow,
   FileTreeRow,
   FileView,
@@ -14,7 +15,7 @@ import { createNotice } from './file-notice';
 import type { Notice } from './file-notice';
 import { createPoolRow, FILE_ROW_HEIGHT, icon, make, writeRow } from './file-row';
 import type { PoolRow } from './file-row';
-import { actionEntries, createFileMenu, optionEntries, optionGroups } from './file-menu';
+import { createFileMenu, fileEntries, optionEntries, optionGroups } from './file-menu';
 import type { FileMenu, OptionGroup, Settings } from './file-menu';
 
 /**
@@ -52,8 +53,12 @@ export interface PaneListeners {
   view: ((view: FileView) => void) | null;
   /** The three options, after the menu changed one. */
   settings: ((settings: Settings) => void) | null;
-  /** A file's row was clicked outside its action buttons (E04-M02-S05), with what it was listed in. */
-  file: ((file: FileRow, target: DetailsTarget) => void) | null;
+  /**
+   * A file's row was clicked outside its action buttons, which asks for its changes (E04-M02-S05), or
+   * one of the views its menu offers was chosen (E04-M02-S06): the file, what it was listed in, and
+   * what to show of it.
+   */
+  file: ((file: FileRow, target: DetailsTarget, compare: FileCompare) => void) | null;
   /** The files were replaced or cleared: whatever was shown for the old ones may no longer be theirs. */
   reset: (() => void) | null;
 }
@@ -215,7 +220,7 @@ function clicked(parts: Parts, state: State, event: MouseEvent): void {
   } else if (button instanceof HTMLElement) {
     perform(parts, state, button.dataset['action'] as FileAction, row);
   } else if (state.target !== null) {
-    state.on.file?.(row, state.target);
+    state.on.file?.(row, state.target, 'changes');
   }
 }
 
@@ -225,9 +230,16 @@ function contextOf(parts: Parts, state: State, event: MouseEvent): void {
     return;
   }
   event.preventDefault();
-  const entries = actionEntries(row.actions, (name) => {
-    perform(parts, state, name, row);
-  });
+  const entries = fileEntries(
+    state.target,
+    row,
+    (compare, target) => {
+      state.on.file?.(row, target, compare);
+    },
+    (name) => {
+      perform(parts, state, name, row);
+    },
+  );
   parts.menu.open(entries, event.clientX, event.clientY, event);
 }
 

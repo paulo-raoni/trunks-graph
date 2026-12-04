@@ -88,6 +88,7 @@ describe('a diff past the bound', () => {
       path: 'big.txt',
       oldPath: null,
       untracked: false,
+      compare: 'changes',
     });
     if (!reply.ok) {
       throw new Error(reply.message);
@@ -120,6 +121,7 @@ describe('a diff past the bound', () => {
       path: 'wide.txt',
       oldPath: null,
       untracked: true,
+      compare: 'changes',
     });
     const held = Math.floor(FILE_DIFF_BYTE_LIMIT / 1001);
     expect(reply.ok && reply.value.truncated).toBe(true);

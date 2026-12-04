@@ -15,11 +15,12 @@ import {
   outerPaths,
   pushFileDiff,
 } from '../core/parse/index';
-import type { DiffPlace, FileDiffParser } from '../core/parse/index';
+import type { DiffPair, DiffPlace, FileDiffParser } from '../core/parse/index';
 import type { FileDiffQuery } from '../ports/index';
 
 import {
   diffPlaceArgs,
+  fileAtRevisionArgs,
   fileDiffArgs,
   fileMoveDiffArgs,
   fileUnstagedArgs,
@@ -36,6 +37,14 @@ import { runGit } from './git-process';
  * a folder of its own name, or out of it, is read by no pathspec at all: `readMove`
  * names its two sides (`fileMoveDiffArgs`), and costs one `git cat-file` more, whatever
  * the setting, to find the old path no folder.
+ *
+ * **A file at a revision, and against the working file** (E04-M02-S06), are read for a
+ * commit alone. The first costs the `git rev-parse` and one `git cat-file blob` of the
+ * commit's own bytes, read as an untracked file is. The second costs the
+ * `git rev-parse`, one `git cat-file -t` of `:0:<path>` and the `git diff` of the file
+ * at the commit against the working tree, and where `GIT_LITERAL_PATHSPECS` is set the
+ * `git cat-file` of each side, as above. For the uncommitted changes neither is read,
+ * and no git runs after the `git rev-parse`.
  *
  * Like `./git-details.ts` it holds no rule about what the output means: which
  * pair is read, how a path becomes a pathspec and what the patch says are
@@ -65,6 +74,10 @@ import { runGit } from './git-process';
 /** What a request is told when it names neither a commit by its full object name nor the uncommitted changes. */
 const NOT_A_TARGET =
   'The file asked for is in neither a commit by its full object name nor the uncommitted changes.';
+
+/** What a request for a file at a revision, or against the working file, is told of any other target. */
+const NOT_A_COMMIT =
+  'A file at a revision, or its diff with the working file, is read only for a commit.';
 
 /** Bytes read from an untracked file at a time. */
 const READ_SIZE = 65_536;
@@ -271,6 +284,10 @@ async function readPatch(
     }
   }
   const parser = createFileDiffParser();
+  if (query.compare === 'with-working-file') {
+    // Git prints nothing for a working file that is the commit's: a section of its own makes that a diff with no hunk.
+    pushFileDiff(parser, Buffer.from('diff \n'));
+  }
   const outcome = await runGit({
     executable,
     args: fileDiffArgs(place.top, base, revision, fileDiffPathspecs(paths, literal)),
@@ -279,6 +296,77 @@ async function readPatch(
     },
   });
   return outcome.ok ? answerOf(parser, query) : outcome;
+}
+
+/** The file `query` names as the commit `revision` holds it, every line an added one, as for an untracked file. */
+async function readAtRevision(
+  executable: string,
+  top: string,
+  revision: string,
+  query: FileDiffQuery,
+): Promise<Result<FileDiff>> {
+  const parser = createAddedFileParser();
+  const outcome = await runGit({
+    executable,
+    args: fileAtRevisionArgs(top, revision, query.path),
+    onOutput: (chunk) => {
+      pushFileDiff(parser, chunk);
+    },
+  });
+  if (!outcome.ok) {
+    const said = outcome.kind === FailureKind.GitFailed && outcome.exitCode !== undefined;
+    return said ? refused(`\`${query.path}\` is not a file at that commit.`) : outcome;
+  }
+  return { ok: true, value: finishAddedFile(parser, { ...query, oldPath: null }, false) };
+}
+
+/**
+ * The diff from the file at `revision` to the file in the working tree at the same
+ * path. Git compares a commit with the files the index tracks, so a file the index
+ * holds no entry for at stage 0 reads as deleted wherever it lies on the disk: it is
+ * refused when the disk holds it, and left to git, which shows it deleted, when the
+ * disk does not.
+ */
+async function readAgainstWorkingFile(
+  executable: string,
+  place: DiffPlace,
+  revision: string,
+  query: FileDiffQuery,
+): Promise<Result<FileDiff>> {
+  const indexed = await runGit({
+    executable,
+    args: objectTypeArgs(place.top, `:0:${query.path}`),
+  });
+  if (!indexed.ok) {
+    if (indexed.kind !== FailureKind.GitFailed || indexed.exitCode === undefined) {
+      return indexed;
+    }
+    const found = await lstat(join(place.top, ...query.path.split('/'))).catch(() => null);
+    if (found !== null && (found.isFile() || found.isSymbolicLink())) {
+      return refused(
+        `The index holds no single entry for \`${query.path}\`: it is untracked, or in a merge conflict, so git cannot compare it with the working file.`,
+      );
+    }
+  }
+  return readPatch(executable, place, revision, null, { ...query, oldPath: null });
+}
+
+/** What `query.compare` asks of the `pair` read: the changes between its sides, or its revision's file. */
+function readPair(
+  executable: string,
+  place: DiffPlace,
+  pair: DiffPair,
+  query: FileDiffQuery,
+): Promise<Result<FileDiff>> {
+  if (query.compare === 'changes') {
+    return readPatch(executable, place, pair.base, pair.revision, query);
+  }
+  if (pair.revision === null) {
+    return Promise.resolve(refused(NOT_A_COMMIT));
+  }
+  return query.compare === 'at-revision'
+    ? readAtRevision(executable, place.top, pair.revision, query)
+    : readAgainstWorkingFile(executable, place, pair.revision, query);
 }
 
 /** The diff `query` asks for, read with the git at `executable`. */
@@ -295,12 +383,12 @@ export async function readGitFileDiff(
   if (!place.ok) {
     return place;
   }
-  if (hash === null && query.untracked) {
+  if (hash === null && query.untracked && query.compare === 'changes') {
     return readUntracked(place.value.top, query);
   }
   const pair = diffPairOf(target, query.untracked, place.value.revisions);
   if (pair === null) {
     return refused(`${String(hash)} has no third parent, so it holds no untracked file.`);
   }
-  return readPatch(executable, place.value, pair.base, pair.revision, query);
+  return readPair(executable, place.value, pair, query);
 }
