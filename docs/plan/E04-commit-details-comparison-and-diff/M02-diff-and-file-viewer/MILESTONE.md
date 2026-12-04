@@ -31,6 +31,11 @@ Approved by the owner on 2026-11-26, with the repair of an open that a path name
 | S09 | continuous integration on lane branches | 3 | The workflow runs every gate on a pushed lane or review branch, the wall-clock budgets as a paired comparison with the lane's Base on one runner, so a lane runs at most the quick tier locally (owner's ruling, 2026-11-30). |
 | S10 | the branches dropdown in continuous integration | 3 | The Branches dropdown case that fails on every hosted runner, its box held at the bar's 80-pixel floor, is diagnosed there and passes on the runner and on the development machine. |
 | S11 | the external diff tool | 7 | A commit's changes open in the user's configured `diff.tool` or `diff.guitool`. |
+| S12 | the version 0.5.0 | 8 | The application, its builds and its installer report version 0.5.0, the tag this milestone is promoted under. |
+
+**S12 was added on 2026-12-04, after review round 13 passed the whole sequence:** the orchestrator found, while
+preparing the promotion, that `package.json` still read `0.4.0`, which only E07-M01-S04 had set, so the tag `v0.5.0`
+would carry builds that call themselves 0.4.0. The owner chose on 2026-12-04 to repair it before promoting.
 
 **S07 was split on 2026-12-04, before its task was dispatched:** its draft held two outcomes that share no code path, the
 encoding and the external diff tool, more than one session's work. The diff tool became S11, in a wave after S07.
