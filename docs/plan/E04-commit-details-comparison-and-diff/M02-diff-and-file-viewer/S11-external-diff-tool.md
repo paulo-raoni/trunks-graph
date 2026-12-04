@@ -89,9 +89,26 @@ before the utility process is asked anything, with `The external diff tool opens
    a stash whose only changes are untracked files); 1 is a change; any other is git's own failure, answered as it is.
    Two equal revisions made `git difftool` print nothing and start no tool (the task's author), which is why this is
    asked: the reply would otherwise say a tool was started when none was.
-4. `git difftool --dir-diff --no-prompt --tool=<tool> <base> <revision>` (`directoryDiffArgs`), in the top level
-   (`-C <top>`), **started and not waited for** (`startGit` of `src/adapters/git-process.ts`), answered `{ tool }` on the
-   process's `spawn` event.
+4. `git difftool --dir-diff --no-prompt --no-symlinks --tool=<tool> <base> <revision>` (`directoryDiffArgs`), in the top
+   level (`-C <top>`), **started and not waited for** (`startGit` of `src/adapters/git-process.ts`), answered `{ tool }` on
+   the process's `spawn` event.
+
+**`--no-symlinks` is this slice's addition to the task's command, and why.** The first push of the lane failed the unit
+job on `windows-latest` (run 47320958645, git 2.56.1.windows.1): for every case whose commit was the repository's HEAD
+the tool never ran. A probe that ran the same `git difftool` and printed its standard error (probe branch, run
+47326829860, deleted afterwards) read `error: could not symlink '<repository>/a.txt' to '<git-difftool.*>/right/a.txt':
+Function not implemented`, status 1, and git's folder left behind. With the right-hand commit equal to HEAD's and the
+working file unchanged, git makes the right-hand file a link to the working file, and that runner could not. `git
+difftool` documents `--no-symlinks` (named from v1.8.0) to create copies instead, so it is always given; a case that sets
+`core.symlinks=true` in its repository, as the runner's git had, fails here without the option (31 s, the tool never
+wrote) and passes with it. Whether the runner's git could make no link at all, or only none there, was not measured.
+
+**A finding for the orchestrator, git's own and not changed by this slice** (measured 2026-12-04 in two scratch
+repositories, git 2.56.0.windows.4, with a tool command that appends a line to the right-hand `a.txt`): when the
+right-hand commit is HEAD's and the working file is unchanged, an edit the tool makes to the right-hand file ends up in the
+**working file**, with and without `--no-symlinks`, and with the commits named as trees. A person who edits the right-hand
+side in the tool while looking at the checked-out commit changes their working folder. The same happens to
+`git difftool --dir-diff <parent> HEAD` typed by hand, so this application does not add it, and it is not built around.
 
 **Nothing of the page reaches a command line.** `shell: false` and an argument array: the values are the top level git
 printed, two object names (the commit's, checked by `isObjectName`, and the parent git printed) and the tool name read
@@ -188,7 +205,7 @@ Lint lines (`max-lines`, blank lines and comments skipped), read at the head by
 - `git-directory-diff.spec.ts`: with `--tool=` dropped, `runs the tool it found, and never lets git choose…` failed (the
   only case where git's own choice differs from the configured one); with the base read as the parent's parent, four cases
   failed; with `runGit` in place of `startGit`, `answers once the tool has started…` failed after 42 s (the tool ran to its
-  end before the reply).
+  end before the reply); with `--no-symlinks` dropped, `copies of the files, never links…` failed after 32 s.
 - `directory-diff.spec.ts`: with the entry offered under the uncommitted changes' menu, the first case failed on
   `not.toContain(ENTRY)`; with the handler forwarding the page's whole request, the last case failed with `path` and `tool`
   among the keys the utility process received.
@@ -206,6 +223,7 @@ of git/git at each `vX.Y.0` tag, as the earlier slices read theirs:
 | `--no-prompt` | 1.6 | `git-difftool.txt` first exists at v1.6.3 and names it; absent as a file at v1.6.2 |
 | `--tool=<tool>` | 1.6 | the same file, the same tag |
 | `--dir-diff` | 1.7 | named at v1.7.11 and not at v1.7.10 |
+| `--no-symlinks` | 1.8 | `git-difftool.txt` names `--symlinks` and `--no-symlinks` at v1.8.0 and not at v1.7.12 |
 
 `--quiet` was already in the table.
 
@@ -217,10 +235,10 @@ repository, with this worktree's `node_modules` linked in, removed afterwards) a
 | bundle | Base | head | budget now |
 | --- | --- | --- | --- |
 | `main.cjs` | 14397 | 14834 (+437) | 14883 |
-| `repository.cjs` | 50227 | 52855 (+2628) | 52884 |
+| `repository.cjs` | 50227 | 52856 (+2629) | 52885 |
 | `preload.cjs` | 1516 | 1596 (+80) | 2048 (unchanged) |
 | `renderer.js` | 54180 | 54439 (+259) | 54612 |
-| total | 157261 | 160665 (+3404) | 161768 |
+| total | 157261 | 160666 (+3405) | 161769 |
 
 `renderer.css` and `index.html` did not change. `comment-e04-m02-s11` in `scripts/gates/size-budget.json` carries each
 module's bytes.
