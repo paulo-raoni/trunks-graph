@@ -68,7 +68,7 @@ export interface Shell extends OpeningShell {
   readonly open: HTMLButtonElement;
   /** The control that re-reads the open repository. */
   readonly refresh: HTMLButtonElement;
-  /** The Branches dropdown and the Show Remote Branches checkbox. */
+  /** The Branches dropdown, and the Show Remote Branches checkbox, which the panel holds. */
   readonly branches: BranchControl;
   /** The Graph Options button and its panel (E01-M02-S01). */
   readonly graphOptions: GraphOptionsControl;
@@ -248,7 +248,7 @@ export function mountShell(root: HTMLElement): Shell {
   const refresh = control('bar__button bar__refresh', REFRESH_LABEL);
   refresh.disabled = true;
   const branches = mountBranchControl();
-  const graph = mountGraphOptions();
+  const graph = mountGraphOptions(branches.remotesLabel);
   const theme = themeControl();
   const owners = [...branches.parts, graph.root];
   bar.append(path, open, refresh, ...owners, theme.label, theme.select);

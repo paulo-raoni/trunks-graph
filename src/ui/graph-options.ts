@@ -174,8 +174,12 @@ function wire(root: HTMLElement, button: HTMLButtonElement, panel: HTMLElement):
   );
 }
 
-/** Build the control: the button, and the panel closed under it, its lists disabled until shown. */
-export function mountGraphOptions(): GraphOptionsControl {
+/**
+ * Build the control: the button, and the panel closed under it, its lists disabled until shown.
+ * `extras` are controls that belong to the graph but not to its options record, such as the
+ * Show Remote Branches checkbox, which the panel holds after its lists.
+ */
+export function mountGraphOptions(...extras: readonly HTMLElement[]): GraphOptionsControl {
   const state: ControlState = {
     options: DEFAULT_GRAPH_OPTIONS,
     listener: () => undefined,
@@ -192,6 +196,7 @@ export function mountGraphOptions(): GraphOptionsControl {
   panel.setAttribute('role', 'group');
   panel.setAttribute('aria-label', BUTTON_LABEL);
   const rows = groupsOf(state).map((option, at) => rowOf(panel, option, at));
+  panel.append(...extras);
   root.append(button, panel);
   wire(root, button, panel);
   return {

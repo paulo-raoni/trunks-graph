@@ -91,6 +91,8 @@ async function withApplication<T>(
 const button = (page: Page): Locator => page.getByRole('button', { name: 'Graph Options' });
 const dateType = (page: Page): Locator => page.getByRole('combobox', { name: 'Date Type' });
 const dateFormat = (page: Page): Locator => page.getByRole('combobox', { name: 'Date Format' });
+const remotes = (page: Page): Locator =>
+  page.getByRole('checkbox', { name: 'Show Remote Branches' });
 const dateOf = (page: Page): Locator =>
   page.locator('.row', { hasText: TWO_PEOPLE }).locator('.row__date');
 
@@ -246,6 +248,10 @@ test('the panel is reached and both options are changed from the keyboard alone'
     await expect(dateOf(page)).toHaveText('2023-11-14 15:14');
     // The panel is still open: a change does not close it.
     await expect(button(page)).toHaveAttribute('aria-expanded', 'true');
+    // The panel's last part is the Show Remote Branches checkbox, enabled by the open repository.
+    await page.keyboard.press('Tab');
+    await expect(remotes(page)).toBeFocused();
+    await expect(button(page)).toHaveAttribute('aria-expanded', 'true');
     // Tab on to Theme: the focus leaving the control closes the panel.
     await page.keyboard.press('Tab');
     await expect(page.getByRole('combobox', { name: 'Theme' })).toBeFocused();
@@ -259,9 +265,10 @@ test('Escape inside the panel closes the panel alone and leaves the details area
     const page = await application.firstWindow();
     await dateOf(page).click({ timeout: 60_000 });
     await expect(page.locator('.details')).toBeVisible();
-    for (const where of ['the button', 'a list']) {
+    for (const where of ['the button', 'a list', 'the checkbox']) {
       await openPanel(page);
       if (where === 'a list') await dateType(page).focus();
+      else if (where === 'the checkbox') await remotes(page).focus();
       else await button(page).focus();
       await page.keyboard.press('Escape');
       await expect(button(page)).toHaveAttribute('aria-expanded', 'false');
@@ -271,6 +278,20 @@ test('Escape inside the panel closes the panel alone and leaves the details area
     // With the panel closed, Escape is the details area's again.
     await page.keyboard.press('Escape');
     await expect(page.locator('.details')).toBeHidden();
+  });
+});
+
+test('changing the Show Remote Branches checkbox in the panel leaves the panel open', async () => {
+  test.setTimeout(SLOW_TEST_MS);
+  await withOwnProfile({ open: fixture('details', 'script', 6) }, async (application) => {
+    const page = await application.firstWindow();
+    await expect(dateOf(page)).toBeVisible({ timeout: 60_000 });
+    await openPanel(page);
+    await expect(remotes(page)).toBeEnabled();
+    await remotes(page).uncheck();
+    await expect(remotes(page)).not.toBeChecked();
+    await expect(button(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(remotes(page)).toBeVisible();
   });
 });
 

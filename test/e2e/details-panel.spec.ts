@@ -22,9 +22,8 @@ import { fixture, ownFixture, removeOwnFixtures, withOwnProfile } from './suppor
  * with each on 2026-11-11), so nothing is compared with the code under test.
  */
 
-const SLOW_TEST_MS = 240_000;
 const [MERGE, MOVE] = ['merge the side', 'move main on'];
-const REMOVE = 'remove the names Windows cannot check out';
+const [SLOW_TEST_MS, REMOVE] = [240_000, 'remove the names Windows cannot check out'];
 const TWO_PEOPLE = 'rename, delete, add and modify, by two people';
 const [OPEN, DETAILS, INFO] = ['.row--open', '.details', '.details__info'];
 
@@ -210,6 +209,7 @@ test('a Refresh asks again for the uncommitted changes, and a new selection clos
   await withWindow(fixture('remotes', 'remotes', 5000), async (page) => {
     await subjectOf(page, 'merge the topic').click();
     await expect(page.locator(DETAILS)).toBeVisible();
+    await page.getByRole('button', { name: 'Graph Options' }).click();
     await page.getByRole('checkbox', { name: 'Show Remote Branches' }).uncheck();
     await expect(page.locator(DETAILS)).toBeHidden();
   });

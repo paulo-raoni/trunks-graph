@@ -13,8 +13,8 @@ import { fixture } from './support/fixtures';
 import { settleTracked, tracked, trackedDirectory } from './support/profile';
 
 /**
- * The bar's Branches dropdown and Show Remote Branches checkbox, driven by clicks
- * and keys through the built application.
+ * The bar's Branches dropdown and the Show Remote Branches checkbox, which sits in the
+ * Graph Options panel, driven by clicks and keys through the built application.
  *
  * Each case holds a part of the reference behaviour recorded in
  * `docs/plan/E03-branch-filtering-and-find/M01-branches-dropdown/S10-branches-dropdown.md`,
@@ -47,25 +47,31 @@ const EVERY = ['--branches', '--tags', '--remotes', 'HEAD'];
 const EVERY_LOCAL = ['--branches', '--tags', 'HEAD'];
 const [MAIN, FEATURE] = ['refs/heads/main', 'refs/heads/feature'];
 const [RELEASE, TOPIC] = ['refs/heads/release', 'refs/heads/topic'];
-const ONLY_REMOTE = 'refs/remotes/origin/only-remote';
 const LOCALS = ['main', 'feature', 'release', 'topic'];
 const REMOTES = ['origin/HEAD', 'origin/feature', 'origin/main', 'origin/only-remote'];
 const ENTRIES = ['Show All', ...LOCALS, ...REMOTES];
-const ALONE = ['Show All'];
+const [ONLY_REMOTE, ALONE] = ['refs/remotes/origin/only-remote', ['Show All']];
 
 /** How many branches the last case's repository has, `main` among them. */
 const MANY = 1_000;
 const LONG_NAME = `a-branch-whose-name-is-far-longer-than-the-box-${'x'.repeat(40)}`;
 
-let remotesRepository = '';
-let manyRepository = '';
+let [remotesRepository, manyRepository] = ['', ''];
 let page: Page;
 
 const box = (): Locator => page.getByRole('button', { name: /^Branches:/ });
 const list = (): Locator => page.getByRole('listbox', { name: 'Branches' });
 const options = (): Locator => list().getByRole('option');
 const filter = (): Locator => page.getByRole('textbox', { name: 'Filter branches' });
-const remotes = (): Locator => page.getByRole('checkbox', { name: 'Show Remote Branches' });
+const graphOptions = (): Locator => page.getByRole('button', { name: 'Graph Options' });
+
+/** The checkbox is in the Graph Options panel, closed until opened: open it unless it is open. */
+async function remotes(): Promise<Locator> {
+  if ((await graphOptions().getAttribute('aria-expanded')) !== 'true') await graphOptions().click();
+  return page.getByRole('checkbox', { name: 'Show Remote Branches' });
+}
+const hasRemotes = async (aria: string): Promise<void> =>
+  expect(await remotes()).toMatchAriaSnapshot(aria);
 const entry = (label: string): Locator => options().filter({ hasText: new RegExp(`^${label}$`) });
 
 /**
@@ -102,7 +108,7 @@ async function withWindow(repository: string | null, home: string, body: () => P
   const child = tracked(application.process());
   try {
     page = await application.firstWindow();
-    if (repository === null) await expect(remotes()).toBeDisabled();
+    if (repository === null) await expect(await remotes()).toBeDisabled();
     // No limit of its own: the first page's arrival is the condition, and the case's is the bound.
     else await expect(box()).toBeEnabled({ timeout: 0 });
     await body();
@@ -199,8 +205,8 @@ const ACTIONS: Readonly<Record<string, (argument: string) => Promise<unknown>>> 
   click: (label) => entry(label).click(),
   dblclick: (label) => entry(label).dblclick(),
   key: (key) => page.keyboard.press(key),
-  uncheck: () => remotes().uncheck(),
-  check: () => remotes().check(),
+  uncheck: () => remotes().then((box) => box.uncheck()),
+  check: () => remotes().then((box) => box.check()),
   refresh: () => page.locator('.bar__refresh').click(),
   // Dispatched rather than clicked, so the table is not scrolled to the control first.
   more: () => page.locator('.graph__more').dispatchEvent('click'),
@@ -261,16 +267,16 @@ test.beforeAll(() => {
 
 test.afterAll(settleTracked);
 
-test('the bar shows Branches, the box and the checkbox, and the list opens under the box', async () => {
+test('the bar shows Branches and the box, the checkbox is in the Graph Options panel, and the list opens under the box', async () => {
   await withWindow(remotesRepository, freshHome(), async () => {
-    await expect(remotes()).toMatchAriaSnapshot(SHOWN);
+    await hasRemotes(SHOWN);
     await play([{ box: 'Show All', listed: [], graph: [EVERY, true, true] }]);
     const label = await rect(page.getByText('Branches:', { exact: true }));
-    const [shut, checkbox] = [await rect(box()), await rect(remotes())];
-    expect(label.x < shut.x && shut.x < checkbox.x).toBe(true);
-    for (const each of [label, checkbox]) {
-      expect(Math.abs(each.y + each.h / 2 - shut.y - shut.h / 2)).toBeLessThan(shut.h / 2);
-    }
+    const shut = await rect(box());
+    expect(label.x < shut.x).toBe(true);
+    expect(Math.abs(label.y + label.h / 2 - shut.y - shut.h / 2)).toBeLessThan(shut.h / 2);
+    // The checkbox is inside the open panel, which hangs under the Graph Options button.
+    expect((await rect(await remotes())).y).toBeGreaterThan((await rect(graphOptions())).y);
     await expect(list()).toBeHidden();
     // `main` first is the checked-out branch first: by name it would follow `feature`.
     await play([{ do: 'open', checked: ALONE, listed: ENTRIES }]);
@@ -365,13 +371,13 @@ test('Refresh and Load More keep the selection; a restart keeps it and Show Remo
     await expect.poll(rowCount).toBe(FIRST_PAGE_COMMITS + FURTHER_PAGE_COMMITS);
   });
   await withWindow(remotesRepository, home, async () => {
-    await expect(remotes()).toMatchAriaSnapshot(HIDDEN);
+    await hasRemotes(HIDDEN);
     await play([feature, { do: 'open', checked: ['feature'], listed: ['Show All', ...LOCALS] }]);
   });
   // Before a first page, nothing has said what is kept: the checkbox is in neither state.
-  await withWindow(null, home, () => expect(remotes()).toBeChecked({ indeterminate: true }));
+  await withWindow(null, home, () => hasRemotes('- checkbox [checked=mixed]'));
   // Another repository on the same user-data directory has a choice of its own.
-  await withWindow(manyRepository, home, () => expect(remotes()).toMatchAriaSnapshot(SHOWN));
+  await withWindow(manyRepository, home, () => hasRemotes(SHOWN));
 });
 
 test('the control works from the keyboard alone', async () => {

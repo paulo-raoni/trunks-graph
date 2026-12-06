@@ -224,6 +224,11 @@ body {
   grid-template-columns: auto 1fr;
 }
 
+.graph-options__panel > .bar__label {
+  grid-column: 1 / -1;
+  white-space: nowrap;
+}
+
 .graph-options__label {
   align-self: center;
   color: var(--text-secondary);

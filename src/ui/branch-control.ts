@@ -8,8 +8,9 @@ import {
 import type { BranchEntry, BranchMenu } from '../contracts/index';
 
 /**
- * The bar's Branches dropdown and its Show Remote Branches checkbox, as
- * elements.
+ * The bar's Branches dropdown and the Show Remote Branches checkbox, as
+ * elements. The checkbox is built here with the selection it belongs to, but
+ * sits in the Graph Options panel (`./graph-options.ts`), not in the bar.
  *
  * **It decides nothing about the selection.** Which entries are listed, in what
  * order, which are checked, what a click does and what the closed box says are
@@ -58,6 +59,8 @@ interface ControlState {
 export interface BranchControl {
   /** The elements the bar shows, in order. */
   readonly parts: readonly HTMLElement[];
+  /** The label that holds the Show Remote Branches checkbox, for the Graph Options panel. */
+  readonly remotesLabel: HTMLElement;
   /**
    * Show Remote Branches. Disabled until {@link BranchControl.enable}, and
    * indeterminate until the renderer sets what the repository keeps.
@@ -305,7 +308,8 @@ export function mountBranchControl(): BranchControl {
   };
   wire(parts, state);
   return {
-    parts: [parts.label, parts.picker, parts.remotesLabel],
+    parts: [parts.label, parts.picker],
+    remotesLabel: parts.remotesLabel,
     remotes: parts.remotes,
     show: (entries: readonly BranchEntry[], menu: BranchMenu): void => {
       show(parts, state, entries, menu);

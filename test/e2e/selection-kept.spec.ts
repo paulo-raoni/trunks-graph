@@ -40,10 +40,11 @@ import { removeProfile } from './support/profile';
 test.describe.configure({ timeout: 180_000 });
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-/** How many of the graph's top commit rows a check compares with git. */
-const COMPARED_ROWS = 8;
-/** The folder the main process keeps its records in, inside the user-data directory. */
-const RECORDS = 'branch-selections';
+/**
+ * How many of the graph's top commit rows a check compares with git, and the folder the main
+ * process keeps its records in, inside the user-data directory.
+ */
+const [COMPARED_ROWS, RECORDS] = [8, 'branch-selections'];
 
 const EVERY = ['--branches', '--tags', '--remotes', 'HEAD'];
 const EVERY_LOCAL = ['--branches', '--tags', 'HEAD'];
@@ -68,8 +69,12 @@ interface Instance {
 const box = (page: Page): Locator => page.getByRole('button', { name: /^Branches:/ });
 const text = (page: Page): Locator => page.locator('.branches__text');
 const list = (page: Page): Locator => page.getByRole('listbox', { name: 'Branches' });
-const remotes = (page: Page): Locator =>
-  page.getByRole('checkbox', { name: 'Show Remote Branches' });
+/** The checkbox is in the Graph Options panel, closed until opened: open it unless it is open. */
+async function remotes(page: Page): Promise<Locator> {
+  const button = page.getByRole('button', { name: 'Graph Options' });
+  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+  return page.getByRole('checkbox', { name: 'Show Remote Branches' });
+}
 /** A row of the open list, found by its exact accessible name, which its check mark is not part of. */
 const entry = (page: Page, label: string): Locator =>
   list(page).getByRole('option', { name: label, exact: true });
@@ -229,7 +234,7 @@ interface Shown {
 
 async function expectShown(page: Page, repository: string, shown: Shown): Promise<void> {
   await expect(text(page)).toHaveText(shown.box);
-  await expect(remotes(page)).toMatchAriaSnapshot(shown.remotes ? SHOWN : HIDDEN);
+  await expect(await remotes(page)).toMatchAriaSnapshot(shown.remotes ? SHOWN : HIDDEN);
   await expectGraph(page, repository, { labels: shown.remotes, ...shown });
   await box(page).click();
   await expect.poll(() => list(page).getByRole('option').allTextContents()).toEqual(shown.listed);
@@ -242,7 +247,7 @@ async function expectShown(page: Page, repository: string, shown: Shown): Promis
 async function apply(page: Page, ...clicks: string[]): Promise<void> {
   for (const click of clicks) {
     if (click === 'uncheck' || click === 'check') {
-      await remotes(page).setChecked(click === 'check');
+      await (await remotes(page)).setChecked(click === 'check');
     } else {
       if (!(await list(page).isVisible())) await box(page).click();
       await entry(page, click).click();
@@ -319,7 +324,7 @@ test('each repository keeps its own selection', async () => {
   });
   await withWindow(other, home, async (page) => {
     await expect(text(page)).toHaveText('Show All');
-    await expect(remotes(page)).toMatchAriaSnapshot(SHOWN);
+    await expect(await remotes(page)).toMatchAriaSnapshot(SHOWN);
     await expectGraph(page, other, { revisions: EVERY });
     await apply(page, 'uncheck');
     // This repository has no remote branch, so its graph does not change: what is
@@ -336,7 +341,9 @@ test('each repository keeps its own selection', async () => {
   await withWindow(remotesRepository, home, (page) =>
     expectShown(page, remotesRepository, { ...SHOW_ALL, ...feature, uncommitted: false }),
   );
-  await withWindow(other, home, (page) => expect(remotes(page)).toMatchAriaSnapshot(HIDDEN));
+  await withWindow(other, home, async (page) =>
+    expect(await remotes(page)).toMatchAriaSnapshot(HIDDEN),
+  );
 });
 
 test('a second instance open at once opens on what the first applied, without a stall', async () => {
