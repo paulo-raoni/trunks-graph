@@ -195,6 +195,14 @@ export {
 } from './details-layout';
 export type { DetailsLayout, DetailsOptions, DetailsPlace } from './details-layout';
 
+/**
+ * The options of the graph kept across restarts, the check a record and a choice
+ * pass, and how the Date column spells a date (E01-M02-S01).
+ */
+export { dateText } from './date-text';
+export { DEFAULT_GRAPH_OPTIONS, keptGraphOptions } from './graph-options';
+export type { DateFormat, DateType, GraphOptions } from './graph-options';
+
 export { CHANNELS, ThemeChoice } from './ipc';
 export type {
   ApplicationInfo,
@@ -208,6 +216,7 @@ export type {
   ChooseThemeResponse,
   ChosenFolder,
   DetailsOptionsResponse,
+  GraphOptionsResponse,
   KeepDetailsLayoutRequest,
   KeepDetailsLayoutResponse,
   LoadMoreCommitsRequest,

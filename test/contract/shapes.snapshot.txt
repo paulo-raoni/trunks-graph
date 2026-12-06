@@ -31,7 +31,7 @@ interface BranchSelection {
 
 value CHAIN_SEPARATOR: " / "
 
-value CHANNELS: { readonly startupRepository: "repository:startup"; readonly openRepository: "repository:open"; readonly cancelOpen: "repository:cancel-open"; readonly chooseFolder: "repository:choose-folder"; readonly loadMoreCommits: "repository:load-more-commits"; readonly refresh: "repository:refresh"; readonly commitDetails: "repository:commit-details"; readonly fileAction: "repository:file-action"; readonly fileDiff: "repository:file-diff"; readonly directoryDiff: "repository:directory-diff"; readonly applicationInfo: "application:info"; readonly themeChoice: "theme:choice"; readonly chooseTheme: "theme:choose"; readonly detailsOptions: "details:options"; readonly chooseDetailsOptions: "details:choose-options"; readonly keepDetailsLayout: "details:keep-layout"; readonly unkeptChoice: "application:unkept-choice"; }
+value CHANNELS: { readonly startupRepository: "repository:startup"; readonly openRepository: "repository:open"; readonly cancelOpen: "repository:cancel-open"; readonly chooseFolder: "repository:choose-folder"; readonly loadMoreCommits: "repository:load-more-commits"; readonly refresh: "repository:refresh"; readonly commitDetails: "repository:commit-details"; readonly fileAction: "repository:file-action"; readonly fileDiff: "repository:file-diff"; readonly directoryDiff: "repository:directory-diff"; readonly applicationInfo: "application:info"; readonly themeChoice: "theme:choice"; readonly chooseTheme: "theme:choose"; readonly detailsOptions: "details:options"; readonly chooseDetailsOptions: "details:choose-options"; readonly keepDetailsLayout: "details:keep-layout"; readonly graphOptions: "graph:options"; readonly chooseGraphOptions: "graph:choose-options"; readonly unkeptChoice: "application:unkept-choice"; }
 
 type CancelOpenResponse = import("./result").Failure | import("./result").Success<import("./ipc").CancelledOpen>
 
@@ -47,7 +47,7 @@ interface ChangedFile {
     readonly status: "added" | "modified" | "deleted" | "renamed" | "copied" | "type-changed" | "untracked"
 }
 
-type ChannelName = "repository:startup" | "repository:open" | "repository:cancel-open" | "repository:choose-folder" | "repository:load-more-commits" | "repository:refresh" | "repository:commit-details" | "repository:file-action" | "repository:file-diff" | "repository:directory-diff" | "application:info" | "theme:choice" | "theme:choose" | "details:options" | "details:choose-options" | "details:keep-layout" | "application:unkept-choice"
+type ChannelName = "repository:startup" | "repository:open" | "repository:cancel-open" | "repository:choose-folder" | "repository:load-more-commits" | "repository:refresh" | "repository:commit-details" | "repository:file-action" | "repository:file-diff" | "repository:directory-diff" | "application:info" | "theme:choice" | "theme:choose" | "details:options" | "details:choose-options" | "details:keep-layout" | "graph:options" | "graph:choose-options" | "application:unkept-choice"
 
 type ChooseFolderResponse = import("./result").Failure | import("./result").Success<import("./ipc").ChosenFolder>
 
@@ -91,6 +91,12 @@ value DEFAULT_DETAILS_LAYOUT: DetailsLayout
 value DEFAULT_DETAILS_OPTIONS: DetailsOptions
 
 value DEFAULT_FILE_ENCODING: "utf-8" | "windows-1252" | "windows-1250" | "windows-1251" | "shift_jis" | "gb18030" | "big5" | "euc-kr"
+
+value DEFAULT_GRAPH_OPTIONS: GraphOptions
+
+type DateFormat = "date-time" | "date" | "iso-date-time" | "iso-date" | "relative"
+
+type DateType = "author" | "commit"
 
 interface DetailsLayout {
     readonly divider: number
@@ -263,12 +269,14 @@ interface GitGraphicalBridge {
     readonly cancelOpen: () => Promise<CancelOpenResponse>
     readonly chooseDetailsOptions: (request: DetailsOptions) => Promise<DetailsOptionsResponse>
     readonly chooseFolder: () => Promise<ChooseFolderResponse>
+    readonly chooseGraphOptions: (request: GraphOptions) => Promise<GraphOptionsResponse>
     readonly chooseTheme: (request: ChooseThemeRequest) => Promise<ChooseThemeResponse>
     readonly commitDetails: (request: DetailsRequest) => Promise<DetailsResponse>
     readonly detailsOptions: () => Promise<DetailsOptionsResponse>
     readonly directoryDiff: (request: DirectoryDiffRequest) => Promise<DirectoryDiffResponse>
     readonly fileAction: (request: FileActionRequest) => Promise<FileActionResponse>
     readonly fileDiff: (request: FileDiffRequest) => Promise<FileDiffResponse>
+    readonly graphOptions: () => Promise<GraphOptionsResponse>
     readonly keepDetailsLayout: (request: KeepDetailsLayoutRequest) => Promise<KeepDetailsLayoutResponse>
     readonly loadMoreCommits: (request: LoadMoreCommitsRequest) => Promise<LoadMoreCommitsResponse>
     readonly openRepository: (request: OpenRepositoryRequest) => Promise<OpenRepositoryResponse>
@@ -277,6 +285,13 @@ interface GitGraphicalBridge {
     readonly themeChoice: () => Promise<ThemeChoiceResponse>
     readonly unkeptChoice: (listener: (unkept: UnkeptChoice) => void) => void
 }
+
+interface GraphOptions {
+    readonly dateFormat: "date-time" | "date" | "iso-date-time" | "iso-date" | "relative"
+    readonly dateType: "author" | "commit"
+}
+
+type GraphOptionsResponse = import("./result").Failure | import("./result").Success<import("./graph-options").GraphOptions>
 
 interface GraphPage {
     readonly commits: CommitColumns
@@ -438,6 +453,8 @@ value commitCount: (columns: CommitColumns) => number
 
 value committerOf: (columns: CommitColumns, row: number) => Person
 
+value dateText: (seconds: number, offsetMinutes: number, format: DateFormat, now: number) => string
+
 value detailsTargetOf: (value: unknown) => DetailsTarget | null
 
 value diffNotesOf: (diff: FileDiff, compare: FileCompare) => readonly string[]
@@ -477,6 +494,8 @@ value isRelativeFilePath: (path: unknown) => path is string
 value keptDetailsLayout: (value: unknown) => DetailsLayout | null
 
 value keptDetailsOptions: (value: unknown) => DetailsOptions | null
+
+value keptGraphOptions: (value: unknown) => GraphOptions | null
 
 value keptSelection: (value: unknown) => BranchSelection | null
 
