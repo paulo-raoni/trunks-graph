@@ -144,31 +144,30 @@ registers the two new channels through `registerGraphOptionsHandlers`. `graph-ta
 removal of the last element is `state.pool.pop()?.root.remove()`, and `clicked`'s guard is a one-line `if`.
 `src/ui/bar-options.ts` was not needed.
 
-## What is not delivered: the bar at the window's minimum width
+## The bar at the window's minimum width, and the checkbox in the panel
 
-The task requires the bar, the new button included, to fit whole at the window's minimum width, and to stop with
-`Status: BLOCKED` if it does not fit without changing another control. **It does not fit.** Measured by this lane's author
-on 2026-12-06, in the built application with no repository open, the window set smaller than its minimum (it answers its
-minimum, 704 pixels of client width, 720 of window): the bar's scroll width is 809 pixels. The widths of its children
-were: the Open Repository button 130, Refresh 72, the *Branches:* label 59, the Branches picker 80 (its `min-width`),
-the Show Remote Branches label 165, this control's button 117, the Theme label 42 and the Theme list 74, with 8 pixels
-between children and 8 beside the bar's ends; the path is 0 wide, because it already gives way. Without this button the
-same sum is 694 pixels, so the bar had about 10 pixels to spare at Base: an inference from that arithmetic, not a
-measurement of Base. No label and no padding of this control alone can make room for 117 pixels in 10, and the
-control's own text and padding are what its name and its target need.
+The task requires the bar, the new button included, to fit whole at the window's minimum width. **With the Show Remote
+Branches checkbox in the bar it did not.** Measured by this lane's first session on 2026-12-06, in the built application
+with no repository open, the window set smaller than its minimum (it answers its minimum, 704 pixels of client width, 720
+of window): the bar's scroll width was 809 pixels. The children were the Open Repository button 130, Refresh 72, the
+*Branches:* label 59, the Branches picker 80 (its `min-width`), the Show Remote Branches label 165, this control's
+button 117, the Theme label 42 and the Theme list 74, with 8 pixels between children and 8 beside the bar's ends.
+`test/e2e/window.spec.ts`'s minimum-size case failed at its check that the bar does not scroll sideways (809 against 704),
+locally and in continuous integration.
 
-`test/e2e/window.spec.ts`'s case *at the window minimum size every control of the bar is whole inside the window* therefore
-fails at its check that the bar does not scroll sideways (809 against 704), with the button's selector added to its
-list as the task says. Every other control of the bar kept its place and its size in that measurement.
+**The owner's ruling of 2026-12-06:** the checkbox leaves the bar and sits in the Graph Options panel, after the panel's
+two options; the button keeps its text; the window's minimum size does not change (E07-M01-S02 recorded that a larger
+minimum was not taken). `src/ui/branch-control.ts` still builds the checkbox with the selection it belongs to and hands
+its label out as `remotesLabel`; `mountShell` passes it to `mountGraphOptions`, which appends such extra controls to the
+panel after its lists. Its state, its change handler, what it keeps per repository and its accessible name are as they
+were. A change of it does not close the panel, and Escape on it is the panel's alone, as on the lists.
 
-What would fit it, each changing something this lane may not touch, for the orchestrator and the owner to choose:
-
-- a larger minimum window width, `MINIMUM_WIDTH` in `src/app/window.ts`, of at least 825 pixels (809 and the 16 of the
-  window's frame);
-- the Show Remote Branches checkbox, 165 pixels, moved into the Graph Options panel, which S04 (*which references are
-  shown*) puts there in any case, or the Branches picker allowed less than 80 pixels;
-- the bar wrapping onto a second row below some width, which changes `branches-dropdown.spec.ts`'s `ROOM`, the width the
-  bar leaves its picker.
+**Measured by this session on 2026-12-06 at the new head, in the same way** (built application, no repository open): the
+bar's scroll width equals its client width, 704 against 704. The children are the path 60 (it gives way, so it takes what
+is left), Open Repository 130, Refresh 72, the *Branches:* label 59, the picker 80, the Graph Options control 117, the
+Theme label 42 and the Theme list 74, with 8 pixels between children and beside the ends. Without the path the sum is
+574 plus 6 gaps of 8 and 16 at the ends, 638 pixels, so the bar has 66 pixels to spare at the minimum width
+(the arithmetic of those readings). `window.spec.ts`'s minimum-size case is green.
 
 ## Evidence
 
@@ -188,6 +187,7 @@ other projects' runs; none of these readings is a wall-clock one.
   inference to leave to the reviewer's own look.
 - **The panel in both colour schemes.** Opened in the light and the dark scheme at a wide window, it is a two-column grid
   hanging from the button's right edge, the bar's own borders and colours in each. Its labels wrapped to two lines at first
-  (*Date* over *Type*), which is why a rule keeps them on one line. At the minimum width the panel sat inside the window
-  (its edges at 457 and 677 of 704), and the bar overflowed sideways, as above.
+  (*Date* over *Type*), which is why a rule keeps them on one line. At the minimum width, with the checkbox in the panel, the
+  panel sits inside the window (x 327 to 564, y 39 to 147 of a 704-wide window, three rows: both lists and the checkbox),
+  in both schemes, and nothing in the bar wraps or overlaps (screenshots read by this lane).
 - **The cost while scrolling** is the paired budgets verdict of the lane's run, in the audit.
