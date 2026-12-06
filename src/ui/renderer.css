@@ -121,7 +121,8 @@ body {
 }
 
 .bar__theme,
-.branches__box {
+.branches__box,
+.graph-options__select {
   flex: none;
   padding: 3px 4px;
   border: 1px solid var(--line);

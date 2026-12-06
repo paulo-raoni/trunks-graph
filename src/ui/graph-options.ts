@@ -115,7 +115,7 @@ function rowOf(panel: HTMLElement, option: OptionGroup, at: number): Row {
   const label = element('label', 'graph-options__label');
   label.htmlFor = id;
   label.textContent = option.title;
-  const select = element('select', 'bar__theme graph-options__select');
+  const select = element('select', 'graph-options__select');
   select.id = id;
   select.disabled = true;
   for (const choice of option.choices) {
