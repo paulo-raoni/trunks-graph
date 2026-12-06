@@ -3,6 +3,8 @@ import type { Failure, UnkeptChoice } from '../contracts/index';
 
 import { mountBranchControl } from './branch-control';
 import type { BranchControl } from './branch-control';
+import { mountGraphOptions } from './graph-options';
+import type { GraphOptionsControl } from './graph-options';
 import { mountOpeningNotice } from './opening';
 import type { OpeningShell } from './opening';
 import { failureHeadline, repositoryLabel } from './status-text';
@@ -68,6 +70,8 @@ export interface Shell extends OpeningShell {
   readonly refresh: HTMLButtonElement;
   /** The Branches dropdown and the Show Remote Branches checkbox. */
   readonly branches: BranchControl;
+  /** The Graph Options button and its panel (E01-M02-S01). */
+  readonly graphOptions: GraphOptionsControl;
   /**
    * The control that chooses the colour scheme. Disabled until
    * {@link Shell.showTheme} has been told which one is in force, so that it never
@@ -151,10 +155,11 @@ function unkeptNotice({ what, file }: UnkeptChoice): HTMLElement {
 
 /**
  * Whether a key pressed on `target` is a bar control's own: a target inside the
- * Branches control while its list is open, which closes the list on Escape.
+ * Branches control while its list is open, or inside the Graph Options control
+ * while its panel is, which each close on Escape.
  */
-function keepsEscape(branches: BranchControl, target: EventTarget | null): boolean {
-  return branches.parts.some(
+function keepsEscape(parts: readonly HTMLElement[], target: EventTarget | null): boolean {
+  return parts.some(
     (part) =>
       target instanceof Node &&
       part.contains(target) &&
@@ -178,9 +183,9 @@ function keepsEscape(branches: BranchControl, target: EventTarget | null): boole
  */
 function mountContent(
   parts: { bar: HTMLElement; stage: HTMLElement; failure: HTMLElement },
-  branches: BranchControl,
+  owners: readonly HTMLElement[],
 ): { content: HTMLElement; opening: OpeningShell } {
-  const notice = mountOpeningNotice((target) => keepsEscape(branches, target));
+  const notice = mountOpeningNotice((target) => keepsEscape(owners, target));
   const content = element('div', 'content');
   content.append(parts.stage, parts.failure, notice.veil, notice.said);
   const hold = (opening: boolean): void => {
@@ -200,6 +205,16 @@ function mountContent(
     onCancelOpening: notice.onCancel,
   };
   return { content, opening };
+}
+
+/** The failure view, hidden: a headline and git's message, in a `pre` for the reason below. */
+function failureView(): { failure: HTMLElement; headline: HTMLElement; message: HTMLElement } {
+  const failure = element('section', 'failure');
+  const headline = element('h2', 'failure__headline');
+  const message = element('pre', 'failure__message');
+  failure.append(headline, message);
+  failure.hidden = true;
+  return { failure, headline, message };
 }
 
 /**
@@ -233,21 +248,19 @@ export function mountShell(root: HTMLElement): Shell {
   const refresh = control('bar__button bar__refresh', REFRESH_LABEL);
   refresh.disabled = true;
   const branches = mountBranchControl();
+  const graph = mountGraphOptions();
   const theme = themeControl();
-  bar.append(path, open, refresh, ...branches.parts, theme.label, theme.select);
+  const owners = [...branches.parts, graph.root];
+  bar.append(path, open, refresh, ...owners, theme.label, theme.select);
 
   const notices = element('div', 'notices');
   notices.setAttribute('role', 'status');
 
   const stage = element('div', 'stage');
 
-  const failure = element('section', 'failure');
-  const headline = element('h2', 'failure__headline');
-  const message = element('pre', 'failure__message');
-  failure.append(headline, message);
-  failure.hidden = true;
+  const { failure, headline, message } = failureView();
 
-  const { content, opening } = mountContent({ bar, stage, failure }, branches);
+  const { content, opening } = mountContent({ bar, stage, failure }, owners);
 
   root.replaceChildren(bar, notices, content);
   path.textContent = repositoryLabel(null);
@@ -258,6 +271,7 @@ export function mountShell(root: HTMLElement): Shell {
     open,
     refresh,
     branches,
+    graphOptions: graph,
     theme: theme.select,
     showTheme: (choice: ThemeChoice): void => {
       document.documentElement.dataset['theme'] = choice;

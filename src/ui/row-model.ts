@@ -1,6 +1,7 @@
 import { entryAt } from '../contracts/column-read';
 import {
   authorOf,
+  dateText,
   hexHashOf,
   HASH_BYTE_LENGTH,
   refCommitOf,
@@ -10,7 +11,7 @@ import {
   RefKind,
   subjectOf,
 } from '../contracts/index';
-import type { DetailsTarget, GraphPage } from '../contracts/index';
+import type { DetailsTarget, GraphOptions, GraphPage } from '../contracts/index';
 
 /**
  * What one row shows, computed for one row index on demand.
@@ -59,7 +60,7 @@ export interface RowView {
   readonly isUncommitted: boolean;
   /** The commit's subject, or what the uncommitted row says instead. */
   readonly description: string;
-  /** The author date, or the empty string on the uncommitted row. */
+  /** The date the graph options choose, spelt as they choose, or '' on the uncommitted row. */
   readonly date: string;
   /** The author's name, or the empty string on the uncommitted row. */
   readonly author: string;
@@ -88,25 +89,21 @@ function commitRowOf(page: GraphPage, row: number): number {
 }
 
 /**
- * The author date, in the author's own recorded offset from UTC.
+ * The date the options choose, spelt as they choose, in the offset recorded with
+ * it: the author's for the author date and the committer's for the commit date.
  *
- * The author's offset rather than this machine's, because it is the one the page
+ * The recorded offset rather than this machine's, because it is the one the page
  * carries: it is identical on every machine that opens the repository, which
- * makes the column reproducible in a test and in a screenshot. Formatting is
- * deliberately fixed and locale-free — E01-M02 owns date formats, and the way to
- * hand it that decision is to have exactly one spelling to change rather than an
- * `Intl` call whose output depends on where the window is.
+ * makes the column reproducible in a test and in a screenshot. The spelling is
+ * `dateText`'s, which is locale-free for the same reason; `now` is read only by
+ * the relative one.
  */
-function dateOf(page: GraphPage, commitRow: number): string {
-  const seconds = entryAt(page.commits.authorTime, commitRow);
-  const offsetMinutes = entryAt(page.commits.authorTzMinutes, commitRow);
-  const at = new Date((seconds + offsetMinutes * 60) * 1000);
-  const day = `${String(at.getUTCFullYear())}-${pad(at.getUTCMonth() + 1)}-${pad(at.getUTCDate())}`;
-  return `${day} ${pad(at.getUTCHours())}:${pad(at.getUTCMinutes())}`;
-}
-
-function pad(value: number): string {
-  return String(value).padStart(2, '0');
+function dateOf(page: GraphPage, commitRow: number, options: GraphOptions, now: number): string {
+  const { commits } = page;
+  const commit = options.dateType === 'commit';
+  const seconds = entryAt(commit ? commits.commitTime : commits.authorTime, commitRow);
+  const offset = entryAt(commit ? commits.commitTzMinutes : commits.authorTzMinutes, commitRow);
+  return dateText(seconds, offset, options.dateFormat, now);
 }
 
 /**
@@ -143,11 +140,18 @@ function labelsOn(page: GraphPage, commitRow: number): readonly RowLabel[] {
 }
 
 /**
- * What row `row` of this page shows.
+ * What row `row` of this page shows, its date as `options` choose. `now` is the
+ * current time in seconds since the epoch, which the caller reads once for the
+ * rows it writes together.
  *
  * @throws RangeError when `row` is not a row of the page's layout
  */
-export function rowViewAt(page: GraphPage, row: number): RowView {
+export function rowViewAt(
+  page: GraphPage,
+  row: number,
+  options: GraphOptions,
+  now: number,
+): RowView {
   const colourIndex = entryAt(page.layout.colourIndex, row);
   const commitRow = commitRowOf(page, row);
   if (commitRow < 0) {
@@ -165,7 +169,7 @@ export function rowViewAt(page: GraphPage, row: number): RowView {
   return {
     isUncommitted: false,
     description: subjectOf(page.commits, commitRow),
-    date: dateOf(page, commitRow),
+    date: dateOf(page, commitRow, options, now),
     author: authorOf(page.commits, commitRow).name,
     hash: hexHashOf(page.commits, commitRow).slice(0, ABBREVIATED_HASH_LENGTH),
     labels: labelsOn(page, commitRow),

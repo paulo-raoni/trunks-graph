@@ -1,5 +1,6 @@
 import { entryAt } from '../contracts/column-read';
-import type { GraphPage } from '../contracts/index';
+import { DEFAULT_GRAPH_OPTIONS } from '../contracts/index';
+import type { GraphOptions, GraphPage } from '../contracts/index';
 
 import { createDetailsArea } from './details-area';
 import type { DetailsArea } from './details-area';
@@ -163,6 +164,12 @@ export interface GraphTableView extends ControlsView {
   readonly onFileDiff: (listener: DiffListener) => void;
   /** Add an option and its values to the files pane's options menu. */
   readonly addFileOptions: (group: OptionGroup) => void;
+  /**
+   * Apply the options of the graph (E01-M02-S01): every row on screen is written
+   * again in the next frame, from the page already held, with no re-read. The
+   * scroll offset, the selection and the open details area stay as they were.
+   */
+  readonly setGraphOptions: (options: GraphOptions) => void;
 }
 
 /** The elements the view is made of, found once so that no frame looks them up. */
@@ -186,6 +193,8 @@ interface TableState extends PanelState {
   /** The animation frame already requested, or `null`. */
   frame: number | null;
   listener: (() => void) | null;
+  /** The graph options in force, which decide each row's date. */
+  options: GraphOptions;
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(
@@ -275,10 +284,7 @@ function buildParts(root: HTMLElement): TableParts {
  */
 function resizePool(parts: TableParts, state: TableState, size: number): void {
   while (state.pool.length > size) {
-    const removed = state.pool.pop();
-    if (removed !== undefined) {
-      removed.root.remove();
-    }
+    state.pool.pop()?.root.remove();
   }
   while (state.pool.length < size) {
     const made = createRowElement();
@@ -316,6 +322,8 @@ function forgetRows(state: TableState): void {
  * from the top of the view.
  */
 function writeRows(state: TableState, page: GraphPage, first: number, count: number): void {
+  // Read once for the rows this frame writes, never once per row (`Relative` only).
+  const now = Date.now() / 1000;
   for (const [slot, made] of state.pool.entries()) {
     const row = rowInSlot(slot, first, count, state.pool.length);
     if (entryAt(state.slotRows, slot) === row) {
@@ -324,7 +332,8 @@ function writeRows(state: TableState, page: GraphPage, first: number, count: num
     state.slotRows[slot] = row;
     made.root.hidden = row < 0;
     if (row >= 0) {
-      writeRow(made, rowViewAt(page, row), rowOffsetY(row, gapRow(state), state.height));
+      const view = rowViewAt(page, row, state.options, now);
+      writeRow(made, view, rowOffsetY(row, gapRow(state), state.height));
       made.root.classList.toggle('row--open', row === state.open);
     }
   }
@@ -366,9 +375,7 @@ function clicked(parts: TableParts, state: TableState, event: MouseEvent): void 
   }
   const row = target.closest('.row');
   const slot = state.pool.findIndex((made) => made.root === row);
-  if (slot >= 0) {
-    toggleDetails(parts, state, entryAt(state.slotRows, slot));
-  }
+  if (slot >= 0) toggleDetails(parts, state, entryAt(state.slotRows, slot));
 }
 
 /** Show a page: size the spacer and the graph column, then ask for a frame. */
@@ -449,6 +456,11 @@ function viewOf(parts: TableParts, state: TableState): GraphTableView {
     addFileOptions: (group: OptionGroup): void => {
       parts.area.pane.addOptions(group);
     },
+    setGraphOptions: (options: GraphOptions): void => {
+      state.options = options;
+      state.forget();
+      state.schedule();
+    },
   };
 }
 
@@ -461,6 +473,7 @@ export function mountGraphTable(root: HTMLElement): GraphTableView {
     slotRows: new Int32Array(0),
     frame: null,
     listener: null,
+    options: DEFAULT_GRAPH_OPTIONS,
     schedule: () => undefined,
     forget: () => {
       forgetRows(state);
