@@ -226,6 +226,7 @@ body {
 .graph-options__label {
   align-self: center;
   color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 /* A choice not kept: in the column's flow, so it covers nothing. */
