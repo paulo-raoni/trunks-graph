@@ -2,7 +2,7 @@
 
 **Epic:** E04 · Commit details, comparison and diff
 **Base tag:** v0.4.0
-**State:** in flight
+**State:** delivered
 
 ## Goal
 
@@ -84,7 +84,7 @@ Filled in before promotion (`AGENTS.md` §8.5).
 | field | value |
 | --- | --- |
 | base tag | v0.4.0 |
-| reviewed commit | |
-| review rounds | |
-| tasks | |
-| tag created | |
+| reviewed commit | `3524c4662d24169bc8d8a5b67daf985037d1b0c6` (review round 14, `PASS`) |
+| review rounds | 14 |
+| tasks | S01–S07, S09–S12 merged; S08 dropped with the owner's approval (2026-11-26); FIX-01 to FIX-11 merged |
+| tag created | v0.5.0 |
