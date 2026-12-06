@@ -599,8 +599,13 @@ is paid by the minute, so every gate was run locally before a push. This reposit
 nothing, and running mutation, e2e and the wall-clock budgets on the development machine cost hours per lane, most of
 them spent waiting for a machine other projects keep busy.)
 
-- **Locally**, an executor runs the tier its task names only up to `npm run gates:quick` (`gates:static` for a
-  Markdown-only lane), plus any single gate it needs while working, and the probes of §7 for the gates it adds.
+- **Locally**, an executor runs only the gates that need no application window: `gates:format`, `gates:lint`,
+  `gates:boundaries`, `gates:types`, `gates:contract`, `gates:unit:modules`, `gates:placeholders` and
+  `gates:commits` (`gates:static` for a Markdown-only lane), plus the end-to-end files it edits, one at a time. The
+  whole end-to-end suite, the fixture tests, build, size, performance, mutation and budgets run in continuous
+  integration only. A probe of §7 that needs a gate run only there is pushed as a `--probe-<n>` branch (§2) and read
+  in its run. (Owner's ruling, 2026-12-06: `gates:quick` held the whole end-to-end suite, about 218 cases that each
+  open the application, and every lane ran it locally after continuous integration already ran it.)
 - **It then pushes its lane branch** (§2), and continuous integration runs every gate on its head: the full tier,
   e2e, and the wall-clock budgets as the paired comparison with the lane's Base on the same runner. The audit names
   the run, its commit and the conclusion of every job. A lane is merged only when that run is green at the lane's
