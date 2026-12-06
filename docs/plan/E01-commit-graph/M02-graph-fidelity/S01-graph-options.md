@@ -129,8 +129,9 @@ once and sends it to be kept through the `keeping` path the details options use.
 an Escape (the Branches control's parts and this one's root) so an open's Cancel leaves it alone, and the panel's own
 handler calls `preventDefault` so that `src/ui/keys.ts` skips the event and an open details area stays open.
 
-**The look.** The button is a `bar__button` and the lists are the bar's own `bar__theme` selects, so the control uses the
-bar's tokens and both colour schemes with no colour of its own. The panel is a two-column grid hanging from the button's
+**The look.** The button is a `bar__button` and the lists share the styles of the Theme control's list by a selector in
+`renderer.css`, not by its class (two end-to-end cases select Theme by `.bar__theme`, and the panel comes before Theme in
+the bar), so the control uses the bar's tokens and both colour schemes with no colour of its own. The panel is a two-column grid hanging from the button's
 right edge, so it stays inside the window wherever the bar puts the button, over the table like the Branches list. The
 panel is the executor's choice, within the bar's existing style.
 
@@ -143,7 +144,50 @@ registers the two new channels through `registerGraphOptionsHandlers`. `graph-ta
 removal of the last element is `state.pool.pop()?.root.remove()`, and `clicked`'s guard is a one-line `if`.
 `src/ui/bar-options.ts` was not needed.
 
+## What is not delivered: the bar at the window's minimum width
+
+The task requires the bar, the new button included, to fit whole at the window's minimum width, and to stop with
+`Status: BLOCKED` if it does not fit without changing another control. **It does not fit.** Measured by this lane's author
+on 2026-12-06, in the built application with no repository open, the window set smaller than its minimum (it answers its
+minimum, 704 pixels of client width, 720 of window): the bar's scroll width is 809 pixels. The widths of its children
+were: the Open Repository button 130, Refresh 72, the *Branches:* label 59, the Branches picker 80 (its `min-width`),
+the Show Remote Branches label 165, this control's button 117, the Theme label 42 and the Theme list 74, with 8 pixels
+between children and 8 beside the bar's ends; the path is 0 wide, because it already gives way. Without this button the
+same sum is 694 pixels, so the bar had about 10 pixels to spare at Base: an inference from that arithmetic, not a
+measurement of Base. No label and no padding of this control alone can make room for 117 pixels in 10, and the
+control's own text and padding are what its name and its target need.
+
+`test/e2e/window.spec.ts`'s case *at the window minimum size every control of the bar is whole inside the window* therefore
+fails at its check that the bar does not scroll sideways (809 against 704), with the button's selector added to its
+list as the task says. Every other control of the bar kept its place and its size in that measurement.
+
+What would fit it, each changing something this lane may not touch, for the orchestrator and the owner to choose:
+
+- a larger minimum window width, `MINIMUM_WIDTH` in `src/app/window.ts`, of at least 825 pixels (809 and the 16 of the
+  window's frame);
+- the Show Remote Branches checkbox, 165 pixels, moved into the Graph Options panel, which S04 (*which references are
+  shown*) puts there in any case, or the Branches picker allowed less than 80 pixels;
+- the bar wrapping onto a second row below some width, which changes `branches-dropdown.spec.ts`'s `ROOM`, the width the
+  bar leaves its picker.
+
 ## Evidence
 
-The measurements of the task's *Evidence* section are in the audit, which is a claim, and in the continuous-integration
-run it names, which is the measurement.
+Read by this lane's author on 2026-12-06, in the built application, on a repository of 3 000 rows (`chaos`, the fixture
+of S10) taller than the window, with a commit's details open in the middle of it. The machine was shared and loaded by
+other projects' runs; none of these readings is a wall-clock one.
+
+- **Every row on screen changes at once, and nothing else moves.** With the details of a commit open and the list scrolled
+  to a scroll offset of 6 850 pixels, each of four changes of an option (Commit Date with Date & Time, Commit Date with ISO
+  Date Only, Author Date with Relative, Author Date with Date Only) rewrote all 37 rows on screen, and after each one the
+  scroll offset was the same, the details area was still open and still on the same commit.
+- **The choice reaches the disk, and the first paint after a relaunch is in the kept spelling.** The file held
+  `{"dateType":"commit","dateFormat":"iso-date-time"}` after the last choice. On a relaunch of the same profile, a
+  script that ran before the page's own (it set a flag, which the page read back) recorded, with a mutation observer, every
+  text any date cell ever held: 36 texts, every one in the ISO date and time spelling, none in the default one. The record
+  shows the default text never reached a cell; it cannot show a frame the observer's batching missed, which is an
+  inference to leave to the reviewer's own look.
+- **The panel in both colour schemes.** Opened in the light and the dark scheme at a wide window, it is a two-column grid
+  hanging from the button's right edge, the bar's own borders and colours in each. Its labels wrapped to two lines at first
+  (*Date* over *Type*), which is why a rule keeps them on one line. At the minimum width the panel sat inside the window
+  (its edges at 457 and 677 of 704), and the bar overflowed sideways, as above.
+- **The cost while scrolling** is the paired budgets verdict of the lane's run, in the audit.
