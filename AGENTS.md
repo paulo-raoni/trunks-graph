@@ -108,6 +108,8 @@ audit files; merge, push or tag; touch any remote or the hosted repository's set
   asking, it pushes a `review/e<ee>-m<mm>-<nn>` branch at a reviewed commit, so continuous integration runs on it,
   and deletes from `origin` the lane and review branches of work that is merged or reviewed (owner's ruling,
   2026-11-30).
+- Open one issue on the hosted repository for each finding a review carries (§7), and nothing else on it. (Owner's
+  ruling, 2026-12-04.)
 - **Create, rename, delete or reconfigure a remote, or change the hosted repository's visibility or settings,
   only when the owner explicitly asks for it in the current session.** Never otherwise.
 
@@ -335,9 +337,10 @@ contributions: a fork, a branch in it cut from `dev`, and a pull request against
 
 ### When
 
-At the **end of every wave**, once every lane of the wave has been merged into `dev`. Then again, in full,
-after every fix task of a round has been merged. And once more over the **whole sequence** before promotion,
-even when the last wave's review already passed.
+**Once per milestone**, over the whole sequence, after every slice of the milestone has been merged into `dev`.
+There is no review at the end of a wave, and none after the fix tasks of a review. (Owner's ruling, 2026-12-04:
+E04-M02 took fourteen review rounds and eleven fix tasks, most of them about prose and process rather than about
+anything a person using the application would meet.)
 
 ### How
 
@@ -359,10 +362,10 @@ even when the last wave's review already passed.
 The reviewer writes one `TASK-FIX-<nn>.md` per independent defect, numbered in sequence, each naming the
 slices it repairs and the finding it comes from. **Corrections to committed sentences are one task for the whole
 round**, whatever number of findings and files they span, because each is minutes of work and a lane apiece is
-hours of gates (owner's ruling, 2026-10-09). The orchestrator runs them one at a time (§5), and a **new**
-executor context takes each one and writes its `AUDIT-FIX-<nn>.md`. When the last one is merged, the reviewer
-**reviews everything again**: the whole diff from the base tag, every task and every audit. It then writes the
-next `REVIEW-<nn>.md`.
+hours of gates (owner's ruling, 2026-10-09). The orchestrator runs them under §5, and a **new** executor context
+takes each one and writes its `AUDIT-FIX-<nn>.md`. A fix lane is merged when its audit says `Status: COMPLETE` and
+the continuous-integration run at its head is green in every job, with no second review (owner's ruling,
+2026-12-04). The fix tasks repair only the blocking findings; the carried ones go to issues, as under a `PASS`.
 
 ### A PASS
 
@@ -375,8 +378,10 @@ Every finding is classed by the reviewer, in the review file, with the reason:
   measurement worth taking, an improvement.
 
 `PASS` means **zero open blocking findings**. Carried findings do not hold a promotion: the reviewer lists them
-in the review file, the orchestrator adds each to `docs/PLAN.md` as an item of the next milestone before
-promoting, and the next milestone's first wave takes them. The class is the reviewer's judgement and is argued,
+in the review file, and the orchestrator opens one issue on the hosted repository for each before promoting, in
+the reviewer's words, with no path, name or measurement that §10 keeps out of the repository. They are taken from
+there by a later milestone or by a contributor (owner's ruling, 2026-12-04, replacing the list of carried findings
+in `docs/PLAN.md`). The class is the reviewer's judgement and is argued,
 not assumed; when in doubt a finding blocks. (Owner's ruling, 2026-10-09: six review rounds followed the fifth
 wave of the first milestone, each with new findings, and review rounds 17 to 20 named no defect of the
 application among theirs.) Beyond that the reviewer never defers a finding on its own. A `PASS` review file is
@@ -454,16 +459,17 @@ milestone is repaired by a later milestone.
 2. Every task of the sequence (`S` and `FIX`) has its audit at the root of the primary checkout.
 3. `git branch --list "*/e<ee>-m<mm>-*"` prints nothing, and `git worktree list` shows only the primary
    checkout.
-4. The latest `REVIEW-<nn>.md` says `PASS`, names the reviewed commit, shows every gate green and has zero
-   open blocking findings, and every finding it carries is an item of the next milestone in `docs/PLAN.md`
-   (§7).
+4. The milestone's `REVIEW-<nn>.md` names the reviewed commit and says `PASS`, or says `FAIL` and every fix task
+   it wrote is merged with a `COMPLETE` audit and a green run at its head (§7). Every finding it carries is an open
+   issue on the hosted repository. A `review/e<ee>-m<mm>-final` branch pushed at the tip of `dev` has a
+   continuous-integration run green in every job.
 5. The orchestrator fills in the **delivery record** in `MILESTONE.md` (base tag, reviewed commit, number of
    review rounds, list of tasks, the tag about to be created) and commits it to `dev` as
    `docs(plan): record delivery of E<ee>-M<mm>`.
-6. `git diff --name-only <reviewed commit> dev` lists that `MILESTONE.md`, and besides it only `docs/PLAN.md`
-   (the carried findings item 4 requires, which can only be written after the review) and `AGENTS.md` (only for
-   this item's own amendment of 2026-10-17, which E01-M01's promotion needed: the two items could not both hold).
-   Nothing else: no file a lane wrote or a gate reads.
+6. `git diff --name-only <reviewed commit> dev` lists that `MILESTONE.md`, the files of the fix lanes merged after
+   the review, and besides them only `docs/PLAN.md` and `AGENTS.md` (only for this item's own amendments of
+   2026-10-17 and 2026-12-06, which a promotion needed: the items could not all hold). Nothing else: no other file
+   a lane wrote or a gate reads.
 7. `git status --short` in the primary checkout prints nothing.
 
 ### Promotion
@@ -600,13 +606,11 @@ them spent waiting for a machine other projects keep busy.)
   the run, its commit and the conclusion of every job. A lane is merged only when that run is green at the lane's
   head.
 - **The reviewer** reads the run on the `review/` branch the orchestrator pushes at the reviewed commit, and runs
-  locally only what it probes. Its mutation pass (§7) still mutates a line of its own choosing, locally or on a
-  pushed probe branch of the review.
+  locally only what it probes. Its mutation pass (§7) still mutates a line of its own choosing, locally inside its
+  review worktree; it pushes nothing (§2). (Amended 2026-12-06: this line allowed a pushed probe branch, which §2
+  forbids the reviewer, and no round of E04-M02 used one.)
 - A green pipeline is never accepted in place of an audit, and a red one is a finding regardless of what any audit
   claims.
-
-**Until the workflow runs on lane branches** (the slice of E04-M02 that adapts `.github/workflows/ci.yml`), lanes
-follow the tiers above and the wall-clock rules below, locally, as before; that slice itself does so.
 
 ### One workflow, one line
 
