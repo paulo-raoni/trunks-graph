@@ -163,7 +163,7 @@ describe('the details of a commit', () => {
 describe('the details of something that is not the commit asked for', () => {
   const refused = (asked: string): Result<CommitDetails> => ({
     ok: false,
-    kind: FailureKind.GitFailed,
+    kind: FailureKind.BadRequest,
     message: `${asked} is not a commit of this repository.`,
   });
 

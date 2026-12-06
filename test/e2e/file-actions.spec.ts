@@ -206,7 +206,7 @@ test('a request that names no file of the repository reaches neither git, the cl
       for (const request of bad) {
         expect(await ask(page, request), JSON.stringify(request)).toEqual({
           ok: false,
-          kind: 'git-failed',
+          kind: 'bad-request',
           message: REFUSED,
         });
       }

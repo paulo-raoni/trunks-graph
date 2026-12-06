@@ -116,6 +116,34 @@ export type {
   FileActionRequest,
   FileActionResponse,
 } from './file-action';
+/**
+ * The changes of one changed file, as lines grouped in hunks, the bound a reply
+ * keeps to, and the check a request for them passes before anything of it reaches
+ * git or the file system (E04-M02-S04).
+ */
+export { FILE_DIFF_BYTE_LIMIT, FILE_DIFF_LINE_LIMIT, fileDiffRequestOf } from './file-diff';
+/**
+ * A commit's changes opened in the diff tool configured for git, and the check a
+ * request for it passes before anything of it reaches git (E04-M02-S11).
+ */
+export { directoryDiffRequestOf } from './directory-diff';
+export type {
+  DirectoryDiffOpened,
+  DirectoryDiffRequest,
+  DirectoryDiffResponse,
+} from './directory-diff';
+/** The encodings a file's text can be decoded with (E04-M02-S07). */
+export { DEFAULT_FILE_ENCODING, FILE_ENCODINGS, fileEncodingOf } from './file-encoding';
+export type { FileEncoding } from './file-encoding';
+export type {
+  DiffHunk,
+  DiffLine,
+  DiffLineKind,
+  FileCompare,
+  FileDiff,
+  FileDiffRequest,
+  FileDiffResponse,
+} from './file-diff';
 export { actionsOf, CHAIN_SEPARATOR, fileRowsOf, letterOf, toneOf } from './file-tree';
 export type {
   FileCounts,
@@ -208,3 +236,18 @@ export { FailureKind } from './result';
 export type { Failure, Result, Success } from './result';
 
 export type { WorkingTree } from './working-tree';
+
+/**
+ * What the diff view draws and decides (E04-M02-S05): the request a file's row makes,
+ * the rows and the sentences of a reply, the view's head, and the place the area is
+ * drawn in while a diff is shown.
+ */
+export {
+  diffNotesOf,
+  diffRowsOf,
+  diffTitleOf,
+  fileDiffRequestFor,
+  fileViewsOf,
+  placeInForce,
+} from './diff-rows';
+export type { DiffRow, DiffRowKind } from './diff-rows';

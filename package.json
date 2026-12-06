@@ -1,11 +1,12 @@
 {
   "name": "trunks-graph",
   "productName": "Trunks Graph",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "description": "A standalone desktop application that draws a git repository's commit graph, reimplemented clean-room from observable behaviour.",
   "license": "MIT",
+  "author": "Trunks Graph",
   "main": "dist/main.cjs",
   "engines": {
     "node": "24.18.0"
@@ -22,6 +23,7 @@
     "gates:budgets": "npm run gates:build && run-s --continue-on-error gates:budgets:benchmarks gates:budgets:e2e",
     "gates:budgets:benchmarks": "vitest run --config vitest.perf.config.js .timed.perf.test.ts",
     "gates:budgets:e2e": "playwright test --project=budgets",
+    "gates:budgets:paired": "node scripts/gates/budgets-paired.js",
     "gates:packaging": "node scripts/gates/packaging.js",
     "gates:format": "prettier --check .",
     "gates:lint": "eslint .",
@@ -73,6 +75,7 @@
   },
   "build": {
     "appId": "io.github.paulo-raoni.trunks-graph",
+    "copyright": "Copyright © 2026 Paulo Raoni",
     "directories": {
       "output": "release"
     },

@@ -26,7 +26,7 @@ and any commit's details and changed files, without opening an editor.
 </picture>
 <p align="center"><sub>The history of <a href="https://github.com/expressjs/express">expressjs/express</a>, with every remote branch shown.</sub></p>
 
-> **Status: early preview (v0.4.0).** It works today on Windows, reading repositories without ever changing them.
+> **Status: early preview (v0.5.0).** It works today on Windows, reading repositories without ever changing them.
 > It comes as an installer or a portable executable.
 
 ## Why Trunks Graph?

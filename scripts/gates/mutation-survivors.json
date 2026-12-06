@@ -23,6 +23,14 @@
       "replacement": "at <= units.length",
       "kind": "not behavioural",
       "why": "The batching loop runs one extra time and appends String.fromCharCode() — the empty string — so the decoded text is unchanged. Measured: identical output at lengths 0, 1, 2, 4095, 4096, 4097, 8192 and 8193, either side of the 4096 batch. It is an equivalent mutant, so no verdict other than Survived can be about the mutant: across five full runs it was reported Survived four times and Killed once, over identical source, and neither a Timeout nor a Kill for it can be anything but the machine being busy. The honest verdict is that it survives. A longer timeoutMS would stop the verdict moving and belongs in a lane of its own. E01-M01-FIX-09 deleted the duplicated bounded read above this loop and the line moved from 166 to 144, where that lane watched the verdict move once more: its first session's full run reported this mutant Killed and its second session's scoped re-run of this file reported it Survived, over the same source."
+    },
+    {
+      "file": "src/contracts/ipc.ts",
+      "mutator": "StringLiteral",
+      "original": "'open'",
+      "replacement": "\"\"",
+      "kind": "not behavioural",
+      "why": "STARTUP_PATH_PARAMETER becomes the empty string. It names the parameter of the window's address that carries the folder the application was started with (E04-M02-S01), and its only readers are src/app/window.ts, which writes the parameter, and src/ui/opening.ts, which reads it back; both take the name from this one constant, so any name, the empty one included, carries the folder the same. No unit test reads it, and it is not exported from src/contracts/index.ts, so gates:contract does not record it. Measured by E04-M02-S01 on 2026-11-26 with the mutant planted and the application rebuilt: the eight cases of test/e2e/opening-from-path.spec.ts and test/e2e/opening-notice.spec.ts passed, the folder whose name holds &, #, % and + among them, and the full mutation run of the configured scope that day reported this mutant Survived."
     }
   ]
 }

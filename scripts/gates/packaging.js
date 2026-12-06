@@ -25,15 +25,17 @@ import { repositoryRoot, report } from './tree.js';
  * fails unless:
  *
  * - the installer and the portable executable both exist;
- * - each of them, and the application executable they carry, names the product
- *   and the release below in its file version information;
+ * - each of them, and the application executable they carry, names the product,
+ *   the release, the company and the copyright below in its file version
+ *   information;
  * - the archive the application runs from holds `package.json` and files under
  *   `dist/`, and no other path, and nothing sits beside it. It is read in
  *   `win-unpacked/`, the folder the packager compresses into both targets: on
  *   2026-11-21 the `app.asar` 7-Zip took out of the installer and out of the
  *   portable executable had the same SHA-256 as that folder's;
- * - the NSIS include file writes and removes exactly the context-menu keys
- *   below, and the configuration includes it;
+ * - the NSIS include file holds exactly the instructions below, macro by macro
+ *   and in order, no instruction outside them and no character outside
+ *   printable ASCII, and the configuration includes it;
  * - the packager's `appId` is the id `src/app/main.ts` gives the window.
  *
  * **What it changes, and says so.** The packager takes the application from
@@ -48,7 +50,20 @@ import { repositoryRoot, report } from './tree.js';
  * the input that produced it would agree with a wrong version planted there.
  * Moving the version moves this line in the same commit.
  */
-export const RELEASE = { productName: 'Trunks Graph', version: '0.4.0' };
+export const RELEASE = { productName: 'Trunks Graph', version: '0.5.0' };
+
+/**
+ * The company and the copyright the files must name, both by the owner's ruling
+ * of 2026-11-26 (`docs/PLAN.md`, carried item 32). The copyright names the year
+ * and the holder `LICENSE` names, with the sign `©` where `LICENSE` writes
+ * `Copyright (c) 2026 Paulo Raoni`. Without them the builds carried the Electron
+ * executable's own, `GitHub, Inc.`. Written here, not read from `package.json`,
+ * for the same reason as {@link RELEASE}.
+ */
+export const OWNER = {
+  companyName: 'Trunks Graph',
+  legalCopyright: 'Copyright © 2026 Paulo Raoni',
+};
 
 /** The include file, as `build.nsis.include` in `package.json` must name it. */
 export const INCLUDE_FILE = 'resources/installer.nsh';
@@ -65,21 +80,26 @@ export const UPDATER_FOLDER = '$LOCALAPPDATA\\trunks-graph-updater';
 const INSTALLED_EXECUTABLE = '$INSTDIR\\${APP_EXECUTABLE_FILENAME}';
 
 /**
- * Every registry instruction, folder removal and guard the include file may hold, by the macro it is in,
- * with its arguments unquoted and joined by ` | `. Nothing more and nothing less.
+ * Every instruction line of each macro of the include file, in the order NSIS reads them, with its
+ * arguments unquoted and joined by ` | `. Nothing more, nothing less and nothing in another order:
+ * every line of a macro is held here whatever its instruction, so a jump, a `Return` or a guard moved
+ * is a line the gate does not expect. The `!macro` and `!macroend` lines that bound a macro are not
+ * among its lines.
  */
-export const EXPECTED_REGISTRY = [
-  ...VERB_KEYS.flatMap((key) => [
-    `customInstall: WriteRegStr | HKCU | ${key} |  | Open in Trunks Graph`,
-    `customInstall: WriteRegStr | HKCU | ${key} | Icon | ${INSTALLED_EXECUTABLE}`,
-    `customInstall: WriteRegStr | HKCU | ${key}\\command |  | "${INSTALLED_EXECUTABLE}" "%V\\."`,
+export const EXPECTED_MACROS = {
+  customInstall: VERB_KEYS.flatMap((key) => [
+    `WriteRegStr | HKCU | ${key} |  | Open in Trunks Graph`,
+    `WriteRegStr | HKCU | ${key} | Icon | ${INSTALLED_EXECUTABLE}`,
+    `WriteRegStr | HKCU | ${key}\\command |  | "${INSTALLED_EXECUTABLE}" "%V\\."`,
   ]),
-  ...VERB_KEYS.map((key) => `customUnInstall: DeleteRegKey | HKCU | ${key}`),
-  // The installer's copy of itself, removed at an uninstall and kept at an upgrade.
-  'customUnInstall: ${ifNot} | ${isUpdated}',
-  `customUnInstall: RMDir | /r | ${UPDATER_FOLDER}`,
-  'customUnInstall: ${endIf}',
-];
+  customUnInstall: [
+    ...VERB_KEYS.map((key) => `DeleteRegKey | HKCU | ${key}`),
+    // The installer's copy of itself, removed at an uninstall and kept at an upgrade.
+    '${ifNot} | ${isUpdated}',
+    `RMDir | /r | ${UPDATER_FOLDER}`,
+    '${endIf}',
+  ],
+};
 
 /** An argument of an NSIS instruction: quoted in any of its three quotes, or a bare word. */
 const ARGUMENT = /"([^"]*)"|'([^']*)'|`([^`]*)`|(\S+)/g;
@@ -97,36 +117,130 @@ function isInstruction(line) {
 }
 
 /**
- * Every instruction of `text` that writes or deletes a registry entry or a folder, or guards one, as
- * `<macro>: <instruction> | <argument> | …`. A comment line is skipped.
+ * Every instruction line of `text`, by the macro it is in. A macro is its name (the words of its
+ * `!macro` line after the first, so a parameter is part of it), the number of that line, its
+ * instruction lines in order, and whether a `!macroend` closed it. Every instruction line outside a
+ * macro is listed apart. A line is `{ line, instruction }`: its number, counted from 1, and its words
+ * unquoted and joined by ` | `. Inside a macro only a bare `!macroend` closes it; every other line, a
+ * second `!macro` among them, is one of its lines.
  */
-export function registryInstructions(text) {
-  let macro = '(outside every macro)';
-  const found = [];
-  for (const line of text.split(/\r?\n/).map((each) => each.trim())) {
-    if (!isInstruction(line)) continue;
+export function includeMacros(text) {
+  const macros = [];
+  const outside = [];
+  let open;
+  text.split(/\r?\n/).forEach((raw, index) => {
+    const line = raw.trim();
+    if (!isInstruction(line)) return;
     const words = wordsOf(line);
     const head = (words[0] ?? '').toLowerCase();
-    if (head === '!macro') macro = words[1] ?? '';
-    else if (head === '!macroend') macro = '(outside every macro)';
-    else if (/^(writereg|deletereg|rmdir|\$\{ifnot\}|\$\{endif\})/.test(head)) {
-      found.push(`${macro}: ${words.join(' | ')}`);
-    }
-  }
-  return found;
+    const entry = { line: index + 1, instruction: words.join(' | ') };
+    if (open === undefined) {
+      if (head === '!macro') {
+        open = { name: words.slice(1).join(' | '), line: index + 1, lines: [], closed: false };
+        macros.push(open);
+      } else outside.push(entry);
+    } else if (head === '!macroend' && words.length === 1) {
+      open.closed = true;
+      open = undefined;
+    } else open.lines.push(entry);
+  });
+  return { macros, outside };
 }
 
-/** The include file against {@link EXPECTED_REGISTRY}, both ways, and its place in the configuration. */
+/**
+ * One macro's lines against the lines expected of it, as ordered sequences: what is left over of each
+ * once the longest run of lines the two share in order is taken out. A line of the file left over is
+ * one the gate does not expect there (added, moved or repeated); an expected line left over is one the
+ * file does not hold there (missing, or moved). Where both are left over at one place, the expected
+ * line is reported first.
+ */
+function sequenceFindings(macro, expected) {
+  const found = macro.lines.map((each) => each.instruction);
+  const shared = sharedRuns(expected, found);
+  const findings = [];
+  let [i, j] = [0, 0];
+  while (i < expected.length || j < found.length) {
+    // Inside the loop at most one of the two has run out, and its side reads `undefined`.
+    if (expected[i] === found[j]) [i, j] = [i + 1, j + 1];
+    else if (i < expected.length && (j === found.length || shared[i + 1][j] >= shared[i][j + 1])) {
+      const after = j === 0 ? macro.line : macro.lines[j - 1].line;
+      findings.push(
+        `${INCLUDE_FILE} ${macro.name} does not hold \`${expected[i]}\` where the gate expects it, after line ${String(after)}`,
+      );
+      i += 1;
+    } else {
+      findings.push(
+        `${INCLUDE_FILE} line ${String(macro.lines[j].line)}, in ${macro.name}: \`${found[j]}\` is not an instruction the gate expects there`,
+      );
+      j += 1;
+    }
+  }
+  return findings;
+}
+
+/** `shared[i][j]`: the length of the longest run of lines that `expected[i..]` and `found[j..]` share in order. */
+function sharedRuns(expected, found) {
+  const shared = Array.from({ length: expected.length + 1 }, () =>
+    new Array(found.length + 1).fill(0),
+  );
+  for (let i = expected.length - 1; i >= 0; i -= 1) {
+    for (let j = found.length - 1; j >= 0; j -= 1) {
+      shared[i][j] =
+        expected[i] === found[j]
+          ? shared[i + 1][j + 1] + 1
+          : Math.max(shared[i + 1][j], shared[i][j + 1]);
+    }
+  }
+  return shared;
+}
+
+/** Every character of `text` outside printable ASCII, its line ends (`\n` or `\r\n`) aside, with its line. */
+function characterFindings(text) {
+  return text.split(/\r?\n/).flatMap((line, index) =>
+    [...line]
+      .filter((character) => !/^[\x20-\x7e]$/.test(character))
+      .map((character) => {
+        const code = (character.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0');
+        return `${INCLUDE_FILE} line ${String(index + 1)} holds U+${code}, which is outside printable ASCII`;
+      }),
+  );
+}
+
+/**
+ * The include file against {@link EXPECTED_MACROS}, macro by macro, in order and both ways; every
+ * instruction outside a macro; every macro defined twice, not expected or left open; every character
+ * outside printable ASCII; and the file's place in the configuration.
+ */
 export function includeFindings(text, configuration) {
-  const found = registryInstructions(text);
-  const missing = EXPECTED_REGISTRY.filter((expected) => !found.includes(expected));
-  const extra = found.filter((instruction) => !EXPECTED_REGISTRY.includes(instruction));
-  const findings = [
-    ...missing.map((each) => `${INCLUDE_FILE} does not hold \`${each}\``),
-    ...extra.map(
-      (each) => `${INCLUDE_FILE} holds \`${each}\`, which is not a key of the context-menu entry`,
-    ),
-  ];
+  const { macros, outside } = includeMacros(text);
+  const findings = outside.map(
+    (each) =>
+      `${INCLUDE_FILE} line ${String(each.line)}: \`${each.instruction}\` is outside every macro`,
+  );
+  const defined = new Set();
+  for (const macro of macros) {
+    if (defined.has(macro.name)) {
+      findings.push(
+        `${INCLUDE_FILE} line ${String(macro.line)} defines the macro ${macro.name} a second time`,
+      );
+    } else if (Object.hasOwn(EXPECTED_MACROS, macro.name)) {
+      findings.push(...sequenceFindings(macro, EXPECTED_MACROS[macro.name]));
+    } else {
+      findings.push(
+        `${INCLUDE_FILE} line ${String(macro.line)} defines the macro ${macro.name}, which the gate does not expect`,
+      );
+    }
+    if (!macro.closed) {
+      findings.push(
+        `${INCLUDE_FILE} line ${String(macro.line)} opens the macro ${macro.name}, and no !macroend closes it`,
+      );
+    }
+    defined.add(macro.name);
+  }
+  for (const name of Object.keys(EXPECTED_MACROS)) {
+    if (!defined.has(name)) findings.push(`${INCLUDE_FILE} does not define the macro ${name}`);
+  }
+  findings.push(...characterFindings(text));
   if (configuration.nsis?.include !== INCLUDE_FILE) {
     findings.push(
       `package.json build.nsis.include is not ${INCLUDE_FILE}, so the installer would not include it`,
@@ -196,15 +310,26 @@ export function resourcesFindings(names) {
 }
 
 /**
- * One executable's file version information against {@link RELEASE}: the
- * product name, and the product and file versions, which Windows may carry as
- * three numbers or as four with a zero last.
+ * One executable's file version information against {@link RELEASE} and
+ * {@link OWNER}: the product name, the company, the copyright, and the product
+ * and file versions, which Windows may carry as three numbers or as four with a
+ * zero last.
  */
 export function versionFindings(label, information) {
   const findings = [];
   if (information.ProductName !== RELEASE.productName) {
     findings.push(
       `${label} names the product "${String(information.ProductName)}", not "${RELEASE.productName}"`,
+    );
+  }
+  if (information.CompanyName !== OWNER.companyName) {
+    findings.push(
+      `${label} names the company "${String(information.CompanyName)}", not "${OWNER.companyName}"`,
+    );
+  }
+  if (information.LegalCopyright !== OWNER.legalCopyright) {
+    findings.push(
+      `${label} has the copyright "${String(information.LegalCopyright)}", not "${OWNER.legalCopyright}"`,
     );
   }
   for (const field of ['ProductVersion', 'FileVersion']) {
@@ -216,11 +341,17 @@ export function versionFindings(label, information) {
   return findings;
 }
 
-/** Windows' own reading of a file's version information. The path goes by the environment, not quoted into the script. */
+/**
+ * Windows' own reading of a file's version information. The path goes by the environment, not quoted
+ * into the script. The output is put in UTF-8 first, because Windows PowerShell writes in the console's
+ * code page and the copyright's `©` would otherwise not arrive as itself.
+ */
 function versionInformation(path) {
   const script =
+    '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; ' +
     '[System.Diagnostics.FileVersionInfo]::GetVersionInfo($env:PACKAGING_GATE_FILE) | ' +
-    'Select-Object ProductName, ProductVersion, FileVersion | ConvertTo-Json -Compress';
+    'Select-Object ProductName, CompanyName, LegalCopyright, ProductVersion, FileVersion | ' +
+    'ConvertTo-Json -Compress';
   const output = execFileSync(
     'powershell.exe',
     ['-NoProfile', '-NonInteractive', '-Command', script],

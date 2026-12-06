@@ -1,7 +1,7 @@
 import { rowAfterMove } from '../contracts/index';
 import type { RowMove } from '../contracts/index';
 
-import { closeDetails, openDetails } from './details-panel';
+import { closeDetails, closeDiff, openDetails } from './details-panel';
 import type { PanelParts, PanelState } from './details-panel';
 
 /**
@@ -22,7 +22,10 @@ import type { PanelParts, PanelState } from './details-panel';
  *   control changes on ArrowUp);
  * - a key with Alt held, and Shift without Ctrl;
  * - an arrow with no details open: what the window already does with it stays
- *   (the view scrolling by arrows is E01-M03's).
+ *   (the view scrolling by arrows is E01-M03's);
+ * - an arrow while a diff is shown (E04-M02-S05): the list they move through is
+ *   covered, and the diff's body, which has the focus, scrolls by them. The files menu
+ *   still comes first, for the arrows as for Escape.
  *
  * Ctrl is `ctrlKey` or `metaKey` on every platform, so that Cmd works on macOS
  * without a platform test.
@@ -56,10 +59,12 @@ function isField(target: EventTarget | null): boolean {
   );
 }
 
-/** Escape: close the topmost thing, the files menu before the details. */
+/** Escape: close the topmost thing, the files menu, then the diff view, then the details. */
 function escape(parts: PanelParts, state: PanelState, event: KeyboardEvent): void {
   if (parts.area.pane.menuOpen()) {
     parts.area.pane.closeMenu();
+  } else if (state.diffShown) {
+    closeDiff(parts, state);
   } else if (state.open >= 0) {
     closeDetails(parts, state);
   } else {
@@ -107,7 +112,7 @@ function pressed(parts: PanelParts, state: PanelState, event: KeyboardEvent): vo
     }
   } else if (parts.area.pane.menuOpen()) {
     inMenu(parts, event);
-  } else if (state.open >= 0) {
+  } else if (state.open >= 0 && !state.diffShown) {
     move(parts, state, event);
   }
 }

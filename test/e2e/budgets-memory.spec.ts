@@ -50,6 +50,14 @@ import { fixture } from './support/fixtures';
  *   processes — Electron's own code, mapped into all five — once for each, and
  *   it moves with how hard the rest of the machine presses for memory, which no
  *   tolerance this gate could carry would cover without flapping.
+ * - **Growth while idle is held on the private bytes too**: their sum after the
+ *   five minutes over their sum before. It was held on working sets until
+ *   E04-M02-S03, which measured on 2026-11-26 that Windows, with under 1.1 GB
+ *   free, trimmed them during the window: the working-set ratio spread over
+ *   0.238 to 5.355 in fifteen readings at Base, and a growth of 48 to 70 MiB
+ *   planted in the page read green beside it in a paired series. The private
+ *   sums of the same readings gave 0.991 to 1.003 at Base and 1.223 to 1.343
+ *   in ten readings with the growth planted (the baseline entry has the rest).
  * - **CPU while idle** is the processes' kernel and user time, read from the same
  *   table before and after the five minutes, as a percentage of one core.
  * - **Wakeups** are counted inside the page by the init scripts of
@@ -123,7 +131,8 @@ const IDLE_MS = 5 * 60 * 1000;
  * Why a reading past the cap is safe to hold: a sum still falling is over the
  * sum it settles to, so the private-bytes verdict can only err toward red,
  * where the case used to fail outright. A window opened there, at 180 to 182 s
- * in those eight curves, read a working-set ratio of 0.976 to 1.003 and 0.010
+ * in those eight curves, read a working-set ratio (the idle verdict's measure
+ * until E04-M02-S03) of 0.976 to 1.003 and 0.010
  * to 0.089 % of a core over the next 300 s, against limits of 1.02 and 0.5 %
  * (0.252 % under continuous integration): memory given back during the window
  * lowers the ratio and was not seen to cost processor time. What it can hide is
@@ -392,14 +401,11 @@ function memoryVerdicts(loaded: readonly ProcessReading[]): boolean[] {
 /** Hold the five idle minutes; the verdicts, one per budget. */
 function idleVerdicts(reading: IdleReading): boolean[] {
   describeTree('after five idle minutes', reading.after);
-  const ratio = total(reading.after, 'workingSet') / total(reading.before, 'workingSet');
+  const ratio = total(reading.after, 'privateBytes') / total(reading.before, 'privateBytes');
   const cpu = total(reading.after, 'cpuMilliseconds') - total(reading.before, 'cpuMilliseconds');
   return [
-    holdToBaseline(
-      'idleResidentRatio',
-      'resident memory after five idle minutes over before',
-      ratio,
-    ).failed,
+    holdToBaseline('idleResidentRatio', 'private memory after five idle minutes over before', ratio)
+      .failed,
     holdToBaseline('idleCpuPerCent', 'processor time while idle', (cpu / IDLE_MS) * 100).failed,
     holdToBaseline(
       'idlePageWakeups',

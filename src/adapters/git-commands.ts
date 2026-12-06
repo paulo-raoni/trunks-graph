@@ -16,10 +16,12 @@ import {
  * configuration is allowed to keep doing.
  *
  * **What is overridden, and why.** Three configuration variables in every
- * invocation, and three more in the reads of changed files alone
- * ({@link CHANGED_FILE_CONFIGURATION} and {@link commitDetailsArgs}), each because
- * a user who has set it would otherwise change the shape of the output rather
- * than its content. The three of every invocation:
+ * invocation, one more in the reads of changed files and of a file's diff
+ * ({@link CHANGED_FILE_CONFIGURATION}), and two more in a commit's details
+ * ({@link commitDetailsArgs}), each because a user who has set it would otherwise
+ * change the shape of the output rather than its content. A file's diff overrides
+ * the rest of what it needs with options of `git diff` rather than settings
+ * ({@link fileDiffArgs}). The three of every invocation:
  *
  * - `log.showSignature=false`. With it on, `git log` runs the signature verifier
  *   and writes its lines into the log output, between the records. They are not
@@ -29,8 +31,11 @@ import {
  *   encoding on the way out. The parser decodes UTF-8, so a user who has set a
  *   legacy encoding would otherwise get mojibake for every message with a
  *   character outside ASCII in it.
- * - `color.diff=never`. No format read here asks for colour today, and none of
- *   the five commands printed an escape sequence with `color.ui`,
+ * - `color.diff=never`. A file's diff is a patch, which `color.diff=always`
+ *   colours: git 2.56.0 printed escape sequences in `git diff` with it and none
+ *   with this override given as well (measured by E04-M02-S04, which
+ *   `git-file-diff.spec.ts` holds). Before that slice no format read here asked
+ *   for colour, and none of the five commands printed an escape sequence with `color.ui`,
  *   `color.branch`, `color.diff`, `color.status`, `color.decorate` or
  *   `color.showBranch` set to `always` (git 2.51.0, measured by E03-M01-S11;
  *   `src/adapters/git-colour.spec.ts` holds it for the commands as they are).
@@ -455,6 +460,223 @@ export function uncommittedDiffArgs(repositoryPath: string, base: string): strin
     ...CHANGED_FILE_OPTIONS,
     base,
     '--',
+  ];
+}
+
+/**
+ * Ask git where a file's diff is read (E04-M02-S04): the repository's top level,
+ * then, for a commit, every parent of `hash` (`<hash>^@`, none for a root
+ * commit), or, for the uncommitted changes (`hash` `null`), HEAD's commit when HEAD
+ * has one. `--revs-only` is what makes a HEAD with no commit yet print nothing
+ * rather than fail: git 2.56.0 printed the top level alone for it, and exited 0
+ * (measured by E04-M02-S04 on a scratch repository).
+ *
+ * `hash` is put on the command line only once `detailsTargetOf` has found it a
+ * full object name, and `^@` after it is this module's own, so it can never be read
+ * as an option. A tree's or a blob's name, or one the repository does not hold,
+ * fails with git's own message.
+ */
+export function diffPlaceArgs(repositoryPath: string, hash: string | null): string[] {
+  return [
+    ...baseArgs(repositoryPath),
+    'rev-parse',
+    '--show-toplevel',
+    ...(hash === null ? ['--revs-only', 'HEAD'] : [`${hash}^@`]),
+  ];
+}
+
+/**
+ * What kind of object `name` is (`<revision>:<path>`, or `:0:<path>` for the index),
+ * which `git cat-file -t` prints as `blob`, `tree` or `commit`. Used only where
+ * every pathspec is literal and the diff cannot leave a folder's files out of a
+ * file's: `fileDiffPathspecs` of `src/core/parse/file-diff.ts`. `name` is built
+ * from an object name read from git's own output and a path the main process
+ * checked, and is not an option however it begins.
+ */
+export function objectTypeArgs(top: string, name: string): string[] {
+  return [...baseArgs(top), 'cat-file', '-t', name];
+}
+
+/**
+ * Read the bytes of the file `path` as the commit `revision` holds it
+ * (`git cat-file blob <revision>:<path>`, E04-M02-S06): the commit's own blob, with
+ * no filter, no textconv and no end-of-line conversion applied. A path the commit
+ * does not hold, and a submodule's entry, end git with status 128. `revision` is an
+ * object name read from git's own output, checked by `diffPlaceOf`, so
+ * `<revision>:<path>` is never read as an option; the path was checked by the main
+ * process.
+ */
+export function fileAtRevisionArgs(top: string, revision: string, path: string): string[] {
+  return [...baseArgs(top), 'cat-file', 'blob', `${revision}:${path}`];
+}
+
+/**
+ * The options of a file's diff, each because a user's own configuration or
+ * environment would otherwise change what the patch holds or replace it:
+ *
+ * - `--no-ext-diff`: with `diff.external` set, git 2.56.0 printed that program's
+ *   output and no patch;
+ * - `--no-textconv`: a `diff.<driver>.textconv` changed the patch's lines;
+ * - `--submodule=short`: with `diff.submodule=log` or `diff`, a submodule's change
+ *   was printed as a `Submodule …` line and no section;
+ * - `-M`: renames detected, as the list of changed files detects them, whatever
+ *   `diff.renames` says;
+ * - `-U3`: three lines of context, whatever `diff.context` says;
+ * - `--inter-hunk-context=0`: with `diff.interHunkContext=10`, two hunks eight
+ *   lines apart were printed as one.
+ *
+ * Each was measured by E04-M02-S04 on scratch repositories and is held by
+ * `git-file-diff-configuration.spec.ts`. `GIT_DIFF_OPTS=--unified=10` widened the
+ * context to ten lines with `-U3` given as well, and nothing on the command line
+ * was found that it does not outrank; the slice document records it.
+ */
+const FILE_DIFF_OPTIONS = [
+  '--no-ext-diff',
+  '--no-textconv',
+  '--submodule=short',
+  '-M',
+  '-U3',
+  '--inter-hunk-context=0',
+];
+
+/**
+ * Read one file's diff between `base` and `revision`, or the working tree when
+ * `revision` is `null`, run in the repository's top level `top` so that each of
+ * `pathspecs` is a path from the top level as the list of changed files gives it
+ * (`fileDiffPathspecs` of `src/core/parse/file-diff.ts` makes each one literal
+ * and takes a folder of the same name out).
+ *
+ * It carries {@link CHANGED_FILE_CONFIGURATION}, as both reads of changed files
+ * do, so it runs under the same overrides as the list that named the file. Run
+ * from the top level, `diff.relative=true` would change nothing; run from a folder
+ * inside it, git 2.56.0 printed nothing for a file outside that folder with
+ * `diff.relative=true` and `:(top,literal)` (measured by the task's critic).
+ *
+ * `base` and `revision` are object names read from git's own output, checked by
+ * `diffPlaceOf`, or the empty tree, and the pathspecs come after `--`.
+ */
+export function fileDiffArgs(
+  top: string,
+  base: string,
+  revision: string | null,
+  pathspecs: readonly string[],
+): string[] {
+  return [
+    ...baseArgs(top),
+    ...CHANGED_FILE_CONFIGURATION,
+    'diff',
+    ...FILE_DIFF_OPTIONS,
+    base,
+    ...(revision === null ? [] : [revision]),
+    '--',
+    ...pathspecs,
+  ];
+}
+
+/**
+ * Read the diff of a file moved into a folder of its own name, or out of it
+ * (E04-M02-FIX-08), as the two files themselves: `<base>:<oldPath>` against
+ * `<revision>:<path>`, or against `:0:<path>`, the file the index holds at stage 0,
+ * when `revision` is `null`. Two blobs are named and no pathspec is given. The stage
+ * is named so that a path starting with a digit from 0 to 3 and a colon is not read
+ * as a stage and another path (E04-M02-FIX-10).
+ *
+ * Git pairs renames only among the paths it is given, so over the pathspecs of the
+ * two paths it paired the old path with another file below the folder that was
+ * more like it, and answered that file's diff (measured by the reviewer of
+ * REVIEW-06, B-06). Here nothing can be paired: the two sides are named.
+ *
+ * `base` and `revision` are object names read from git's own output, checked by
+ * `diffPlaceOf`, so `<name>:<path>` is never read as an option; the paths were
+ * checked by the main process. A `--` ends the revisions, so that a file of the
+ * working tree named like `<name>:<path>` cannot make the argument ambiguous.
+ */
+export function fileMoveDiffArgs(
+  top: string,
+  base: string,
+  revision: string | null,
+  oldPath: string,
+  path: string,
+): string[] {
+  return [
+    ...baseArgs(top),
+    ...CHANGED_FILE_CONFIGURATION,
+    'diff',
+    ...FILE_DIFF_OPTIONS,
+    `${base}:${oldPath}`,
+    `${revision ?? ':0'}:${path}`,
+    '--',
+  ];
+}
+
+/**
+ * Ask whether the file `path` of the working tree differs from the index's
+ * (`--quiet`, which ends git with status 1 when it does). A moved file's diff in
+ * the uncommitted changes is read from the index (`fileMoveDiffArgs`), which is
+ * the working tree's only while this prints nothing. The pathspec is `:(literal)`
+ * unless `literal` says git reads every pathspec so already.
+ */
+export function fileUnstagedArgs(top: string, path: string, literal: boolean): string[] {
+  return [
+    ...baseArgs(top),
+    ...CHANGED_FILE_CONFIGURATION,
+    'diff',
+    '--quiet',
+    '--',
+    literal ? path : `:(literal)${path}`,
+  ];
+}
+
+/**
+ * Ask git which diff tools its configuration names (E04-M02-S11): every value of
+ * `diff.tool`, `diff.guitool`, `merge.tool` and `merge.guitool`, as `key`, a line
+ * feed, `value` and a NUL, which `diffToolOf` of `src/core/parse/diff-tool.ts` reads.
+ * Run in the top level, so that the repository's own configuration is read. Git
+ * ends with status 1 when none of the keys is set.
+ */
+export function diffToolArgs(top: string): string[] {
+  return [...baseArgs(top), 'config', '-z', '--get-regexp', '^(diff|merge)\\.(gui)?tool$'];
+}
+
+/**
+ * Ask whether `base` and `revision` differ at all, which `--quiet` answers with
+ * git's exit status: 0 for no change, 1 for a change (E04-M02-S11). Both are object
+ * names the reader checked, so neither can be read as an option.
+ */
+export function directoryDiffCheckArgs(top: string, base: string, revision: string): string[] {
+  return [...baseArgs(top), 'diff', '--quiet', base, revision];
+}
+
+/**
+ * Open the changes between `base` and `revision` in `tool`, as one directory on
+ * each side (E04-M02-S11). **`--tool=` is always given**, so that git never guesses
+ * a tool, which with none configured it did, and started `vim` (measured on
+ * 2026-12-04, git 2.56.0.windows.4). `tool` is read from git's own configuration and
+ * is one argument, whatever it holds; `base` and `revision` are object names the
+ * reader checked, and the revisions are given in full, never as `<revision>^!`,
+ * which compared a root commit with the working tree. **`--no-symlinks` is always
+ * given**: with the right-hand commit equal to HEAD's and the working files unchanged,
+ * git made each right-hand file a link to the working file, and on the Windows runner of
+ * continuous integration it could not make the link and ended, after the reply was given
+ * and before the tool ran (measured 2026-12-04, git 2.56.1.windows.1; the slice document
+ * has git's message). Copies need no link. The configuration of {@link baseArgs} reaches
+ * the tool through `GIT_CONFIG_PARAMETERS`.
+ */
+export function directoryDiffArgs(
+  top: string,
+  tool: string,
+  base: string,
+  revision: string,
+): string[] {
+  return [
+    ...baseArgs(top),
+    'difftool',
+    '--dir-diff',
+    '--no-prompt',
+    '--no-symlinks',
+    `--tool=${tool}`,
+    base,
+    revision,
   ];
 }
 

@@ -1,4 +1,9 @@
-import { DEFAULT_DETAILS_LAYOUT, DEFAULT_DETAILS_OPTIONS, FailureKind } from '../contracts/index';
+import {
+  DEFAULT_DETAILS_LAYOUT,
+  DEFAULT_DETAILS_OPTIONS,
+  FailureKind,
+  placeInForce,
+} from '../contracts/index';
 import type {
   DetailsLayout,
   DetailsOptions,
@@ -10,6 +15,7 @@ import type {
 
 import { LOADING_NOTE, writeDetails, writeNote } from './details-area';
 import type { DetailsArea } from './details-area';
+import type { DiffView } from './diff-body';
 import type { Settings } from './file-menu';
 import { NO_ROW, ROW_HEIGHT } from './geometry';
 import { detailsTargetAt, rowOfTarget } from './row-model';
@@ -41,6 +47,7 @@ export interface PanelParts {
   readonly spacer: HTMLElement;
   readonly canvas: HTMLCanvasElement;
   readonly area: DetailsArea;
+  readonly diff: DiffView;
 }
 
 /** What the details change. */
@@ -55,6 +62,11 @@ export interface PanelState {
   details: DetailsListener | null;
   /** Where the area opens (E04-M01-S12): under its row, or docked at the bottom of the view. */
   place: DetailsPlace;
+  /**
+   * Whether a file's diff is shown over the list (E04-M02-S05). While it is, the area is
+   * drawn docked whatever `place` says (`placeInForce`), and `place` is left as chosen.
+   */
+  diffShown: boolean;
   /** Whether opening a row centres it; off, it is scrolled in by the smallest amount. */
   autoCenter: boolean;
   /** The area's height in force, in whole pixels: the one number every row below it is moved by. */
@@ -87,6 +99,7 @@ export function initialDetails(): Omit<PanelState, 'schedule' | 'forget' | 'flus
     asked: 0,
     details: null,
     place: DEFAULT_DETAILS_OPTIONS.place,
+    diffShown: false,
     autoCenter: DEFAULT_DETAILS_OPTIONS.autoCenter,
     height: DEFAULT_DETAILS_LAYOUT.height,
     divider: DEFAULT_DETAILS_LAYOUT.divider,
@@ -103,12 +116,13 @@ export function initialDetails(): Omit<PanelState, 'schedule' | 'forget' | 'flus
 
 /**
  * The row the geometry opens a gap under, which is the open row only while the
- * area is inline: docked, no row moves and the graph is the closed graph, so the
- * geometry is told no row is open (E04-M01-S12). **The line that gives a docked
- * area no gap.** The open row keeps its band either way (`state.open`).
+ * area is inline in force, which a diff shown makes docked (`placeInForce`): docked,
+ * no row moves and the graph is the closed graph, so the geometry is told no row is
+ * open (E04-M01-S12). **The line that gives a docked area no gap.** The open row keeps
+ * its band either way (`state.open`).
  */
-export function gapRow(state: Pick<PanelState, 'open' | 'place'>): number {
-  return state.place === 'inline' ? state.open : NO_ROW;
+export function gapRow(state: Pick<PanelState, 'open' | 'place' | 'diffShown'>): number {
+  return placeInForce(state.place, state.diffShown) === 'inline' ? state.open : NO_ROW;
 }
 
 /**
@@ -122,14 +136,31 @@ export function writeSizes(parts: PanelParts, state: PanelState): void {
   parts.view.style.setProperty('--details-right', `${String((1 - state.divider) * 1000)}fr`);
 }
 
+/** Put `area` last in `home`, keeping the scroll of everything inside it where the document can. */
+function moveArea(home: HTMLElement, area: HTMLElement): void {
+  if (area.parentElement === home) {
+    return;
+  }
+  if (home.isConnected && area.isConnected) {
+    home.moveBefore(area, null);
+  } else {
+    home.append(area);
+  }
+}
+
 /**
  * Put the area under the open row, or docked at the foot of the view, or hide
- * it, and size the scroll range for it.
+ * it, and size the scroll range for it. The place is the one in force
+ * (`placeInForce`): docked while a diff is shown, whatever a person chose.
  *
  * The same one element is moved between the scrolling content and the view, never
- * a second. Docked, the list, its sticky head and its canvas end at the panel's
- * top edge (the stylesheet, on `graph--docked`), so the last row and Load More
- * are reached by scrolling the list.
+ * a second, and **moved** (`moveBefore`), not appended, so that the scroll of the
+ * files pane and of the info pane inside it survive the move: an element appended
+ * again loses them (measured in E04-M02-S05, see its slice document). `moveBefore`
+ * throws for a node that is not in the document, which a view mounted into a root
+ * outside it has, so that view appends. Docked, the list, its sticky head and its
+ * canvas end at the panel's top edge (the stylesheet, on `graph--docked`), so the
+ * last row and Load More are reached by scrolling the list.
  *
  * Every row is written again by the next frame, because every row after the open
  * one may have moved: `forget` hides the pool for the length of this task, which
@@ -137,12 +168,10 @@ export function writeSizes(parts: PanelParts, state: PanelState): void {
  */
 export function placeArea(parts: PanelParts, state: PanelState): void {
   const open = state.open >= 0;
-  const docked = open && state.place === 'docked';
+  const docked = open && placeInForce(state.place, state.diffShown) === 'docked';
   const rows = state.page?.layout.rowCount ?? 0;
   const home = docked ? parts.view : parts.spacer;
-  if (parts.area.root.parentElement !== home) {
-    home.append(parts.area.root);
-  }
+  moveArea(home, parts.area.root);
   parts.area.root.hidden = !open;
   parts.area.root.classList.toggle('details--docked', docked);
   parts.view.classList.toggle('graph--docked', docked);
@@ -155,11 +184,35 @@ export function placeArea(parts: PanelParts, state: PanelState): void {
   state.forget();
 }
 
+/** Hide the diff view and make a reply still on its way stale; the area is not placed again. */
+function hideDiff(parts: PanelParts, state: PanelState): void {
+  state.diffShown = false;
+  parts.diff.end();
+}
+
+/**
+ * Close the diff view and put the area back at the place in force, its row in view
+ * by the rule of {@link keepInView}: what Escape, the view's own button and every
+ * change of the details' target do (E04-M02-S05). With no diff shown it does nothing.
+ */
+export function closeDiff(parts: PanelParts, state: PanelState): void {
+  if (!state.diffShown) {
+    return;
+  }
+  hideDiff(parts, state);
+  if (state.open >= 0) {
+    placeArea(parts, state);
+    keepInView(parts, state, state.open);
+    state.schedule();
+  }
+}
+
 /** Close the open details, and make a reply still on its way stale. */
 export function closeDetails(parts: PanelParts, state: PanelState): void {
   if (state.open < 0) {
     return;
   }
+  hideDiff(parts, state);
   state.open = NO_ROW;
   state.target = null;
   state.asked += 1;
@@ -233,7 +286,8 @@ function drawReply(parts: PanelParts, state: PanelState, reply: DetailsResponse)
  *   off (E04-M01-S12, items 5 and 6).
  */
 export function keepInView(parts: PanelParts, state: PanelState, row: number): void {
-  const block = ROW_HEIGHT + (state.place === 'inline' ? state.height : 0);
+  const inline = placeInForce(state.place, state.diffShown) === 'inline';
+  const block = ROW_HEIGHT + (inline ? state.height : 0);
   const list = parts.canvas.clientHeight;
   const top = row * ROW_HEIGHT;
   if (state.autoCenter) {
@@ -263,6 +317,7 @@ export function openDetails(parts: PanelParts, state: PanelState, row: number): 
   if (page === null || row < 0 || row >= page.layout.rowCount || row === state.open) {
     return;
   }
+  hideDiff(parts, state);
   state.open = row;
   state.target = detailsTargetAt(page, row);
   placeArea(parts, state);
@@ -285,12 +340,15 @@ export function toggleDetails(parts: PanelParts, state: PanelState, row: number)
 
 /**
  * Keep the open details through a page drawn at the current offset when the new
- * page still has their row, and close them when it has not.
+ * page still has their row, and close them, and the diff shown over them, when it
+ * has not. This is the one place the details close without calling anything of the
+ * files pane.
  */
-export function keepDetails(state: PanelState, page: GraphPage): void {
+export function keepDetails(parts: PanelParts, state: PanelState, page: GraphPage): void {
   const row = state.target === null ? NO_ROW : rowOfTarget(page, state.target);
   state.open = row;
   if (row < 0) {
+    hideDiff(parts, state);
     state.target = null;
     state.asked += 1;
   }
@@ -305,8 +363,10 @@ export function setPlace(parts: PanelParts, state: PanelState, place: DetailsPla
   if (place === state.place) {
     return;
   }
+  const before = placeInForce(state.place, state.diffShown);
   state.place = place;
-  if (state.open >= 0) {
+  // With a diff shown the area stays docked: the chosen place takes effect when it closes.
+  if (state.open >= 0 && placeInForce(place, state.diffShown) !== before) {
     placeArea(parts, state);
     keepInView(parts, state, state.open);
     state.schedule();

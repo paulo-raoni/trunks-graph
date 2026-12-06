@@ -9,7 +9,11 @@ export const FailureKind = /* @__PURE__ */ Object.freeze({
   NotARepository: 'not-a-repository',
   /** Git ran and reported a failure of its own. */
   GitFailed: 'git-failed',
-  /** The request is not one the application answers, and was refused before anything ran. */
+  /**
+   * The request is not one the application answers, and the application refused it
+   * itself: before git ran, or after git answered without failing, as for an object
+   * name that is not a commit or a file that leads out of the working tree.
+   */
   BadRequest: 'bad-request',
   /** The user dismissed a dialog, or the request was superseded. */
   Cancelled: 'cancelled',

@@ -1,14 +1,16 @@
 import { endedBy } from '../adapters/git-process';
 import { createGitRepositoryReader } from '../adapters/git-repository-reader';
-import { entryAt } from '../contracts/column-read';
-import { FailureKind, RefKind } from '../contracts/index';
+import { FailureKind } from '../contracts/index';
 import type {
   BranchSelection,
   CancelledOpen,
   CommitDetails,
   DetailsTarget,
+  DirectoryDiffOpened,
+  DirectoryDiffRequest,
+  FileDiff,
+  FileDiffRequest,
   GraphPage,
-  Refs,
   Result,
   UncommittedDetails,
 } from '../contracts/index';
@@ -22,9 +24,10 @@ import {
   layoutReading,
 } from '../core/page/index';
 import type { RowBlock } from '../core/page/index';
-import type { ReaderDescription, RepositoryPage } from '../ports/index';
+import type { RepositoryPage } from '../ports/index';
 import type { FilePlace } from '../ports/repository-reader';
 
+import { readListed } from './listed-page';
 import type { RepositoryReply, RepositoryRequest } from './repository-protocol';
 
 /**
@@ -238,76 +241,6 @@ function cancelOpen(): Result<CancelledOpen> {
   return { ok: true, value: { path: open?.path ?? null } };
 }
 
-/**
- * The full names of the branches `refs` lists, as a selection names them: every
- * local branch, and while they are shown every remote-tracking branch and
- * remote's HEAD — the entries the Branches dropdown offers (`branchEntries` of
- * `src/contracts/branch-menu.ts`). Read here from the columns themselves rather
- * than through that module, which this process's bundle does not carry: with it,
- * `npm run gates:size` measured `src/contracts/branch-menu.ts` and
- * `src/contracts/ref-list.ts` arriving in `repository.cjs`, 891 bytes the module
- * manifest refuses (E04-M01-S16, 2026-11-08).
- */
-function listedBranches(refs: Refs, showRemoteBranches: boolean): Set<string> {
-  const listed = new Set<string>();
-  for (let ref = 0; ref < refs.count; ref += 1) {
-    const kind = entryAt(refs.kind, ref);
-    const name = refs.names.slice(
-      entryAt(refs.nameOffsets, ref),
-      entryAt(refs.nameOffsets, ref + 1),
-    );
-    if (kind === RefKind.LocalHead) {
-      listed.add(`refs/heads/${name}`);
-    } else if (
-      showRemoteBranches &&
-      (kind === RefKind.RemoteBranch || kind === RefKind.RemoteSymbolicHead)
-    ) {
-      listed.add(`refs/remotes/${name}`);
-    }
-  }
-  return listed;
-}
-
-/**
- * Read a page of `repositoryPath` under `selection`, of a log given only names its
- * own reference listing names as a branch or a remote branch.
- *
- * A selected name that passes the adapter's checks can still read another
- * reference: git tries a name under `refs/tags/` among other places, so where the
- * branch `refs/heads/gone` was deleted while it was selected, a tag spelled
- * `refs/heads/gone` was read in its place (review round 01 of E04-M01, on git
- * 2.51.0). The listing a page is read with is what says which branches exist, and
- * it is read in the same request as the log, after it (`readGitPage` of
- * `src/adapters/git-page.ts`). So the page is read, and if its listing does not
- * name every selected name as a branch, it is read again under the names it does
- * name. Every read after the first drops at least one name, so there is at most
- * one read more than there are names, and the page answered is one whose own
- * listing names every name its log was given. A repository with every selected
- * branch present pays for one read, as before.
- *
- * The selection kept is the one asked for, never the narrowed one: a branch made
- * again under a deleted name is read again from the next page on.
- */
-async function readListed(
-  repositoryPath: string,
-  pageSize: number,
-  selection: BranchSelection,
-): Promise<Result<RepositoryPage>> {
-  let narrowed = selection;
-  for (;;) {
-    const read = await reader.readPage({ repositoryPath, pageSize, selection: narrowed });
-    if (!read.ok || narrowed.branches === null) {
-      return read;
-    }
-    const listed = listedBranches(read.value.refs, narrowed.showRemoteBranches);
-    const branches = narrowed.branches.filter((name) => listed.has(name));
-    if (branches.length === narrowed.branches.length) {
-      return read;
-    }
-    narrowed = { ...narrowed, branches };
-  }
-}
-
 /** A failure of this process rather than of git, which the contract has no kind for. */
 function failed(kind: FailureKind, message: string): Result<never> {
   return { ok: false, kind, message };
@@ -375,7 +308,7 @@ async function openRepository(
   asked += 1;
   const ticket = asked;
   latestOpen = ticket;
-  const read = await endable(ticket, () => readListed(path, FIRST_PAGE_COMMITS, selection));
+  const read = await endable(ticket, () => readListed(reader, path, FIRST_PAGE_COMMITS, selection));
   if (ticket <= cancelledThrough) {
     return cancelled();
   }
@@ -409,7 +342,7 @@ async function loadMore(count: number): Promise<Result<GraphPage>> {
     return failed(FailureKind.Cancelled, 'No repository is open, so there is nothing to add to.');
   }
   const pageSize = repository.block.rowCount + count;
-  const read = await readListed(repository.path, pageSize, repository.selection);
+  const read = await readListed(reader, repository.path, pageSize, repository.selection);
   if (open !== repository) {
     return superseded();
   }
@@ -448,7 +381,7 @@ async function refresh(selection: BranchSelection | undefined): Promise<Result<G
     return select(repository, selection);
   }
   const pageSize = Math.max(repository.block.rowCount, FIRST_PAGE_COMMITS);
-  const read = await readListed(repository.path, pageSize, repository.selection);
+  const read = await readListed(reader, repository.path, pageSize, repository.selection);
   if (open !== repository) {
     return superseded();
   }
@@ -477,7 +410,7 @@ async function select(
   asked += 1;
   const ticket = asked;
   const read = await endable(repository.ticket, () =>
-    readListed(repository.path, FIRST_PAGE_COMMITS, selection),
+    readListed(reader, repository.path, FIRST_PAGE_COMMITS, selection),
   );
   if (open?.ticket !== repository.ticket || open.selectedBy > ticket) {
     return superseded();
@@ -491,68 +424,80 @@ async function select(
   return assemble(selected, read.value);
 }
 
+/** A reply of this process, as it is awaited. */
+type Reply<T> = Promise<Result<T>>;
+
+/** A read of the repository a path opened. */
+type Read<T> = (repositoryPath: string) => Reply<T>;
+
 /**
- * Read the details of `target` in the open repository, on request and never
- * otherwise: nothing an open, a refresh or a load more does reads them.
- *
- * They are read from the repository the state holds, and dropped like a page if
- * a different repository was opened while they were read, so the window is never
- * handed the details of a folder it no longer shows. A branch selection applied
- * meanwhile does not drop them: it changes which commits a page holds, not what a
- * commit is.
+ * Read with `read` from the repository the state holds, on request and never
+ * otherwise: nothing an open, a refresh or a load more does reads what it reads.
+ * `nothing` is answered when no repository is open, and the reply is dropped,
+ * answered with `dropped`, if a different repository was opened while it was
+ * read, so the window is never handed what it read of a folder it no longer
+ * shows. A branch selection applied meanwhile does not drop it: it changes which
+ * commits a page holds, not what a commit or a file is.
  */
-async function details(target: DetailsTarget): Promise<Result<CommitDetails | UncommittedDetails>> {
+async function readOpen<T>(nothing: string, dropped: string, read: Read<T>): Reply<T> {
   const repository = open;
   if (repository === null) {
-    return failed(FailureKind.Cancelled, 'No repository is open, so there are no details to read.');
+    return failed(FailureKind.Cancelled, nothing);
   }
-  const read = await reader.readDetails({ repositoryPath: repository.path, target });
+  const answer = await read(repository.path);
   if (open?.ticket !== repository.ticket) {
-    return failed(
-      FailureKind.Cancelled,
-      'Another repository was opened while these details were being read, so this reply was dropped.',
-    );
+    return failed(FailureKind.Cancelled, dropped);
   }
-  return read;
+  return answer;
+}
+
+/** Read the details of `target` in the open repository (`readOpen`). */
+function details(target: DetailsTarget): Reply<CommitDetails | UncommittedDetails> {
+  return readOpen(
+    'No repository is open, so there are no details to read.',
+    'Another repository was opened while these details were being read, so this reply was dropped.',
+    (repositoryPath) => reader.readDetails({ repositoryPath, target }),
+  );
+}
+
+/** Where a changed file is in the open repository (E04-M01-S10, `readOpen`). */
+function filePlace(target: DetailsTarget, path: string, follow: boolean): Reply<FilePlace> {
+  return readOpen(
+    'No repository is open, so there is no file to find.',
+    'Another repository was opened while this file was being found, so this reply was dropped.',
+    (repositoryPath) => reader.readFilePlace({ repositoryPath, target, path, follow }),
+  );
+}
+
+/** One file's changes in the open repository (E04-M02-S04, `readOpen`). */
+function fileDiff(request: FileDiffRequest): Reply<FileDiff> {
+  return readOpen(
+    'No repository is open, so there is no file to read.',
+    'Another repository was opened while this file was being read, so this reply was dropped.',
+    (repositoryPath) => reader.readFileDiff({ ...request, repositoryPath }),
+  );
 }
 
 /**
- * Where a changed file is in the open repository, on request and never
- * otherwise (E04-M01-S10). Dropped like details if another repository was
- * opened while it was read.
+ * A commit's changes opened in the diff tool in the open repository (E04-M02-S11,
+ * `readOpen`). The reply is dropped if a different repository was opened meanwhile,
+ * although the tool may have started by then: it is not ended, and the window is
+ * told only that its reply was dropped.
  */
-async function filePlace(
-  target: DetailsTarget,
-  path: string,
-  follow: boolean,
-): Promise<Result<FilePlace>> {
-  const repository = open;
-  if (repository === null) {
-    return failed(FailureKind.Cancelled, 'No repository is open, so there is no file to find.');
-  }
-  const read = await reader.readFilePlace({
-    repositoryPath: repository.path,
-    target,
-    path,
-    follow,
-  });
-  if (open?.ticket !== repository.ticket) {
-    return failed(
-      FailureKind.Cancelled,
-      'Another repository was opened while this file was being found, so this reply was dropped.',
-    );
-  }
-  return read;
+function directoryDiff(request: DirectoryDiffRequest): Reply<DirectoryDiffOpened> {
+  return readOpen(
+    'No repository is open, so there are no changes to open in the diff tool.',
+    'Another repository was opened while the diff tool was being started, so this reply was dropped.',
+    (repositoryPath) => reader.openDirectoryDiff({ ...request, repositoryPath }),
+  );
 }
 
-/** The answer to one request, as a value; nothing here throws at the caller. */
-async function answer(
-  request: RepositoryRequest,
-): Promise<
-  Result<
-    GraphPage | CancelledOpen | ReaderDescription | CommitDetails | UncommittedDetails | FilePlace
-  >
-> {
+/**
+ * The answer to one request, as a value; nothing here throws at the caller. Its
+ * value is the one `RepositoryReply` documents for the request's kind
+ * (`./repository-protocol.ts`), typed by the function each case calls.
+ */
+async function answer(request: RepositoryRequest): Promise<Result<unknown>> {
   switch (request.kind) {
     case 'open':
       return openRepository(request.path, request.selection);
@@ -568,6 +513,10 @@ async function answer(
       return details(request.target);
     case 'file-place':
       return filePlace(request.target, request.path, request.follow);
+    case 'file-diff':
+      return fileDiff(request);
+    case 'directory-diff':
+      return directoryDiff(request);
   }
 }
 

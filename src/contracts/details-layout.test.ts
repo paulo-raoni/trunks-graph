@@ -7,6 +7,7 @@ import {
   draggedHeight,
   heightRoom,
   keptDetailsLayout,
+  FILE_ENCODINGS,
   keptDetailsOptions,
 } from './index';
 
@@ -17,7 +18,9 @@ const OPTIONS = {
   compactFolders: false,
   statusLetters: true,
 };
-const LAYOUT = { height: 300, divider: 0.4, fileView: 'list' };
+const LAYOUT = { height: 300, divider: 0.4, fileView: 'list', encoding: 'windows-1252' };
+/** A record as this application wrote it before E04-M02-S07: three fields. */
+const OLD_LAYOUT = { height: 300, divider: 0.4, fileView: 'list' };
 
 /** `record` without `field`. */
 function without(record: object, field: string): object {
@@ -33,7 +36,12 @@ describe('the defaults', () => {
       compactFolders: true,
       statusLetters: false,
     });
-    expect(DEFAULT_DETAILS_LAYOUT).toEqual({ height: 250, divider: 0.5, fileView: null });
+    expect(DEFAULT_DETAILS_LAYOUT).toEqual({
+      height: 250,
+      divider: 0.5,
+      fileView: null,
+      encoding: 'utf-8',
+    });
   });
 });
 
@@ -71,7 +79,7 @@ describe('keptDetailsOptions', () => {
 });
 
 describe('keptDetailsLayout', () => {
-  it('answers a new object holding the three fields', () => {
+  it('answers a new object holding the four fields', () => {
     const answer = keptDetailsLayout({ ...LAYOUT, extra: 1 });
     expect(answer).toEqual(LAYOUT);
     expect(answer).not.toHaveProperty('extra');
@@ -85,6 +93,22 @@ describe('keptDetailsLayout', () => {
   it.each(['height', 'divider', 'fileView'])('refuses a record missing %s', (field) => {
     expect(keptDetailsLayout(without(LAYOUT, field))).toBeNull();
   });
+
+  it('reads a record with no encoding as utf-8 and keeps its other three fields', () => {
+    expect(keptDetailsLayout(OLD_LAYOUT)).toEqual({ ...OLD_LAYOUT, encoding: 'utf-8' });
+    expect(keptDetailsLayout({ ...OLD_LAYOUT, height: 119 })).toBeNull();
+  });
+
+  it.each(FILE_ENCODINGS)('keeps the encoding %s', (encoding) => {
+    expect(keptDetailsLayout({ ...LAYOUT, encoding })).toEqual({ ...LAYOUT, encoding });
+  });
+
+  it.each(['latin1', 'iso-8859-1', 'UTF-8', '', null, 8, {}])(
+    'refuses a record whose encoding is %j',
+    (encoding) => {
+      expect(keptDetailsLayout({ ...LAYOUT, encoding })).toBeNull();
+    },
+  );
 });
 
 describe('the fields of a kept layout', () => {

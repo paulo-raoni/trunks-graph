@@ -75,30 +75,14 @@ const entry = (label: string): Locator => options().filter({ hasText: new RegExp
  */
 const [SHOWN, HIDDEN] = ['- checkbox [checked=true]', '- checkbox [checked=false]'];
 
-/** What {@link measure} touches in the page. `tsconfig.node.json` has no DOM library. */
-interface PageScope {
-  readonly document: {
-    readonly querySelector: (selector: string) => { click(): void } | null;
-    readonly querySelectorAll: (selector: string) => ArrayLike<unknown>;
-  };
-  readonly performance: { now(): number };
-  readonly requestAnimationFrame: (callback: () => void) => number;
-}
-
 /**
- * Runs in the page: how long it takes from a click on `target` until `selector`
- * finds `count` elements and a frame has run after that.
+ * Runs in the page: how long it takes from a click on `target` until `selector` finds `count`
+ * elements and a frame has run after that. A string, because `tsconfig.node.json` has no DOM library.
  */
-async function measure([target, selector, count]: readonly (string | number)[]): Promise<number> {
-  const { document, performance, requestAnimationFrame } = globalThis as unknown as PageScope;
-  const frame = (): Promise<void> =>
-    new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
-  const started = performance.now();
-  document.querySelector(String(target))?.click();
-  while (document.querySelectorAll(String(selector)).length !== count) await frame();
-  await frame();
-  return performance.now() - started;
-}
+const measure = (...args: unknown[]): Promise<number> =>
+  page.evaluate<number>(
+    `(async ([target, selector, count]) => { const frame = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0))); const started = performance.now(); document.querySelector(target)?.click(); while (document.querySelectorAll(selector).length !== count) await frame(); await frame(); return performance.now() - started; })(${JSON.stringify(args)})`,
+  );
 
 /** The newest object names git prints for `revisions`, abbreviated as the table shows them. */
 function gitLog(revisions: readonly string[]): string[] {
@@ -128,8 +112,42 @@ async function withWindow(repository: string | null, home: string, body: () => P
   }
 }
 
-function freshHome(): string {
-  return trackedDirectory(mkdtempSync(join(tmpdir(), 'git-graphical-standalone-branches-')));
+const freshHome = (): string =>
+  trackedDirectory(mkdtempSync(join(tmpdir(), 'git-graphical-standalone-branches-')));
+
+/** Runs in the page: sets how the bar shows the repository path, which gives way to the picker. */
+const showPath = (display: string): Promise<unknown> =>
+  page.evaluate(`document.querySelector('.bar__path').style.display = '${display}'`);
+
+/**
+ * Runs in the page: what the bar leaves its picker, from the bar's width, its padding (the same
+ * on both sides) and gaps, and the widths of every other item that is shown. Neither the picker
+ * nor the box is read.
+ */
+const ROOM = `(() => { const bar = document.querySelector('.bar'); const css = getComputedStyle(bar); const shown = [...bar.children].filter((each) => each.offsetWidth > 0 && each.className !== 'branches'); return bar.clientWidth - 2 * parseFloat(css.paddingLeft) - shown.reduce((sum, each) => sum + each.offsetWidth + parseFloat(css.columnGap), 0); })()`;
+
+/**
+ * Returns the `--branches-width` that `fit` wrote on the picker, the widest entry's label in
+ * pixels, after two requirements on the box. In the bar's own layout it is as wide as the
+ * stylesheet makes it: that plus 44, up to 320 and up to the picker's own width, which has a
+ * floor, so on a narrow window the picker's width decides it. Then, with the repository path
+ * hidden for the reading only, so that the bar leaves the picker room whatever the window, it
+ * is exactly the variable plus 44, up to 320, with nothing on that side read from the picker
+ * or the box: this is the check of the box's own width rule.
+ */
+async function fitted(): Promise<number> {
+  const picker = page.locator('.branches');
+  const px = Number.parseFloat(((await picker.getAttribute('style')) ?? '').split(':')[1] ?? '');
+  expect((await rect(box())).w).toBeCloseTo(Math.min(px + 44, 320, (await rect(picker)).w), 1);
+  const wanted = Math.min(px + 44, 320);
+  await showPath('none');
+  try {
+    expect(await page.evaluate<number>(ROOM)).toBeGreaterThanOrEqual(wanted);
+    expect((await rect(box())).w).toBeCloseTo(wanted, 1);
+  } finally {
+    await showPath('');
+  }
+  return px;
 }
 
 async function rect(locator: Locator): Promise<{ x: number; y: number; w: number; h: number }> {
@@ -235,8 +253,7 @@ function buildMany(directory: string): void {
 }
 
 test.beforeAll(() => {
-  const built = existsSync(join(repositoryRoot, 'dist', 'main.cjs'));
-  expect(built, 'run `npm run build` first').toBe(true);
+  expect(existsSync(join(repositoryRoot, 'dist', 'main.cjs')), 'run `npm run build`').toBe(true);
   remotesRepository = fixture('remotes', 'remotes', 5000);
   manyRepository = join(freshHome(), 'many');
   buildMany(manyRepository);
@@ -268,10 +285,9 @@ test('the bar shows Branches, the box and the checkbox, and the list opens under
     expect(corner).toEqual([opened.x, opened.w, opened.y + opened.h].map(Math.round));
     // Over the graph: the last entry, below the bar, is what the pointer meets there.
     await entry('origin/only-remote').hover({ trial: true });
-    const transparent = 'rgba(0, 0, 0, 0)';
-    await expect(entry('feature')).toHaveCSS('background-color', transparent);
+    await expect(entry('feature')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await entry('feature').hover();
-    await expect(entry('feature')).not.toHaveCSS('background-color', transparent);
+    await expect(entry('feature')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await page.locator('.graph').click({ position: { x: 5, y: 5 } });
     await expect(list()).toBeHidden();
     await expect(box()).toHaveAttribute('aria-expanded', 'false');
@@ -319,14 +335,14 @@ test('double-clicking Show All checks every entry, and toggles back', async () =
 
 test('unchecking Show Remote Branches drops remote entries, labels and selections', async () => {
   await withWindow(remotesRepository, freshHome(), async () => {
-    const wide = (await rect(box())).w;
+    const wide = await fitted();
     await play([
       { do: 'open, click:feature, click:origin/only-remote', box: 'feature & origin/only-remote' },
       { do: 'key:Escape, uncheck', box: 'feature', graph: [[FEATURE], false, false] },
       { do: 'open', checked: ['feature'], listed: ['Show All', ...LOCALS] },
     ]);
     // The box follows its widest entry, which is now a local one.
-    expect((await rect(box())).w).toBeLessThan(wide);
+    expect(await fitted()).toBeLessThan(wide);
     await play([
       // Checked again, it restores no remote selection.
       { do: 'check', box: 'feature', graph: [[FEATURE], false, true] },
@@ -336,7 +352,7 @@ test('unchecking Show Remote Branches drops remote entries, labels and selection
       { do: 'key:Escape, uncheck', box: 'Show All', graph: [EVERY_LOCAL, true, false] },
       { do: 'check', box: 'Show All', graph: [EVERY, true, true] },
     ]);
-    expect((await rect(box())).w).toBe(wide);
+    expect(await fitted()).toBe(wide);
   });
 });
 
@@ -382,7 +398,7 @@ test('the control works from the keyboard alone', async () => {
 
 test('a thousand branches open, scroll, filter and select', async () => {
   await withWindow(manyRepository, freshHome(), async () => {
-    const opening = await page.evaluate(measure, ['.branches__box', '[role=option]', 1 + MANY]);
+    const opening = await measure('.branches__box', '[role=option]', 1 + MANY);
     await expect(list()).toBeVisible();
     // About nine and a half rows show; the rest scroll inside the list.
     const popup = page.locator('.branches__popup');
@@ -400,7 +416,7 @@ test('a thousand branches open, scroll, filter and select', async () => {
     await filter().fill('B09');
     await expect(options()).toHaveCount(1 + 10);
     // `b090` is the root alone: one row where Show All had two.
-    const selecting = await page.evaluate(measure, ['[title="b090"]', '.row:not([hidden])', 1]);
+    const selecting = await measure('[title="b090"]', '.row:not([hidden])', 1);
     await expect(page.locator('.branches__text')).toHaveText('b090');
     expect(await rowCount()).toBe(1);
     const reading = `open ${opening.toFixed(1)} ms, select ${selecting.toFixed(1)} ms`;

@@ -28,6 +28,10 @@ export const CHANNELS = /* @__PURE__ */ Object.freeze({
   commitDetails: 'repository:commit-details',
   /** Do one thing with one changed file: open it, or copy its path. */
   fileAction: 'repository:file-action',
+  /** Read the changes of one changed file, as lines grouped in hunks (E04-M02-S04). */
+  fileDiff: 'repository:file-diff',
+  /** Open a commit's changes in the diff tool configured for git (E04-M02-S11). */
+  directoryDiff: 'repository:directory-diff',
   /** Report the application's own versions. Reads no repository. */
   applicationInfo: 'application:info',
   /** Report the colour scheme in force. Reads no repository. */
@@ -46,6 +50,16 @@ export const CHANNELS = /* @__PURE__ */ Object.freeze({
    */
   unkeptChoice: 'application:unkept-choice',
 } as const);
+
+/**
+ * The parameter of the window's address that carries the folder the application
+ * was started with, when it was given one (E04-M02-S01). The main process puts it
+ * there as it loads the page, and the page reads it as its script starts, so that
+ * its open starts without a round trip to the main process (carried finding C-19).
+ * The open's notice is shown only once the window's first frame has reached the
+ * screen (`afterFirstFrame`, `src/ui/opening.ts`, E04-M02-FIX-02).
+ */
+export const STARTUP_PATH_PARAMETER = 'open';
 
 /** One of the channel names in {@link CHANNELS}. */
 export type ChannelName = (typeof CHANNELS)[keyof typeof CHANNELS];

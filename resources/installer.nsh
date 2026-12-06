@@ -17,14 +17,16 @@
 ; the application as `D:\\.`, and `path.resolve` makes that `D:\`. Any other folder gains a `\.`
 ; that `path.resolve` removes.
 ;
-; The one-click installer also copies itself to %LOCALAPPDATA%	runks-graph-updaterinstaller.exe
+; The one-click installer also copies itself to %LOCALAPPDATA%\trunks-graph-updater\installer.exe
 ; (electron-builder, installer.nsh of app-builder-lib), and its own uninstaller never removes
 ; that folder. customUnInstall does, but not when the uninstaller runs for an upgrade (it is
 ; then started with --updated, which isUpdated reads): the new installer copies itself there
 ; after the old version is removed, and a folder removed in between buys nothing.
 ;
-; `gates:packaging` holds this file to exactly these keys: change one here and
-; change the gate's list with it.
+; `gates:packaging` holds every instruction line of each macro below to its own
+; list, whole and in order, and refuses any instruction outside the macros and
+; any character outside printable ASCII: change a line here and change the
+; gate's list with it.
 
 !macro customInstall
   WriteRegStr HKCU "Software\Classes\Directory\shell\TrunksGraph" "" "Open in Trunks Graph"

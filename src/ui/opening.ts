@@ -1,10 +1,12 @@
 import type { Result } from '../contracts/index';
+import { STARTUP_PATH_PARAMETER } from '../contracts/ipc';
 
 /**
  * What the window shows while a repository opens, and the open's own life: from
  * the moment a folder is chosen until its page is drawn, its failure shown, or a
  * person cancels it (E07-M01-S06). An open of a folder named on the command line
- * has the same life and shows no notice ({@link Open}).
+ * has the same life and the same notice, shown once the window's first frame has
+ * reached the screen (E04-M02-S01, E04-M02-FIX-02; {@link afterFirstFrame}).
  *
  * Before this, the only sign of an open was the Open Repository control turning
  * into a disabled *Opening…*, while the window went on showing the repository
@@ -21,6 +23,49 @@ import type { Result } from '../contracts/index';
  * Everything is built from elements and `textContent`, never from a markup
  * string, so a folder's name cannot be interpreted as markup.
  */
+
+/**
+ * The folder the application was started with, which the main process put in the
+ * page's address (`STARTUP_PATH_PARAMETER`, `src/app/window.ts`), or `null` when
+ * it was given none. Read as the page's script starts, so its open starts without
+ * a round trip to the main process.
+ */
+export function startupPath(): string | null {
+  return new URLSearchParams(window.location.search).get(STARTUP_PATH_PARAMETER);
+}
+
+/**
+ * Settles inside the animation frame after Chromium reports the window's first
+ * contentful paint (`first-contentful-paint`), whose entry carries the time that
+ * frame was presented. In the nine launches E04-M02-FIX-02 read of this design,
+ * the notice that waits for it was shown 14 to 38 ms after that presentation time,
+ * so the frame was on the screen before the notice was drawn. That Chromium always
+ * reports the paint after its presentation is an inference from those nine.
+ *
+ * The notice of an open named on the command line waits for this (E04-M02-FIX-02).
+ * Drawn in the window's first frame, the card delayed that frame's presentation by
+ * about 240 ms, so every start from Explorer showed its window that much later
+ * (E04-M02's review round 01, finding B-02). Two animation frames are not enough:
+ * in two of the six launches E04-M02-FIX-02 read of that design, the card's frame
+ * was presented together with the first. The readings of both, this design's and
+ * that one's, are in E04-M02-S01's slice document, *The first frame and the notice*.
+ *
+ * It settles inside a frame callback, so what its continuation does is in that
+ * frame: no task, such as an open's reply, can come between the two.
+ */
+export function afterFirstFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    const observer = new PerformanceObserver((entries) => {
+      if (entries.getEntriesByName('first-contentful-paint').length > 0) {
+        observer.disconnect();
+        requestAnimationFrame(() => {
+          resolve();
+        });
+      }
+    });
+    observer.observe({ type: 'paint', buffered: true });
+  });
+}
 
 /** What the card says above the folder's name. */
 const OPENING_LABEL = 'Opening repository';
@@ -175,17 +220,16 @@ export type Answer = <T>(request: Promise<T>) => Promise<T>;
  * which asks for the open's replies through `answer`, and take the notice away
  * when `work` is done, if it is still this open's.
  *
- * With `withNotice` false the open is the same in every way but one: it shows no
- * notice, so nothing offers to cancel it. That is the open of a folder named on
- * the command line, which the window shows as it did before this slice: a
- * notice drawn during it left the processes of the application holding more
- * memory once the first page was drawn, which the memory budget, opening its
- * repository that way, reads (E07-M01-S06's slice document, *An open named on
- * the command line*).
+ * Without `due`, the notice is shown in the task of the call, before anything is
+ * awaited: Open Repository's. With it, the notice is shown when `due` settles, and
+ * only if the open is still in progress then: an open that ended first, with its
+ * page, its failure or a later open, shows no notice at all, and nothing is held
+ * inert. Before the notice is shown, Escape and Cancel do nothing to the open,
+ * because the notice's own listeners act only while it is shown.
  */
 export type Open = (
   path: string,
-  withNotice: boolean,
+  due: Promise<void> | undefined,
   work: (answer: Answer) => Promise<void>,
 ) => Promise<void>;
 
@@ -215,7 +259,7 @@ export function connectOpenings(
     shell.hideOpening();
     keeping(window.gitGraphical.cancelOpen());
   });
-  return async (path, withNotice, work): Promise<void> => {
+  return async (path, due, work): Promise<void> => {
     current?.end();
     let end = (): void => undefined;
     const ended = new Promise<never>((_resolve, reject) => {
@@ -227,9 +271,12 @@ export function connectOpenings(
     void ended.catch(() => undefined);
     const mine = { end };
     current = mine;
-    if (withNotice) {
-      shell.showOpening(path);
-    }
+    const show = (): void => {
+      // The line that keeps a show from outliving its open: the veil would stay up.
+      if (current === mine) shell.showOpening(path);
+    };
+    if (due === undefined) show();
+    else void due.then(show);
     try {
       await work(async (request) => {
         const reply = await Promise.race([request, ended]);
@@ -245,9 +292,7 @@ export function connectOpenings(
     } finally {
       if (current === mine) {
         current = null;
-        if (withNotice) {
-          shell.hideOpening();
-        }
+        shell.hideOpening();
       }
     }
   };

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { CHANNELS } from '../contracts/index';
 import type { UnkeptChoice } from '../contracts/index';
+import { STARTUP_PATH_PARAMETER } from '../contracts/ipc';
 
 /** Initial window size, chosen to show a graph column and four text columns. */
 const INITIAL_WIDTH = 1280;
@@ -101,10 +102,17 @@ function refuseNavigation(window: BrowserWindow): void {
  * Background throttling is deliberately left on. A hidden window that keeps
  * running is what makes a desktop application expensive on a laptop.
  *
+ * The folder the application was started with, if any, is put in the page's
+ * address, so that the page starts its open as its script starts, without a round
+ * trip to ask for it (`STARTUP_PATH_PARAMETER`, E04-M02-S01). The open's notice
+ * follows once the first frame is on the screen (`afterFirstFrame`,
+ * `src/ui/opening.ts`, E04-M02-FIX-02).
+ *
  * @param distDirectory absolute path of the built output the window loads from
+ * @param startupPath the folder named on the command line, already absolute, or `null`
  * @returns the created window
  */
-export function createMainWindow(distDirectory: string): BrowserWindow {
+export function createMainWindow(distDirectory: string, startupPath: string | null): BrowserWindow {
   const window = new BrowserWindow({
     width: INITIAL_WIDTH,
     height: INITIAL_HEIGHT,
@@ -134,6 +142,7 @@ export function createMainWindow(distDirectory: string): BrowserWindow {
   window.once('ready-to-show', () => {
     window.show();
   });
-  void window.loadFile(join(distDirectory, 'index.html'));
+  const query = startupPath === null ? {} : { [STARTUP_PATH_PARAMETER]: startupPath };
+  void window.loadFile(join(distDirectory, 'index.html'), { query });
   return window;
 }

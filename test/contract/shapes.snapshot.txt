@@ -31,7 +31,7 @@ interface BranchSelection {
 
 value CHAIN_SEPARATOR: " / "
 
-value CHANNELS: { readonly startupRepository: "repository:startup"; readonly openRepository: "repository:open"; readonly cancelOpen: "repository:cancel-open"; readonly chooseFolder: "repository:choose-folder"; readonly loadMoreCommits: "repository:load-more-commits"; readonly refresh: "repository:refresh"; readonly commitDetails: "repository:commit-details"; readonly fileAction: "repository:file-action"; readonly applicationInfo: "application:info"; readonly themeChoice: "theme:choice"; readonly chooseTheme: "theme:choose"; readonly detailsOptions: "details:options"; readonly chooseDetailsOptions: "details:choose-options"; readonly keepDetailsLayout: "details:keep-layout"; readonly unkeptChoice: "application:unkept-choice"; }
+value CHANNELS: { readonly startupRepository: "repository:startup"; readonly openRepository: "repository:open"; readonly cancelOpen: "repository:cancel-open"; readonly chooseFolder: "repository:choose-folder"; readonly loadMoreCommits: "repository:load-more-commits"; readonly refresh: "repository:refresh"; readonly commitDetails: "repository:commit-details"; readonly fileAction: "repository:file-action"; readonly fileDiff: "repository:file-diff"; readonly directoryDiff: "repository:directory-diff"; readonly applicationInfo: "application:info"; readonly themeChoice: "theme:choice"; readonly chooseTheme: "theme:choose"; readonly detailsOptions: "details:options"; readonly chooseDetailsOptions: "details:choose-options"; readonly keepDetailsLayout: "details:keep-layout"; readonly unkeptChoice: "application:unkept-choice"; }
 
 type CancelOpenResponse = import("./result").Failure | import("./result").Success<import("./ipc").CancelledOpen>
 
@@ -47,7 +47,7 @@ interface ChangedFile {
     readonly status: "added" | "modified" | "deleted" | "renamed" | "copied" | "type-changed" | "untracked"
 }
 
-type ChannelName = "repository:startup" | "repository:open" | "repository:cancel-open" | "repository:choose-folder" | "repository:load-more-commits" | "repository:refresh" | "repository:commit-details" | "repository:file-action" | "application:info" | "theme:choice" | "theme:choose" | "details:options" | "details:choose-options" | "details:keep-layout" | "application:unkept-choice"
+type ChannelName = "repository:startup" | "repository:open" | "repository:cancel-open" | "repository:choose-folder" | "repository:load-more-commits" | "repository:refresh" | "repository:commit-details" | "repository:file-action" | "repository:file-diff" | "repository:directory-diff" | "application:info" | "theme:choice" | "theme:choose" | "details:options" | "details:choose-options" | "details:keep-layout" | "application:unkept-choice"
 
 type ChooseFolderResponse = import("./result").Failure | import("./result").Success<import("./ipc").ChosenFolder>
 
@@ -90,8 +90,11 @@ value DEFAULT_DETAILS_LAYOUT: DetailsLayout
 
 value DEFAULT_DETAILS_OPTIONS: DetailsOptions
 
+value DEFAULT_FILE_ENCODING: "utf-8" | "windows-1252" | "windows-1250" | "windows-1251" | "shift_jis" | "gb18030" | "big5" | "euc-kr"
+
 interface DetailsLayout {
     readonly divider: number
+    readonly encoding: "utf-8" | "windows-1252" | "windows-1250" | "windows-1251" | "shift_jis" | "gb18030" | "big5" | "euc-kr"
     readonly fileView: FileView | null
     readonly height: number
 }
@@ -123,6 +126,46 @@ type DetailsResponse = import("./result").Failure | import("./result").Success<i
 
 type DetailsTarget = { readonly kind: "commit"; readonly hash: string; } | { readonly kind: "uncommitted"; }
 
+interface DiffHunk {
+    readonly lines: readonly DiffLine[]
+    readonly newLines: number
+    readonly newStart: number
+    readonly oldLines: number
+    readonly oldStart: number
+}
+
+interface DiffLine {
+    readonly kind: "added" | "context" | "removed"
+    readonly text: string
+}
+
+type DiffLineKind = "added" | "context" | "removed"
+
+interface DiffRow {
+    readonly kind: DiffLineKind | "hunk"
+    readonly newNumber: number | null
+    readonly oldNumber: number | null
+    readonly text: string
+}
+
+type DiffRowKind = import("./file-diff").DiffLineKind | "hunk"
+
+interface DirectoryDiffOpened {
+    readonly tool: string
+}
+
+interface DirectoryDiffRequest {
+    readonly target: { readonly kind: "commit"; readonly hash: string; }
+}
+
+type DirectoryDiffResponse = import("./result").Failure | import("./result").Success<import("./directory-diff").DirectoryDiffOpened>
+
+value FILE_DIFF_BYTE_LIMIT: 1048576
+
+value FILE_DIFF_LINE_LIMIT: 5000
+
+value FILE_ENCODINGS: readonly FileEncoding[]
+
 interface Failure {
     readonly exitCode?: number
     readonly kind: "git-missing" | "not-a-repository" | "git-failed" | "bad-request" | "cancelled"
@@ -147,10 +190,35 @@ interface FileActionRequest {
 
 type FileActionResponse = import("./result").Failure | import("./result").Success<import("./file-action").FileActionDone>
 
+type FileCompare = "changes" | "at-revision" | "with-working-file"
+
 interface FileCounts {
     readonly minus: string
     readonly plus: string
 }
+
+interface FileDiff {
+    readonly binary: boolean
+    readonly hunks: readonly DiffHunk[]
+    readonly newLacksFinalNewline: boolean
+    readonly oldLacksFinalNewline: boolean
+    readonly oldPath: string | null
+    readonly path: string
+    readonly truncated: boolean
+}
+
+interface FileDiffRequest {
+    readonly compare: "changes" | "at-revision" | "with-working-file"
+    readonly encoding: "utf-8" | "windows-1252" | "windows-1250" | "windows-1251" | "shift_jis" | "gb18030" | "big5" | "euc-kr"
+    readonly oldPath: string | null
+    readonly path: string
+    readonly target: { readonly kind: "commit"; readonly hash: string; } | { readonly kind: "uncommitted"; }
+    readonly untracked: boolean
+}
+
+type FileDiffResponse = import("./result").Failure | import("./result").Success<import("./file-diff").FileDiff>
+
+type FileEncoding = "utf-8" | "windows-1252" | "windows-1250" | "windows-1251" | "shift_jis" | "gb18030" | "big5" | "euc-kr"
 
 interface FileRow {
     readonly actions: readonly FileAction[]
@@ -198,7 +266,9 @@ interface GitGraphicalBridge {
     readonly chooseTheme: (request: ChooseThemeRequest) => Promise<ChooseThemeResponse>
     readonly commitDetails: (request: DetailsRequest) => Promise<DetailsResponse>
     readonly detailsOptions: () => Promise<DetailsOptionsResponse>
+    readonly directoryDiff: (request: DirectoryDiffRequest) => Promise<DirectoryDiffResponse>
     readonly fileAction: (request: FileActionRequest) => Promise<FileActionResponse>
+    readonly fileDiff: (request: FileDiffRequest) => Promise<FileDiffResponse>
     readonly keepDetailsLayout: (request: KeepDetailsLayoutRequest) => Promise<KeepDetailsLayoutResponse>
     readonly loadMoreCommits: (request: LoadMoreCommitsRequest) => Promise<LoadMoreCommitsResponse>
     readonly openRepository: (request: OpenRepositoryRequest) => Promise<OpenRepositoryResponse>
@@ -370,13 +440,29 @@ value committerOf: (columns: CommitColumns, row: number) => Person
 
 value detailsTargetOf: (value: unknown) => DetailsTarget | null
 
+value diffNotesOf: (diff: FileDiff, compare: FileCompare) => readonly string[]
+
+value diffRowsOf: (diff: FileDiff, compare: FileCompare) => readonly DiffRow[]
+
+value diffTitleOf: (request: Pick<FileDiffRequest, "target" | "path" | "oldPath" | "compare">) => string
+
+value directoryDiffRequestOf: (value: unknown) => DirectoryDiffRequest | null
+
 value draggedDivider: (pointer: number, left: number, width: number) => number
 
 value draggedHeight: (wanted: number, room: number) => number
 
 value fileActionRequestOf: (value: unknown) => FileActionRequest | null
 
+value fileDiffRequestFor: (target: DetailsTarget, file: Pick<FileRow, "path" | "oldPath" | "status">, compare: FileCompare, encoding: FileEncoding) => FileDiffRequest
+
+value fileDiffRequestOf: (value: unknown) => FileDiffRequest | null
+
+value fileEncodingOf: (value: unknown) => FileEncoding | null
+
 value fileRowsOf: (files: readonly ChangedFile[], options: FileViewOptions) => readonly FileTreeRow[]
+
+value fileViewsOf: (target: DetailsTarget, file: Pick<FileRow, "status">) => readonly FileCompare[]
 
 value heightRoom: (place: DetailsPlace, available: number, row: number) => number
 
@@ -405,6 +491,8 @@ value menuOf: (selection: BranchSelection) => BranchMenu
 value openingSelection: (kept: BranchSelection | null, showRemoteBranches: boolean | undefined) => BranchSelection
 
 value parentsOf: (columns: CommitColumns, row: number) => Uint32Array
+
+value placeInForce: (chosen: DetailsPlace, diffShown: boolean) => DetailsPlace
 
 value pressShowAll: (menu: BranchMenu, clicks: number, entries: readonly BranchEntry[]) => BranchMenu
 

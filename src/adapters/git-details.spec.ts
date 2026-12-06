@@ -285,7 +285,7 @@ describe('the details of something that is not a commit of the repository', () =
       const { reply, started } = await counted({ kind: 'commit', hash });
       expect(reply).toEqual({
         ok: false,
-        kind: FailureKind.GitFailed,
+        kind: FailureKind.BadRequest,
         message: `${hash} is not a commit of this repository.`,
       });
       expect(started).toEqual(['log']);

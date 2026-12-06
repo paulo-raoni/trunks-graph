@@ -63,8 +63,8 @@ if (process.platform === 'win32') {
  */
 let client: RepositoryClient | null = null;
 
-function openWindow(): void {
-  createMainWindow(distDirectory());
+function openWindow(startupPath: string | null): void {
+  createMainWindow(distDirectory(), startupPath);
 }
 
 function start(): void {
@@ -77,21 +77,22 @@ function start(): void {
   // line chose.
   carryFormerSettings(home, app.commandLine.hasSwitch('user-data-dir'));
   const theme = openThemeStore(home);
+  const startupPath = startupRepositoryPath(process.argv, app.isPackaged);
   registerHandlers({
     client,
-    startupPath: startupRepositoryPath(process.argv, app.isPackaged),
+    startupPath,
     windowOf: () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0] ?? null,
     theme,
     selections: openSelectionStore(home),
     details: openDetailsStore(home),
   });
-  openWindow();
+  openWindow(startupPath);
 
   // macOS keeps the application running with no window, and reopens one when the
   // dock icon is clicked. Windows and Linux have no such state.
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      openWindow();
+      openWindow(startupPath);
     }
   });
 }

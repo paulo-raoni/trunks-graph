@@ -569,6 +569,157 @@ body {
   grid-column: 1;
 }
 
+/*
+ * The diff view (E04-M02-S05): over the list, down to the docked panel's top edge,
+ * above the list's sticky head (1, later in the document) and under the Branches
+ * list (2), the opening notice (3) and the files menu (10). Every row is one line
+ * of one height; the colours are mixed from the two tokens of the file rows.
+ */
+.diff {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  bottom: var(--docked-height, 0);
+  left: 0;
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.diff__head {
+  display: flex;
+  height: var(--row-height);
+  flex: none;
+  align-items: center;
+  padding: 0 4px 0 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--raised);
+  gap: 8px;
+}
+
+.diff__title {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  user-select: text;
+  white-space: nowrap;
+}
+
+.diff__encoding {
+  max-width: 20em;
+  height: 22px;
+  flex: none;
+  padding: 0 2px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+}
+
+.diff__close {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.diff__notes {
+  min-height: 0;
+  flex: 0 1 auto;
+  padding: 2px 8px;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-secondary);
+}
+
+.diff__body {
+  position: relative;
+  min-height: calc(3 * var(--diff-row-height));
+  flex: 1 1 0;
+  overflow: auto;
+  font-family: monospace;
+  line-height: var(--diff-row-height);
+  tab-size: 4;
+}
+
+.diff__message {
+  padding: 4px 8px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.diff__spacer {
+  position: relative;
+  min-width: 100%;
+  width: max-content;
+}
+
+.diff__sizer {
+  height: 0;
+  padding: 0 1ch 0 14ch;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: pre;
+}
+
+.diff__row {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  height: var(--diff-row-height);
+  overflow: hidden;
+  white-space: pre;
+}
+
+.diff__row--added {
+  background: color-mix(in srgb, var(--added) 16%, var(--surface));
+}
+
+.diff__row--removed {
+  background: color-mix(in srgb, var(--deleted) 16%, var(--surface));
+}
+
+.diff__row--hunk {
+  background: var(--raised);
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.diff__num {
+  width: 6ch;
+  flex: none;
+  padding-right: 1ch;
+  color: var(--text-secondary);
+  text-align: right;
+  user-select: none;
+}
+
+.diff__sign {
+  width: 2ch;
+  flex: none;
+  text-align: center;
+  user-select: none;
+}
+
+.diff__text {
+  flex: none;
+  padding-right: 1ch;
+  user-select: text;
+}
+
 /* The drag handles: strips inside the area, away from the row it belongs to. */
 .details__edge {
   position: absolute;
@@ -710,7 +861,8 @@ body {
   white-space: nowrap;
 }
 
-.files__row--folder {
+.files__row--folder,
+.files__row--file {
   cursor: pointer;
 }
 

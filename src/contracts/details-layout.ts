@@ -1,3 +1,5 @@
+import { DEFAULT_FILE_ENCODING, fileEncodingOf } from './file-encoding';
+import type { FileEncoding } from './file-encoding';
 import type { FileView } from './file-tree';
 
 /**
@@ -36,6 +38,11 @@ export interface DetailsLayout {
   readonly divider: number;
   /** The view a view button chose on this repository, or `null` when none was pressed. */
   readonly fileView: FileView | null;
+  /**
+   * The encoding the diff view decodes a file's text with (E04-M02-S07): the
+   * repository's, kept beside its layout and chosen in the diff view's head.
+   */
+  readonly encoding: FileEncoding;
 }
 
 /** The options a person who never chose one has. */
@@ -52,6 +59,7 @@ export const DEFAULT_DETAILS_LAYOUT: DetailsLayout = /* @__PURE__ */ Object.free
   height: 250,
   divider: 0.5,
   fileView: null,
+  encoding: DEFAULT_FILE_ENCODING,
 });
 
 /** The least height of the area: five rows, with room for the controls column's four buttons. */
@@ -107,19 +115,24 @@ export function keptDetailsOptions(value: unknown): DetailsOptions | null {
  * The layout `value` holds, or `null` when it is not one this application
  * writes: a height that is a whole number from {@link MIN_DETAILS_HEIGHT} to
  * {@link MAX_KEPT_HEIGHT}, a divider that is a finite number from
- * {@link MIN_DIVIDER} to {@link MAX_DIVIDER}, and a file view that is `null`,
- * `tree` or `list`. The answer is a new object holding those fields alone.
+ * {@link MIN_DIVIDER} to {@link MAX_DIVIDER}, a file view that is `null`,
+ * `tree` or `list`, and an encoding that is one of {@link FileEncoding}'s eight. A
+ * record with no `encoding` field is one written before E04-M02-S07 and is read as
+ * `utf-8`, keeping its other fields; one whose `encoding` is present and not one of
+ * the eight is refused. The answer is a new object holding those fields alone.
  */
 export function keptDetailsLayout(value: unknown): DetailsLayout | null {
-  const { height, divider, fileView } = (value ?? {}) as Partial<Record<string, unknown>>;
+  const { height, divider, fileView, encoding } = (value ?? {}) as Partial<Record<string, unknown>>;
+  const kept = encoding === undefined ? DEFAULT_FILE_ENCODING : fileEncodingOf(encoding);
   if (
     !isKeptHeight(height) ||
     !isKeptDivider(divider) ||
-    (fileView !== null && !isOneOf(['tree', 'list'], fileView))
+    (fileView !== null && !isOneOf(['tree', 'list'], fileView)) ||
+    kept === null
   ) {
     return null;
   }
-  return { height, divider, fileView };
+  return { height, divider, fileView, encoding: kept };
 }
 
 /**

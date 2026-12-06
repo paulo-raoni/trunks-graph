@@ -21,7 +21,15 @@ const SLOW_TEST_MS = 240_000;
 const TWO_PEOPLE = 'rename, delete, add and modify, by two people';
 const OPEN_ROW = '.row--open .row__subject';
 const AREA = '.details:not([hidden])';
-const ENTRIES = ['Open File', 'Copy Absolute File Path', 'Copy Relative File Path'];
+const ENTRIES = [
+  'View Diff',
+  'View File at This Revision',
+  'View Diff with Working File',
+  'Open File',
+  'Copy Absolute File Path',
+  'Copy Relative File Path',
+  'Open External Directory Diff',
+];
 
 async function withWindow(
   body: (page: Page, application: ElectronApplication) => Promise<void>,
@@ -190,14 +198,14 @@ test('the menu takes the arrows, Enter and Space, and the open row stays', async
     await openMenu(page);
     expect(await page.locator('.files__menu > *').allTextContents()).toEqual(ENTRIES);
     expect(await focusedText(page)).toBe('');
+    // Down one, back up, up again (the first stays), then down to the last entry and once more (it stays), which is the diff tool's since E04-M02-S11.
     const walk: [string, string][] = [
       ['ArrowDown', ENTRIES[0] ?? ''],
       ['ArrowDown', ENTRIES[1] ?? ''],
       ['ArrowUp', ENTRIES[0] ?? ''],
       ['ArrowUp', ENTRIES[0] ?? ''],
-      ['ArrowDown', ENTRIES[1] ?? ''],
-      ['ArrowDown', ENTRIES[2] ?? ''],
-      ['ArrowDown', ENTRIES[2] ?? ''],
+      ...ENTRIES.slice(1).map((entry): [string, string] => ['ArrowDown', entry]),
+      ['ArrowDown', ENTRIES[6] ?? ''],
     ];
     for (const [key, entry] of walk) {
       await page.keyboard.press(key);
@@ -208,15 +216,15 @@ test('the menu takes the arrows, Enter and Space, and the open row stays', async
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('ArrowUp');
     await expect(page.locator(OPEN_ROW)).toHaveText(TWO_PEOPLE);
-    await page.keyboard.press('ArrowDown');
+    // The last entry is the diff tool's (E04-M02-S11): one down from there is Copy Relative File Path, as before.
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await expect(page.locator('.files__menu')).toBeHidden();
     await expect.poll(copied).toEqual(['added.txt']);
     await openMenu(page);
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
+    for (let step = 0; step < ENTRIES.length - 1; step++) {
+      await page.keyboard.press('ArrowDown');
+    }
     await page.keyboard.press('Space');
     await expect(page.locator('.files__menu')).toBeHidden();
     await expect.poll(copied).toEqual(['added.txt', 'added.txt']);

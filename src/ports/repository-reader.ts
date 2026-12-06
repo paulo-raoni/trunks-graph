@@ -3,6 +3,10 @@ import type {
   CommitColumns,
   CommitDetails,
   DetailsTarget,
+  DirectoryDiffOpened,
+  DirectoryDiffRequest,
+  FileDiff,
+  FileDiffRequest,
   Refs,
   Result,
   UncommittedDetails,
@@ -101,6 +105,28 @@ export interface FilePlace {
   readonly path: string | null;
 }
 
+/**
+ * Which file's diff to read, and where (E04-M02-S04): the request's six fields,
+ * which the main process checked (`fileDiffRequestOf` of
+ * `src/contracts/file-diff.ts`), and the repository. The reader checks the target
+ * again, because it reaches a command line.
+ */
+export interface FileDiffQuery extends FileDiffRequest {
+  /** A path inside the repository, as a page was read from. */
+  readonly repositoryPath: string;
+}
+
+/**
+ * Which commit's changes to open in the diff tool, and where (E04-M02-S11): the
+ * request, which the main process checked (`directoryDiffRequestOf` of
+ * `src/contracts/directory-diff.ts`), and the repository. The reader checks the
+ * target again, because it reaches a command line.
+ */
+export interface DirectoryDiffQuery extends DirectoryDiffRequest {
+  /** A path inside the repository, as a page was read from. */
+  readonly repositoryPath: string;
+}
+
 /** Where the program that reads repositories was found, and which one it is. */
 export interface ReaderDescription {
   /** The absolute path the reader is running. */
@@ -130,4 +156,16 @@ export interface RepositoryReader {
   readDetails(query: DetailsQuery): Promise<Result<CommitDetails | UncommittedDetails>>;
   /** The repository's top level and, if asked, the current place of one changed file. */
   readFilePlace(query: FilePlaceQuery): Promise<Result<FilePlace>>;
+  /**
+   * One file's changes at a commit, a stash or the uncommitted changes, as lines
+   * grouped in hunks and bounded (`FILE_DIFF_LINE_LIMIT`, `FILE_DIFF_BYTE_LIMIT`),
+   * or why they could not be read.
+   */
+  readFileDiff(query: FileDiffQuery): Promise<Result<FileDiff>>;
+  /**
+   * Start the diff tool configured for git on a commit's changes against its first
+   * parent, and answer once it has started: it is not waited for and not ended
+   * (E04-M02-S11). Refused when no tool is configured or the commit changes no file.
+   */
+  openDirectoryDiff(query: DirectoryDiffQuery): Promise<Result<DirectoryDiffOpened>>;
 }

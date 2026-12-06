@@ -74,3 +74,19 @@ export {
 export type { StatusFacts, StatusParser } from './working-tree-status';
 
 export { currentPathOf } from './current-path';
+
+export { diffToolOf } from './diff-tool';
+
+export {
+  createAddedFileParser,
+  createFileDiffParser,
+  diffPairOf,
+  diffPlaceOf,
+  fileDiffPathspecs,
+  finishAddedFile,
+  finishFileDiff,
+  literalPathspecsOn,
+  outerPaths,
+  pushFileDiff,
+} from './file-diff';
+export type { DiffPair, DiffPlace, FileDiffParser } from './file-diff';

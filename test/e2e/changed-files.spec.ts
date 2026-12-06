@@ -268,21 +268,34 @@ test('a deleted, an added and a modified file show their hover icons and their m
     ]);
     const entries = async (name: string): Promise<string[]> => {
       await page.locator(ROWS, { hasText: name }).click({ button: 'right' });
-      return page.locator('.files__menu:not([hidden]) > *').allTextContents();
+      const listed = await page.locator('.files__menu:not([hidden]) > *').allTextContents();
+      // The menu is one entry taller since E04-M02-S11 and would cover the next row: close it.
+      await page.keyboard.press('Escape');
+      return listed;
     };
+    // The views of a file come first (E04-M02-S06): a deleted file of a commit has its changes alone.
+    const views = ['View Diff', 'View File at This Revision', 'View Diff with Working File'];
+    // A commit's menu ends with the entry that opens the whole commit in the diff tool (E04-M02-S11).
+    const tool = 'Open External Directory Diff';
     expect(await entries('delete-me.txt')).toEqual([
+      'View Diff',
       'Copy Absolute File Path',
       'Copy Relative File Path',
+      tool,
     ]);
     expect(await entries('added.txt')).toEqual([
+      ...views,
       'Open File',
       'Copy Absolute File Path',
       'Copy Relative File Path',
+      tool,
     ]);
     expect(await entries('renamed.txt')).toEqual([
+      ...views,
       'Open File',
       'Copy Absolute File Path',
       'Copy Relative File Path',
+      tool,
     ]);
     await page.locator('.files__row--folder:not([hidden])').click({ button: 'right' });
     await expect(page.locator('.files__menu')).toBeHidden();

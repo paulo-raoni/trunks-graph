@@ -21,7 +21,7 @@ import {
   readProbe,
 } from './budgets-page';
 import type { PaintMark, PaintState } from './budgets-page';
-import { ended, removeProfile } from './profile';
+import { ended, launchedOn, madeProfile, removeProfile } from './profile';
 
 /**
  * What the end-to-end budget suites share on the Node side: launching the built
@@ -231,7 +231,7 @@ async function installedInView(page: Page): Promise<readonly boolean[]> {
  * suite's run or from the person's own profile, and nothing is left behind.
  */
 export async function launchBudgeted(options: LaunchOptions = {}): Promise<Budgeted> {
-  const home = mkdtempSync(join(tmpdir(), 'git-graphical-standalone-budgets-'));
+  const home = madeProfile(mkdtempSync(join(tmpdir(), 'git-graphical-standalone-budgets-')));
   const args = [
     '.',
     ...(options.open === undefined ? [] : [options.open]),
@@ -251,6 +251,7 @@ export async function launchBudgeted(options: LaunchOptions = {}): Promise<Budge
     throw error;
   }
   const launched = application.process();
+  launchedOn(home, launched);
   try {
     await application.context().addInitScript(INIT_SOURCE);
     const page = await application.firstWindow();

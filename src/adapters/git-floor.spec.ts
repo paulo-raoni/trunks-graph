@@ -3,7 +3,23 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { CommitDetails, Result, UncommittedDetails } from '../contracts/index';
 
 import { fixtureAt, gitLines } from './fixtures.spec-support';
-import { commitDetailsArgs, stashArgs, statusArgs, uncommittedDiffArgs } from './git-commands';
+import { fileDiffPathspecs } from '../core/parse/index';
+
+import {
+  commitDetailsArgs,
+  diffPlaceArgs,
+  diffToolArgs,
+  directoryDiffArgs,
+  directoryDiffCheckArgs,
+  fileAtRevisionArgs,
+  fileDiffArgs,
+  fileMoveDiffArgs,
+  fileUnstagedArgs,
+  objectTypeArgs,
+  stashArgs,
+  statusArgs,
+  uncommittedDiffArgs,
+} from './git-commands';
 import { createGitRepositoryReader } from './git-repository-reader';
 
 /**
@@ -50,6 +66,31 @@ const FIRST_DOCUMENTED: ReadonlyMap<string, readonly [number, number]> = new Map
   ['--branch', [1, 7]],
   ['--untracked-files=all', [1, 7]],
   ['--', [2, 25]],
+  // Read by E04-M02-S04 for a file's diff, by the same method; its slice document has the table.
+  ['--show-toplevel', [1, 7]],
+  ['--revs-only', [1, 6]],
+  ['<rev>^@', [1, 7]],
+  ['--no-ext-diff', [1, 6]],
+  ['--no-textconv', [1, 7]],
+  ['--submodule=short', [1, 6]],
+  ['-U<number>', [1, 6]],
+  ['--inter-hunk-context=0', [1, 6]],
+  [':(<magic words>)', [1, 7]],
+  ['literal', [1, 8]],
+  ['glob', [1, 8]],
+  ['exclude', [1, 9]],
+  ['-t', [1, 6]],
+  // Read by E04-M02-FIX-08 the same way; its slice document has the table.
+  ['--quiet', [1, 6]],
+  // Read by E04-M02-S11 the same way, 2026-12-04, with `gh api` on Documentation/ of git/git at each `vX.Y.0`
+  // tag; its slice document has the table. `git-difftool.txt` first exists at v1.6.3, where `--no-prompt` and
+  // `--tool=<tool>` are named; `--dir-diff` is named at v1.7.11 and not at v1.7.10; `--no-symlinks` is named at v1.8.0 and not at v1.7.12; `--get-regexp` of
+  // `git-config.txt` is present at v1.6.0, the oldest tag read.
+  ['--get-regexp', [1, 6]],
+  ['--no-prompt', [1, 6]],
+  ['--no-symlinks', [1, 8]],
+  ['--tool', [1, 6]],
+  ['--dir-diff', [1, 7]],
 ]);
 
 /** The requirement `docs/SETUP.md` states. */
@@ -57,14 +98,24 @@ const STATED: readonly [number, number] = [2, 25];
 
 /** The words of `args` that are options: everything that begins with `-`, keyed as the table keys it. */
 function optionsOf(args: readonly string[]): string[] {
-  return args
-    .filter((word) => word.startsWith('-'))
-    .map((word) => {
-      if (/^-\d+$/.test(word)) {
-        return '-<number>';
-      }
-      return word.startsWith('--format=') ? '--format' : word;
-    });
+  return args.flatMap((word) => {
+    if (word.endsWith('^@')) {
+      return ['<rev>^@'];
+    }
+    if (word.startsWith(':(')) {
+      return [':(<magic words>)', ...word.slice(2, word.indexOf(')')).split(',')];
+    }
+    if (!word.startsWith('-')) {
+      return [];
+    }
+    if (/^-\d+$/.test(word)) {
+      return ['-<number>'];
+    }
+    if (word.startsWith('--tool=')) {
+      return ['--tool'];
+    }
+    return [/^-U\d+$/.test(word) ? '-U<number>' : word.startsWith('--format=') ? '--format' : word];
+  });
 }
 
 const reader = createGitRepositoryReader();
@@ -123,6 +174,25 @@ describe('the details read, on the git the setup states', () => {
       stashArgs('repository'),
       statusArgs('repository'),
       uncommittedDiffArgs('repository', '0'.repeat(40)),
+      diffPlaceArgs('repository', '0'.repeat(40)),
+      diffPlaceArgs('repository', null),
+      fileDiffArgs(
+        'repository',
+        '0'.repeat(40),
+        '1'.repeat(40),
+        fileDiffPathspecs(['a', 'b'], false),
+      ),
+      // A file moved into a folder of its name, or out of it: the two sides as blobs, and the unstaged check.
+      fileMoveDiffArgs('repository', '0'.repeat(40), '1'.repeat(40), 'x', 'x/a.txt'),
+      fileMoveDiffArgs('repository', '0'.repeat(40), null, 'x', 'x/a.txt'),
+      fileUnstagedArgs('repository', 'x/a.txt', false),
+      fileUnstagedArgs('repository', 'x/a.txt', true),
+      objectTypeArgs('repository', `${'0'.repeat(40)}:a`),
+      fileAtRevisionArgs('repository', '0'.repeat(40), 'a'),
+      // A commit's changes in the diff tool (E04-M02-S11): which tool, whether anything changed, and the tool itself.
+      diffToolArgs('repository'),
+      directoryDiffCheckArgs('repository', '0'.repeat(40), '1'.repeat(40)),
+      directoryDiffArgs('repository', 'a tool', '0'.repeat(40), '1'.repeat(40)),
     ];
     for (const list of lists) {
       for (const option of optionsOf(list)) {
@@ -149,5 +219,13 @@ describe('the details read, on the git the setup states', () => {
     expect(plain).toHaveLength(4);
     const hidden = await under(setting('log.showRoot', 'false'), () => filesOf('main~4'));
     expect(hidden).toEqual(plain);
+  });
+});
+
+describe('the names the file diff gives git for the index', () => {
+  it('names a file of the index with its stage, so that a path like 0:x/a.txt is not read as a stage', () => {
+    const args = fileMoveDiffArgs('repository', '0'.repeat(40), null, '0:x', '0:x/a.txt');
+    expect(args).toContain(':0:0:x/a.txt');
+    expect(args).toContain(`${'0'.repeat(40)}:0:x`);
   });
 });
