@@ -1,0 +1,72 @@
+# E01-M02 · Graph fidelity
+
+**Epic:** E01 · The commit graph
+**Base tag:** v0.5.0
+**State:** in flight
+
+## Goal
+
+The graph shows what a person reading it needs to know at a glance, as the reference extension does: which branch is
+checked out and where HEAD is, a local branch and its remote as one label, and every drawing, label, column and
+ordering option that `docs/PLAN.md` §2 assigns to E01-M02, each with its alternative values and a control in the
+window to choose them. The milestone is promoted as **v0.6.0**.
+
+Approved by the owner on 2026-12-06.
+
+It answers the owner's notes of 2026-11-17 (`docs/PLAN.md` §5): the checked-out branch cannot be seen, and a local
+branch cannot be told from one with a remote.
+
+## Before the first task
+
+The labels, HEAD, the hover text, the muted rows, the angular graph style, the uncommitted row's two drawings, the date
+formats and the column header's menu are **observed in the running reference extension first** (`AGENTS.md` §1, §7
+*Open the actual thing*), by an observer context following a brief, as E03-M01 and E04-M01 did. Each slice's task is
+written from those observations, in this project's own words.
+
+## Slices
+
+| ID | title | wave | outcome |
+| --- | --- | --- | --- |
+| S01 | the graph options | 1 | A control in the bar opens the graph's options; each is remembered, per person or per repository as the reference allowed. Its first options are the date column's type and format. |
+| S02 | the checked-out branch and HEAD | 2 | The checked-out branch's label is emphasised, and HEAD's commit is drawn hollow, with a tooltip saying so. |
+| S03 | combined branch labels | 2 | A local branch and its remote on one commit, with one name, show as one label of two sections, and a pointer over a label behaves as the reference's does (E07-M01's C-26). |
+| S04 | which references are shown | 3 | Remote branches, tags, remote HEADs and stashes can each be hidden, and commits reachable only from tags can be included. |
+| S05 | ordering and following | 4 | Commits are ordered by date, author date or topology, per repository from the column header's menu; only first parents can be followed; reflog commits and `.mailmap` can be used. |
+| S06 | the uncommitted row and muted commits | 5 | The uncommitted row has both of the reference's drawings to choose from; merge commits and commits that are not ancestors of HEAD can be muted. |
+| S07 | the graph's look | 5 | The graph's colours and its style (rounded or angular) can be chosen, and the reference labels' alignment. |
+| S08 | the vertex tooltip | 6 | Hovering a commit's vertex says whether it is in HEAD and which branches, tags and stashes contain it. |
+| S09 | the columns | 7 | Columns are resized by dragging their dividers; Date, Author and Commit are shown or hidden from the header's menu, with defaults; narrow windows get sensible widths. |
+
+Scope and boundary of each slice live **only** in its task file (`AGENTS.md` §3). S01 holds the store and the control
+every later slice adds its options to, so the waves after it share that file and mostly run one after another; the
+waves are revised when the tasks are written.
+
+**The orchestrator's choices, for the owner to overrule:**
+
+- Each option gets a control in the window, not only a stored value, as the owner ruled for E04-M01 on 2026-11-02
+  (`docs/PLAN.md` §2, E04); E02-M03's settings window takes them over later.
+- E07-M01's dropped slice, branch labels as the reference shows them (C-26), is part of S03, as E04-M02's
+  `MILESTONE.md` said it would be.
+- The findings E04-M02 carried are issues on the hosted repository (`AGENTS.md` §7, owner's ruling of 2026-12-04),
+  and no slice of this milestone takes them unless the owner adds one.
+
+## Gates
+
+Every gate of `docs/ADR-0003-quality-gates-and-ci.md` §2, run through the tiered scripts of `AGENTS.md` §11; continuous
+integration runs every gate on every lane and on the reviewed commit. The milestone is reviewed once, at its end
+(`AGENTS.md` §7).
+
+Always, for every slice (`TASK_TEMPLATE.md`): the boundary check, the commit check, the placeholder check,
+and `git status --short` printing nothing.
+
+## Delivery record
+
+Filled in before promotion (`AGENTS.md` §8.5).
+
+| field | value |
+| --- | --- |
+| base tag | v0.5.0 |
+| reviewed commit | |
+| review rounds | |
+| tasks | |
+| tag created | |
