@@ -36,6 +36,11 @@ written from those observations, in this project's own words.
 | S07 | the graph's look | 5 | The graph's colours and its style (rounded or angular) can be chosen, and the reference labels' alignment. |
 | S08 | the vertex tooltip | 6 | Hovering a commit's vertex says whether it is in HEAD and which branches, tags and stashes contain it. |
 | S09 | the columns | 7 | Columns are resized by dragging their dividers; Date, Author and Commit are shown or hidden from the header's menu, with defaults; narrow windows get sensible widths. |
+| S10 | the chaos repository | 1 | A generated repository named `chaos` holds the histories that break graph drawings: dozens of branches alive for weeks and crossing, merges in both directions and criss-cross, octopus merges, squash merges, rebased and cherry-picked work whose originals stay reachable, branches merged and deleted, several roots, dates out of order, tags, stashes and remotes. It opens in the application and in the reference extension alike, and the graph's layout is checked against its invariants over it and over many seeded variations of it. |
+
+**S10 was added on 2026-12-06 at the owner's request:** the graph had never been read on a chaotic history, where most of
+its defects are likely to be. It runs in the first wave, beside S01, and shares no file with it; every later slice is
+checked on `chaos` too.
 
 Scope and boundary of each slice live **only** in its task file (`AGENTS.md` §3). S01 holds the store and the control
 every later slice adds its options to, so the waves after it share that file and mostly run one after another; the
