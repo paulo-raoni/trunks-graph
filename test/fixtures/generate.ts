@@ -4,6 +4,9 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// @ts-expect-error TS5097: node resolves a relative import only with its extension
+import { chaosShape } from './chaos.ts';
+
 /**
  * Real git repositories, generated from committed data, with the same object
  * names on every machine.
@@ -333,6 +336,7 @@ const SHAPES = new Map<string, (workspace: Workspace, count: number) => void>([
   ['dirty-working-tree', dirtyWorkingTree],
   ['large', largeHistory],
   ['remotes', remotes],
+  ['chaos', chaosShape(scripted, readSpecification)],
 ]);
 
 /** Where this generator's own specification lives. */

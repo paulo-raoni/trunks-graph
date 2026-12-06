@@ -20,8 +20,8 @@ export { ended };
  * directory of its own.
  *
  * `open-repository.spec.ts`, `superseded-reply.spec.ts`, `stale-load-more.spec.ts`,
- * `open-scroll.spec.ts` and `refresh-control.spec.ts` build their repositories
- * with the committed generator, and the ten-thousand-commit one is worth building
+ * `open-scroll.spec.ts`, `refresh-control.spec.ts` and `chaos.spec.ts` build their
+ * repositories with the committed generator, and the ten-thousand-commit one is worth building
  * once rather than once a case. So a repository no case writes into is
  * **shared**: published under {@link fixtureRoot}, one directory for the whole
  * machine, named after a digest of `specification.json` so a changed recipe
