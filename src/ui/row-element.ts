@@ -35,6 +35,7 @@ const LABEL_CLASS: Readonly<Record<RefKind, string>> = {
 export interface RowElement {
   readonly root: HTMLElement;
   readonly labels: HTMLElement;
+  readonly headMark: HTMLElement;
   readonly subject: HTMLElement;
   readonly date: HTMLElement;
   readonly author: HTMLElement;
@@ -50,17 +51,21 @@ function cell(className: string): HTMLElement {
 /** Build one pool element. Called once per slot, never while scrolling. */
 export function createRowElement(): RowElement {
   const root = cell('row');
+  const headMark = document.createElement('span');
+  headMark.className = 'row__head-mark';
+  headMark.hidden = true;
+  headMark.setAttribute('aria-hidden', 'true');
   const labels = document.createElement('span');
   labels.className = 'row__refs';
   const subject = document.createElement('span');
   subject.className = 'row__subject';
   const description = cell('row__cell row__description');
-  description.append(labels, subject);
+  description.append(headMark, labels, subject);
   const date = cell('row__cell row__date');
   const author = cell('row__cell');
   const hash = cell('row__cell row__hash');
   root.append(cell('row__graph'), description, date, author, hash);
-  return { root, labels, subject, date, author, hash };
+  return { root, labels, headMark, subject, date, author, hash };
 }
 
 /**
@@ -70,7 +75,9 @@ export function createRowElement(): RowElement {
  */
 function labelElement(label: RowLabel, colour: string): HTMLElement {
   const element = document.createElement('span');
-  element.className = LABEL_CLASS[label.kind];
+  element.className = label.checkedOut
+    ? `${LABEL_CLASS[label.kind]} ref--checked-out`
+    : LABEL_CLASS[label.kind];
   element.style.setProperty('--ref-colour', colour);
   if (label.kind !== RefKind.Stash) {
     element.textContent = label.name;
@@ -97,6 +104,8 @@ export function writeRow(element: RowElement, view: RowView, top: number): void 
   const colour = laneColour(view.colourIndex);
   element.root.style.transform = `translateY(${String(top)}px)`;
   element.root.classList.toggle('row--uncommitted', view.isUncommitted);
+  element.headMark.hidden = !view.isHead;
+  element.headMark.style.setProperty('--ref-colour', colour);
   element.labels.replaceChildren(...view.labels.map((label) => labelElement(label, colour)));
   element.subject.textContent = view.description;
   element.date.textContent = view.date;

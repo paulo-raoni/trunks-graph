@@ -496,6 +496,25 @@ body {
   line-height: 15px;
 }
 
+/* The checked-out branch: its name in bold (E01-M02-S02). */
+.ref--checked-out {
+  font-weight: 700;
+}
+
+/*
+ * HEAD's mark: a small hollow circle in the lane's colour, before the row's
+ * labels and outside them (E01-M02-S02).
+ */
+.row__head-mark {
+  display: block;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border: 1.5px solid var(--ref-colour);
+  border-radius: 50%;
+}
+
 .ref--remote {
   border-style: dashed;
 }

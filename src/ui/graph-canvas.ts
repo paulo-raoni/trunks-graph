@@ -51,20 +51,6 @@ import { laneColour } from './palette';
 const LINE_WIDTH = 1.6;
 
 /**
- * Radius of the ring drawn around the vertex of the commit `HEAD` resolves to.
- *
- * The reference behaviour this slice carries asks for that commit to be marked
- * and says nothing about how, so the shape is this lane's. A ring around the dot
- * rather than a different dot, because it says *this one* without saying
- * anything about what kind of commit it is — the dot keeps its lane's colour and
- * its filled or hollow reading — and because it is the only mark that costs a
- * row nothing when it is absent. Two pixels outside the dot leaves it inside
- * half a lane's width, which is 7 pixels (`./geometry`), so a ring can never
- * reach a neighbouring lane's line.
- */
-const HEAD_RING_RADIUS = VERTEX_RADIUS + 2;
-
-/**
  * Scratch for `segmentLines`, which writes a start point and at most two pieces
  * of six numbers, fourteen in all.
  *
@@ -240,10 +226,10 @@ function clearInside(context: CanvasRenderingContext2D, x: number, y: number): v
  * flag belongs to the caller that prepends the row. Reading the two differently
  * is how the dot and the description end up disagreeing about the same row.
  *
- * `RowFlag.Head` **is** read from the flags, because unlike the uncommitted row
- * it is not a property of the page's shape: it is a bit the composition root
- * wrote onto one row (`src/core/page/row-block.ts`), and the flags are where it
- * put it.
+ * HEAD's dot is drawn as any commit's: the reference extension was seen to draw
+ * nothing around it, and to mark HEAD by a circle beside the branch's label
+ * instead (E01-M02-S02, `./row-element`). `RowFlag.Head` is read through
+ * `./row-model` for that circle, and no longer here.
  */
 function paintVertex(
   context: CanvasRenderingContext2D,
@@ -272,11 +258,6 @@ function paintVertex(
     context.beginPath();
     context.arc(x, y, STASH_CENTRE_RADIUS, 0, Math.PI * 2);
     context.fill();
-  }
-  if ((entryAt(rows.flags, row) & RowFlag.Head) !== 0) {
-    context.beginPath();
-    context.arc(x, y, HEAD_RING_RADIUS, 0, Math.PI * 2);
-    context.stroke();
   }
 }
 

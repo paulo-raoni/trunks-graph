@@ -7,8 +7,11 @@ import {
   refCommitOf,
   refCount,
   refKindOf,
+  refFlagsOf,
   refNameOf,
+  RefFlag,
   RefKind,
+  RowFlag,
   subjectOf,
 } from '../contracts/index';
 import type { DetailsTarget, GraphOptions, GraphPage } from '../contracts/index';
@@ -52,6 +55,8 @@ export interface RowLabel {
   readonly kind: RefKind;
   /** The short name git reported, which is what the label reads. */
   readonly name: string;
+  /** Whether this is the local branch HEAD is on: git marks it, and it is drawn in bold. */
+  readonly checkedOut: boolean;
 }
 
 /** Everything the five columns of one row need. */
@@ -70,6 +75,8 @@ export interface RowView {
   readonly labels: readonly RowLabel[];
   /** The palette index this row's vertex carries, which its labels share. */
   readonly colourIndex: number;
+  /** Whether this row is the commit HEAD resolves to; false on the uncommitted row. */
+  readonly isHead: boolean;
 }
 
 /**
@@ -132,7 +139,8 @@ function labelsOn(page: GraphPage, commitRow: number): readonly RowLabel[] {
   for (const kind of LABELLED_KINDS) {
     for (let ref = 0; ref < refCount(page.refs); ref += 1) {
       if (refCommitOf(page.refs, ref) === commitRow && refKindOf(page.refs, ref) === kind) {
-        found.push({ kind, name: refNameOf(page.refs, ref) });
+        const checkedOut = (refFlagsOf(page.refs, ref) & RefFlag.CheckedOut) !== 0;
+        found.push({ kind, name: refNameOf(page.refs, ref), checkedOut });
       }
     }
   }
@@ -164,6 +172,7 @@ export function rowViewAt(
       hash: '',
       labels: [],
       colourIndex,
+      isHead: false,
     };
   }
   return {
@@ -174,6 +183,7 @@ export function rowViewAt(
     hash: hexHashOf(page.commits, commitRow).slice(0, ABBREVIATED_HASH_LENGTH),
     labels: labelsOn(page, commitRow),
     colourIndex,
+    isHead: (entryAt(page.layout.flags, row) & RowFlag.Head) !== 0,
   };
 }
 
