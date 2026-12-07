@@ -16,6 +16,7 @@ import type { BranchEntry, BranchMenu, Failure, GraphPage, Refs, Result } from '
 
 import { connectKept, showStoredOptions } from './details-controls';
 import { mountGraphTable } from './graph-table';
+import { showStoredGraphOptions } from './graph-options';
 import type { GraphTableView } from './graph-table';
 import { afterFirstFrame, connectOpenings, startupPath } from './opening';
 import { mountShell, OPEN_LABEL, REFRESH_LABEL } from './shell';
@@ -213,9 +214,7 @@ function receive(
  * (`src/contracts/result.ts`), so it leaves the window exactly as it was.
  */
 function report(shell: Shell, failure: Failure): void {
-  if (failure.kind !== FailureKind.Cancelled) {
-    shell.showFailure(failure);
-  }
+  if (failure.kind !== FailureKind.Cancelled) shell.showFailure(failure);
 }
 
 /**
@@ -241,9 +240,7 @@ function keeping(shell: Shell, work: Promise<Result<unknown>>): void {
   run(
     shell,
     work.then((reply) => {
-      if (!reply.ok) {
-        report(shell, reply);
-      }
+      if (!reply.ok) report(shell, reply);
     }),
   );
 }
@@ -473,9 +470,12 @@ function connect(shell: Shell, view: GraphTableView, session: Session): void {
  * started, so one open is in progress at a time.
  */
 async function begin(shell: Shell, view: GraphTableView, session: Session): Promise<void> {
-  const ready = showStoredOptions(view, (failure) => {
-    report(shell, failure);
-  });
+  const ready = Promise.all([
+    showStoredOptions(view, (failure) => {
+      report(shell, failure);
+    }),
+    showStoredGraphOptions(shell.graphOptions, view, keeping.bind(null, shell)),
+  ]).then(() => undefined);
   const path = startupPath();
   if (path === null) return ready;
   await whileBusy(session, shell.open, OPEN_LABELS, () =>

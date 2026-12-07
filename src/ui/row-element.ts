@@ -56,7 +56,7 @@ export function createRowElement(): RowElement {
   subject.className = 'row__subject';
   const description = cell('row__cell row__description');
   description.append(labels, subject);
-  const date = cell('row__cell');
+  const date = cell('row__cell row__date');
   const author = cell('row__cell');
   const hash = cell('row__cell row__hash');
   root.append(cell('row__graph'), description, date, author, hash);

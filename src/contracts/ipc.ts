@@ -1,4 +1,5 @@
 import type { DetailsLayout, DetailsOptions } from './details-layout';
+import type { GraphOptions } from './graph-options';
 import type { GraphPage } from './graph-page';
 import type { Result } from './result';
 
@@ -44,6 +45,10 @@ export const CHANNELS = /* @__PURE__ */ Object.freeze({
   chooseDetailsOptions: 'details:choose-options',
   /** Keep one repository's layout of the Commit Details View for the next start. */
   keepDetailsLayout: 'details:keep-layout',
+  /** Report the options of the graph in force. Reads no repository. */
+  graphOptions: 'graph:options',
+  /** Apply options of the graph and keep them for the next start. */
+  chooseGraphOptions: 'graph:choose-options',
   /**
    * The one message the main process sends the window unasked: a choice that
    * could not be kept for the next start ({@link UnkeptChoice}).
@@ -309,6 +314,9 @@ export interface KeepDetailsLayoutRequest {
 
 /** The options of the Commit Details View in force. */
 export type DetailsOptionsResponse = Result<DetailsOptions>;
+
+/** The options of the graph in force (E01-M02-S01). */
+export type GraphOptionsResponse = Result<GraphOptions>;
 
 /** The layout kept, or why it was not. */
 export type KeepDetailsLayoutResponse = Result<DetailsLayout>;

@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { entryAt } from '../../src/contracts/column-read';
 import { HASH_BYTE_LENGTH, RefKind, RowFlag, UNKNOWN_INDEX } from '../../src/contracts/index';
 import type { CommitColumns, GraphPage, LayoutRows, Refs } from '../../src/contracts/index';
+import { DEFAULT_GRAPH_OPTIONS } from '../../src/contracts/graph-options';
 import { createLayoutState, layoutPage } from '../../src/core/layout/index';
 import { OVERSCAN_ROWS, visibleRowCount } from '../../src/ui/geometry';
 import { rowViewAt } from '../../src/ui/row-model';
@@ -33,6 +34,9 @@ const PEOPLE = {
   names: ['Ada Lovelace', 'Grace Hopper'],
   emails: ['ada@example.invalid', 'grace@example.invalid'],
 };
+
+/** The options and the current time the row model is handed: only `relative` reads the time. */
+const AS_DEFAULT = [DEFAULT_GRAPH_OPTIONS, 1700000000] as const;
 
 const VERBS = ['add', 'fix', 'refactor', 'document', 'measure'];
 
@@ -290,34 +294,45 @@ async function withWindow(body: (page: Page) => Promise<void>): Promise<void> {
 
 test('a row shows its own commit, in the author’s own time zone', () => {
   const page = fixturePage(24, true, true);
-  const view = rowViewAt(page, 4);
+  const view = rowViewAt(page, 4, ...AS_DEFAULT);
   expect(view.isUncommitted).toBe(false);
   expect(view.description).toBe('document the widget in row 3');
   expect(view.author).toBe('Grace Hopper');
   expect(view.hash).toBe('5d646b72');
-  expect(view.date).toBe('2023-11-14 14:13');
-  expect(rowViewAt(page, 1).date).toBe('2023-11-14 22:13');
+  expect(view.date).toBe('14 Nov 2023 14:13');
+  expect(rowViewAt(page, 1, ...AS_DEFAULT).date).toBe('14 Nov 2023 22:13');
+});
+
+test('the commit date is spelt in the committer’s own offset, not the author’s', () => {
+  // Row 4 is commit 3, whose author offset is -0500 and whose committer offset is +0000,
+  // at the same instant: 19:13 UTC on 14 Nov 2023 reads 14:13 to its author and 19:13 to its committer.
+  const page = fixturePage(24, true, true);
+  const commit = { ...DEFAULT_GRAPH_OPTIONS, dateType: 'commit' } as const;
+  expect(rowViewAt(page, 4, commit, AS_DEFAULT[1]).date).toBe('14 Nov 2023 19:13');
+  expect(rowViewAt(page, 4, { ...commit, dateFormat: 'iso-date-time' }, AS_DEFAULT[1]).date).toBe(
+    '2023-11-14 19:13',
+  );
 });
 
 test('the uncommitted row sits above every commit and counts its own files', () => {
   const page = fixturePage(24, true, true);
-  const view = rowViewAt(page, 0);
+  const view = rowViewAt(page, 0, ...AS_DEFAULT);
   expect(view.isUncommitted).toBe(true);
   expect(view.description).toBe('Uncommitted changes (3)');
   expect(view.hash).toBe('');
   expect(view.labels).toEqual([]);
   const clean = { ...page, workingTree: { ...page.workingTree, hasChanges: false } };
-  expect(rowViewAt(clean, 0).hash).toBe('00070e15');
+  expect(rowViewAt(clean, 0, ...AS_DEFAULT).hash).toBe('00070e15');
 });
 
 test('labels sit on their own commit, in kind order, and only the three kinds', () => {
   const page = fixturePage(24, false, true);
-  expect(rowViewAt(page, 0).labels).toEqual([
+  expect(rowViewAt(page, 0, ...AS_DEFAULT).labels).toEqual([
     { kind: RefKind.LocalHead, name: 'main' },
     { kind: RefKind.RemoteBranch, name: 'origin/main' },
   ]);
-  expect(rowViewAt(page, 2).labels).toEqual([{ kind: RefKind.Tag, name: 'v1.4.0' }]);
-  expect(rowViewAt(page, 1).labels).toEqual([]);
+  expect(rowViewAt(page, 2, ...AS_DEFAULT).labels).toEqual([{ kind: RefKind.Tag, name: 'v1.4.0' }]);
+  expect(rowViewAt(page, 1, ...AS_DEFAULT).labels).toEqual([]);
 });
 
 test('the fixture carries every shape the painter has a case for', () => {

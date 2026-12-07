@@ -121,7 +121,8 @@ body {
 }
 
 .bar__theme,
-.branches__box {
+.branches__box,
+.graph-options__select {
   flex: none;
   padding: 3px 4px;
   border: 1px solid var(--line);
@@ -195,6 +196,43 @@ body {
 .branches__option[aria-selected='true']::before {
   margin-left: -14px;
   content: '✓ ' / '';
+}
+
+/*
+ * The Graph Options control (E01-M02-S01): the button, and under it a panel of
+ * labelled lists, one per option, which `src/ui/graph-options.ts` builds. The panel
+ * hangs from the button's right edge so that it stays inside the window wherever the
+ * bar puts the button, and sits over the table like the Branches list.
+ */
+.graph-options {
+  position: relative;
+  flex: none;
+}
+
+.graph-options__panel {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  right: 0;
+  display: grid;
+  min-width: 220px;
+  margin-top: 4px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  gap: 6px 8px;
+  grid-template-columns: auto 1fr;
+}
+
+.graph-options__panel > .bar__label {
+  grid-column: 1 / -1;
+  white-space: nowrap;
+}
+
+.graph-options__label {
+  align-self: center;
+  color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 /* A choice not kept: in the column's flow, so it covers nothing. */

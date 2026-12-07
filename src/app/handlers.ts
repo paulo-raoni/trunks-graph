@@ -26,6 +26,7 @@ import type {
   FileActionResponse,
   FileDiff,
   FileDiffResponse,
+  GraphOptionsResponse,
   GraphPage,
   KeepDetailsLayoutRequest,
   KeepDetailsLayoutResponse,
@@ -42,6 +43,7 @@ import type { ReaderDescription } from '../ports/index';
 
 import type { DetailsStore } from './details-store';
 import { fileAction } from './file-action-handler';
+import type { GraphOptionsStore } from './graph-options-store';
 import type { RepositoryClient } from './repository-client';
 import type { SelectionStore } from './selections';
 import type { ThemeStore } from './theme';
@@ -120,6 +122,8 @@ export interface HandlerContext {
   readonly selections: SelectionStore;
   /** The Commit Details View's options and each repository's layout (E04-M01-S12). */
   readonly details: DetailsStore;
+  /** The options of the graph, kept per person (E01-M02-S01). */
+  readonly graphOptions: GraphOptionsStore;
 }
 
 /** Show the folder chooser and report what the user picked. */
@@ -337,6 +341,21 @@ function registerRepositoryHandlers(context: HandlerContext): void {
   );
 }
 
+/** The two channels of the graph's options, the application's and not a repository's. */
+function registerGraphOptionsHandlers(context: HandlerContext): void {
+  ipcMain.handle(CHANNELS.graphOptions, (): GraphOptionsResponse => {
+    return { ok: true, value: context.graphOptions.options() };
+  });
+
+  ipcMain.handle(
+    CHANNELS.chooseGraphOptions,
+    async (_event: unknown, request: unknown): Promise<GraphOptionsResponse> => {
+      // Checked before it is written, because it came from the page.
+      return { ok: true, value: await context.graphOptions.choose(request) };
+    },
+  );
+}
+
 /** Register every channel. Called once, before the first window is created. */
 export function registerHandlers(context: HandlerContext): void {
   ipcMain.handle(CHANNELS.startupRepository, (): StartupRepositoryResponse => {
@@ -344,6 +363,7 @@ export function registerHandlers(context: HandlerContext): void {
   });
 
   registerRepositoryHandlers(context);
+  registerGraphOptionsHandlers(context);
 
   ipcMain.handle(CHANNELS.applicationInfo, (): Promise<ApplicationInfoResponse> =>
     applicationInfo(context),

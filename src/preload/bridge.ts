@@ -19,6 +19,8 @@ import type {
   FileDiffRequest,
   FileDiffResponse,
   GitGraphicalBridge,
+  GraphOptions,
+  GraphOptionsResponse,
   KeepDetailsLayoutRequest,
   KeepDetailsLayoutResponse,
   LoadMoreCommitsRequest,
@@ -75,6 +77,10 @@ const bridge: GitGraphicalBridge = {
     request<DetailsOptionsResponse>(CHANNELS.detailsOptions),
   chooseDetailsOptions: (options: DetailsOptions): Promise<DetailsOptionsResponse> =>
     request<DetailsOptionsResponse>(CHANNELS.chooseDetailsOptions, options),
+  graphOptions: (): Promise<GraphOptionsResponse> =>
+    request<GraphOptionsResponse>(CHANNELS.graphOptions),
+  chooseGraphOptions: (options: GraphOptions): Promise<GraphOptionsResponse> =>
+    request<GraphOptionsResponse>(CHANNELS.chooseGraphOptions, options),
   keepDetailsLayout: (keepRequest: KeepDetailsLayoutRequest): Promise<KeepDetailsLayoutResponse> =>
     request<KeepDetailsLayoutResponse>(CHANNELS.keepDetailsLayout, keepRequest),
   // The page is handed the checked payload and never the event, whose `sender`
