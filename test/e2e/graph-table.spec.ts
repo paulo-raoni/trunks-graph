@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 import { entryAt } from '../../src/contracts/column-read';
+import { RefFlag } from '../../src/contracts/refs';
 import { HASH_BYTE_LENGTH, RefKind, RowFlag, UNKNOWN_INDEX } from '../../src/contracts/index';
 import type { CommitColumns, GraphPage, LayoutRows, Refs } from '../../src/contracts/index';
 import { DEFAULT_GRAPH_OPTIONS } from '../../src/contracts/graph-options';
@@ -68,11 +69,8 @@ function fixtureCommits(count: number, hasMore: boolean): CommitColumns {
   for (let row = 0; row < count; row += 1) {
     parentOffsets[row] = parents.length;
     const first = row + (row % 12 === 6 && row + 4 < count ? 4 : 1);
-    if (first < count) {
-      parents.push(first);
-    } else if (hasMore) {
-      parents.push(UNKNOWN_INDEX);
-    }
+    if (first < count) parents.push(first);
+    else if (hasMore) parents.push(UNKNOWN_INDEX);
     if (row % 12 === 0 && row + 3 < count) parents.push(row + 3);
     subjects += `${VERBS[row % VERBS.length] ?? 'add'} the widget in row ${String(row)}`;
     subjectOffsets[row + 1] = subjects.length;
@@ -108,7 +106,7 @@ function fixtureRefs(): Refs {
     commitIndex: Uint32Array.of(0, 0, 2, 0),
     nameOffsets,
     names: names.join(''),
-    flags: new Uint8Array(names.length),
+    flags: Uint8Array.of(RefFlag.CheckedOut, 0, 0, 0),
   };
 }
 
@@ -328,10 +326,12 @@ test('the uncommitted row sits above every commit and counts its own files', () 
 test('labels sit on their own commit, in kind order, and only the three kinds', () => {
   const page = fixturePage(24, false, true);
   expect(rowViewAt(page, 0, ...AS_DEFAULT).labels).toEqual([
-    { kind: RefKind.LocalHead, name: 'main' },
-    { kind: RefKind.RemoteBranch, name: 'origin/main' },
+    { kind: RefKind.LocalHead, name: 'main', checkedOut: true },
+    { kind: RefKind.RemoteBranch, name: 'origin/main', checkedOut: false },
   ]);
-  expect(rowViewAt(page, 2, ...AS_DEFAULT).labels).toEqual([{ kind: RefKind.Tag, name: 'v1.4.0' }]);
+  expect(rowViewAt(page, 2, ...AS_DEFAULT).labels).toMatchObject([
+    { kind: RefKind.Tag, name: 'v1.4.0' },
+  ]);
   expect(rowViewAt(page, 1, ...AS_DEFAULT).labels).toEqual([]);
 });
 

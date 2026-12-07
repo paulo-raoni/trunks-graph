@@ -185,7 +185,7 @@ export function installStateReader(): void {
     if (canvas === null || context === null) return 0;
     const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
     let inked = 0;
-    for (let at = 3; at < data.length; at += 64) inked += data[at] === 0 ? 0 : 1;
+    for (let at = 3; at < data.length; at += 4) inked += data[at] === 0 ? 0 : 1;
     return inked;
   };
   const firstRow = (): string => {
