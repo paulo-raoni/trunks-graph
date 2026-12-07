@@ -99,15 +99,14 @@ All of this was run by the executor in this lane unless it says CI.
   because that file was already at its limit of 300 lines (`max-lines`) at Base and the three lines the other edits need
   were bought back by writing one `if`/`else` of `fixtureCommits` without braces. The cases of `checked-out-branch.spec.ts`
   on `details` hold `isHead` instead: the uncommitted row shows no mark and HEAD's row below it does.
-- **Continuous integration on the lane's head `1c6449e` (run 47882021122) was red, and the cause is a probe of the
-  budgets gate that this slice's change blinds.** Its job conclusions: base, build, size, performance, unit, static,
-  mutation, and the budgets cases start-empty, cancel-memory, start-open, benchmarks and open-answering succeeded; end to
-  end, budgets (start-load), budgets (frames-scroll) and budgets (memory) failed, all with *no painted frame showed the
-  state waited for* from `paintedState` in `test/e2e/support/budgets.ts`. In the end-to-end job two cases failed,
-  `budgets-frames.spec.ts` lines 61 and 440, both in `openAll`, which waits for `state.ink > 0`; the same case failed
-  locally with this head. The probe `installStateReader` in `test/e2e/support/budgets-page.ts` counts ink by reading every
-  sixteenth pixel of the graph canvas. On `large` (a linear history) the canvas of this head holds 2 330 inked pixels
-  by a full count and **0** by that sampling (read by the executor with a scratch script, 64 by 669 pixels). Inference,
-  not measured at Base: on a 64-pixel-wide canvas the sampling reads columns 0, 16, 32 and 48 only, a lane-0 line sits at
-  columns 11 to 12 and a dot at 8.5 to 15.5, so the only thing that crossed column 16 was the ring this slice removed.
-  The repair belongs to `test/e2e/support/budgets-page.ts`, which this task's boundary does not hold.
+- **The ink reader of the budgets gate went blind on a correct drawing, and was repaired.** The first push of this lane
+  was red in the end-to-end job and in three budgets jobs, all with *no painted frame showed the state waited for*,
+  waiting for `state.ink > 0`. `installStateReader` (`test/e2e/support/budgets-page.ts`) counted ink on every sixteenth
+  pixel of the graph canvas, which on a canvas 64 pixels wide reads the same four columns on every row. Measured by a
+  scratch spec on the 64 by 669 canvas of the `large` fixture, 10 000 commits all loaded: at Base the sampling counted 10
+  inked pixels and a full count 2 422; at this lane's head before the repair the sampling counted 0 and the full count
+  2 330. So only the ring this slice removes reached a sampled column, which turns the first context's inference into a
+  measurement. `ink` now reads every pixel (`at += 4`). With it the full count at this head is 2 330 on `large`, 729 on
+  `details` and 220 on `detached-head`. The reader costs one pass over the canvas's bytes after a `getImageData` that
+  already copies them all; it runs in the same way in Base and in the head, since the paired budgets step copies the
+  head's case files into Base.
