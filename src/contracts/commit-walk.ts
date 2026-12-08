@@ -46,7 +46,7 @@ const OPTIONS: Readonly<Record<CommitOrder, string>> = {
 export function commitWalk(selection: BranchSelection | undefined): CommitWalk {
   const order = selection?.commitOrder;
   return {
-    commitOrder: order !== undefined && COMMIT_ORDERS.includes(order) ? order : 'date',
+    commitOrder: COMMIT_ORDERS.find((known) => known === order) ?? 'date',
     onlyFollowFirstParent: selection?.onlyFollowFirstParent === true,
     includeCommitsMentionedByReflogs: selection?.includeCommitsMentionedByReflogs === true,
     useMailmap: selection?.useMailmap === true,
