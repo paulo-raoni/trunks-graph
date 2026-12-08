@@ -251,3 +251,51 @@ describe('the menu an opened selection shows', () => {
     });
   });
 });
+
+const WALK_SWITCHES = [
+  'onlyFollowFirstParent',
+  'includeCommitsMentionedByReflogs',
+  'useMailmap',
+] as const;
+
+describe('a kept record with the choices of the walk', () => {
+  it.each(WALK_SWITCHES)('keeps %s as true or false, and leaves it absent', (name) => {
+    for (const value of [true, false]) {
+      expect(keptSelection({ ...EVERY, [name]: value })).toEqual({ ...EVERY, [name]: value });
+    }
+    expect(Object.keys(keptSelection(EVERY) ?? {})).toEqual(['branches', 'showRemoteBranches']);
+  });
+
+  it.each(WALK_SWITCHES)('refuses a record whose %s is not a boolean', (name) => {
+    for (const value of ['true', 1, null]) {
+      expect(keptSelection({ ...EVERY, [name]: value })).toBeNull();
+    }
+  });
+
+  it.each(['date', 'author-date', 'topo'] as const)('keeps the order %s', (order) => {
+    expect(keptSelection({ ...EVERY, commitOrder: order })).toEqual({
+      ...EVERY,
+      commitOrder: order,
+    });
+    expect(keptSelection({ ...shown(FEATURE), commitOrder: order })).toEqual({
+      ...shown(FEATURE),
+      commitOrder: order,
+    });
+  });
+
+  it('refuses a record whose order is not one the list offers', () => {
+    for (const value of ['random', 1, null, 'Topo']) {
+      expect(keptSelection({ ...EVERY, commitOrder: value })).toBeNull();
+    }
+  });
+
+  it('keeps a record of the shape written before these fields as it was', () => {
+    const before = { ...shown(FEATURE), showTags: false };
+    expect(keptSelection(before)).toEqual(before);
+    expect(Object.keys(keptSelection(before) ?? {})).toEqual([
+      'branches',
+      'showRemoteBranches',
+      'showTags',
+    ]);
+  });
+});

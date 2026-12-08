@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   boxText,
   branchEntries,
+  DEFAULT_COMMIT_WALK,
   isChecked,
   matchingEntries,
   pressShowAll,
@@ -231,8 +232,43 @@ describe('the selection the graph is asked for', () => {
       showStashes: false,
     });
   });
+});
 
-  it('is the same as another only when both ask for the same page', () => {
+describe('the selection of the graph under a walk', () => {
+  it('holds only the choices of the walk that differ from their default', () => {
+    expect(selectionOf(SHOW_ALL, SHOWN, DEFAULT_COMMIT_WALK)).toEqual({ branches: null, ...SHOWN });
+    expect(Object.keys(selectionOf(SHOW_ALL, SHOWN, DEFAULT_COMMIT_WALK))).toEqual(
+      Object.keys(selectionOf(SHOW_ALL, SHOWN)),
+    );
+    expect(
+      selectionOf(SHOW_ALL, SHOWN, {
+        ...DEFAULT_COMMIT_WALK,
+        commitOrder: 'topo',
+        useMailmap: true,
+      }),
+    ).toEqual({ branches: null, ...SHOWN, commitOrder: 'topo', useMailmap: true });
+  });
+
+  it('is not the same as another that differs in one choice of the walk', () => {
+    const all = selectionOf(SHOW_ALL, SHOWN);
+    const changes = [
+      { commitOrder: 'author-date' },
+      { commitOrder: 'topo' },
+      { onlyFollowFirstParent: true },
+      { includeCommitsMentionedByReflogs: true },
+      { useMailmap: true },
+    ] as const;
+    for (const change of changes) {
+      expect(sameSelection(all, { ...all, ...change })).toBe(false);
+      expect(sameSelection({ ...all, ...change }, all)).toBe(false);
+      expect(sameSelection({ ...all, ...change }, { ...all, ...change })).toBe(true);
+    }
+    expect(sameSelection(all, { ...all, commitOrder: 'date', useMailmap: false })).toBe(true);
+  });
+});
+
+describe('two selections of the graph', () => {
+  it('are the same only when both ask for the same page', () => {
     const all = selectionOf(SHOW_ALL, SHOWN);
     expect(sameSelection(all, selectionOf(EVERY, SHOWN))).toBe(true);
     expect(sameSelection(all, selectionOf(SHOW_ALL, NO_REMOTES))).toBe(false);

@@ -64,6 +64,14 @@ export interface RepositoryPage {
   readonly workingTree: WorkingTree;
   /** Whether commits exist beyond this page, so the view can offer Load More. */
   readonly hasMore: boolean;
+  /**
+   * One byte per parent entry of {@link RepositoryPage.commits} (1 drawn, 0 not),
+   * under a selection that follows only first parents, and absent otherwise
+   * (E01-M02-S05). The first parent is always drawn; a later one is drawn when
+   * the first-parent view lists it, which `git log --first-parent` alone does not
+   * say.
+   */
+  readonly listedParents?: Uint8Array;
 }
 
 /** Which details to read, and where. */
@@ -75,6 +83,11 @@ export interface DetailsQuery {
    * checks it before anything of it reaches git, because it came from the page.
    */
   readonly target: DetailsTarget;
+  /**
+   * Whether `.mailmap` is applied to the names and addresses read (the
+   * repository's `useMailmap`, E01-M02-S05); absent reads as `false`.
+   */
+  readonly useMailmap?: boolean;
 }
 
 /** Where to find a changed file. */

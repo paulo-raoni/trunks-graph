@@ -1,6 +1,6 @@
 import { endedBy } from '../adapters/git-process';
 import { createGitRepositoryReader } from '../adapters/git-repository-reader';
-import { FailureKind } from '../contracts/index';
+import { commitWalk, FailureKind } from '../contracts/index';
 import type {
   BranchSelection,
   CancelledOpen,
@@ -85,7 +85,13 @@ import type { RepositoryReply, RepositoryRequest } from './repository-protocol';
  * the repository as it now is. Since E04-M01-S14 the same holds of the
  * uncommitted row's line, which the layout keeps a lane for down to HEAD's row:
  * a reading that would draw it to another row, or draw it where the block has
- * none or none where the block has one, is laid out whole too.
+ * none or none where the block has one, is laid out whole too. So is a reading
+ * under a first-parent selection whose `listedParents` bytes for the entries
+ * already laid out are not the ones the block was laid out with
+ * ({@link OpenRepository.laidOutListed}, E01-M02-S05): a reference that moved
+ * between the readings can make a merge's later parent listed in one and not in
+ * the other, and an appended reading would leave the lane the first drew open to
+ * the end of the history.
  *
  * The figures are in
  * `docs/plan/E01-commit-graph/M01-first-graph/S06-open-a-repository.md`.
@@ -130,6 +136,12 @@ interface OpenRepository {
    * reading must begin with to be appended.
    */
   laidOutFrom: Uint8Array;
+  /**
+   * The `listedParents` of that reading, or `undefined` when it carried none
+   * (E01-M02-S05): what a further reading's bytes for the entries already laid out
+   * must equal for it to be appended.
+   */
+  laidOutListed: Uint8Array | undefined;
   /**
    * The state the open that made this one replaced, which a cancel of that open
    * puts back (`cancelOpen`), or `null`. Kept one deep: an open forgets what the
@@ -254,6 +266,7 @@ function assemble(repository: OpenRepository, read: RepositoryPage): Result<Grap
   const rows = layoutReading(repository.layout, repository.block, read);
   const page = addPage(repository.block, rows, read);
   repository.laidOutFrom = read.commits.hashes;
+  repository.laidOutListed = read.listedParents;
   return { ok: true, value: page };
 }
 
@@ -273,6 +286,7 @@ function laidOutNothing(
     block: createRowBlock(),
     layout: createLayoutState(),
     laidOutFrom: new Uint8Array(0),
+    laidOutListed: undefined,
     replaced,
   };
 }
@@ -349,7 +363,14 @@ async function loadMore(count: number): Promise<Result<GraphPage>> {
   if (!read.ok) {
     return read;
   }
-  if (!continuesReading(repository.block, repository.laidOutFrom, read.value)) {
+  if (
+    !continuesReading(
+      repository.block,
+      repository.laidOutFrom,
+      read.value,
+      repository.laidOutListed,
+    )
+  ) {
     startOver(repository);
   }
   return assemble(repository, read.value);
@@ -456,7 +477,12 @@ function details(target: DetailsTarget): Reply<CommitDetails | UncommittedDetail
   return readOpen(
     'No repository is open, so there are no details to read.',
     'Another repository was opened while these details were being read, so this reply was dropped.',
-    (repositoryPath) => reader.readDetails({ repositoryPath, target }),
+    (repositoryPath) =>
+      reader.readDetails({
+        repositoryPath,
+        target,
+        useMailmap: commitWalk(open?.selection).useMailmap,
+      }),
   );
 }
 

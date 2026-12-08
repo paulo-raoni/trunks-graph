@@ -1,9 +1,10 @@
-import { walksTags } from '../contracts/index';
+import { commitWalk, orderOption, walksTags } from '../contracts/index';
 import type { BranchSelection } from '../contracts/index';
 import { isRefName } from '../core/page/index';
 import {
   COMMIT_DETAILS_FORMAT,
   COMMIT_LOG_FORMAT,
+  mailmapped,
   REFERENCE_FORMAT,
   STASH_FORMAT,
 } from '../core/parse/index';
@@ -58,9 +59,14 @@ import {
  * own diagnostics reach the user in the user's own language; every format read
  * here is a machine format that a locale does not move. `.mailmap` is turned
  * off with the command-line option `--no-use-mailmap` rather than by writing to
- * `log.mailmap`, because
- * `PersonTable` says identity is whatever git reported **before** a mailmap is
- * applied, and applying one is a later milestone's decision to take.
+ * `log.mailmap`, in every list. A repository whose selection says `useMailmap`
+ * has `.mailmap` applied by **the format** instead: `%aN`, `%aE`, `%cN` and `%cE`
+ * in place of `%an`, `%ae`, `%cn` and `%ce` (`mailmapped` of
+ * `src/core/parse/commit-log.ts`), because measured by the author of E01-M02-S05
+ * (git 2.56.0, one scratch repository) `--use-mailmap` left `%an` and `%ae` as
+ * written while `%aN` and `%aE` printed the mapped name and address with
+ * `--no-use-mailmap` passed too, so a list differs from the unmapped one in its
+ * `--format=` alone. `PersonTable` says which identity a page holds.
  */
 
 /** Configuration overridden for every invocation, and nothing beyond it. */
@@ -230,6 +236,7 @@ function revisionArgs(
       '--branches',
       ...(walksTags(selection) ? ['--tags'] : []),
       ...(selection.showRemoteBranches ? ['--remotes'] : []),
+      ...(commitWalk(selection).includeCommitsMentionedByReflogs ? ['--reflog'] : []),
       '--ignore-missing',
       'HEAD',
       ...tips,
@@ -287,12 +294,18 @@ export function selectsAnyRevision(selection: BranchSelection = EVERY_BRANCH): b
  * a commit time, git 2.51.0 listed `main two` first for
  * `log refs/heads/main refs/heads/gone`, and the page drew `on gone` as a dot
  * with no line to its parent; with `--date-order` it listed `on gone` first.
- * Git documents `--date-order` as showing no parent before all its children and
- * otherwise keeping commit-time order, which is the order the stash rows are put
- * in by (`interleaveStashes`), so it changes nothing else. `--topo-order` would
- * also keep children first, and regroups the history by line of descent. The
- * measurements, the cost to the first page and the choice against `--topo-order`
- * are in the slice document.
+ * Git documents `--date-order`, `--author-date-order` and `--topo-order` alike as
+ * showing no parent before all its children, which the layout relies on, so the
+ * order is the selection's (`orderOption` of `src/contracts/commit-walk.ts`) and
+ * every one keeps children first. `--date-order` is the default and otherwise
+ * keeps commit-time order, which is the order the stash rows are put in by
+ * (`interleaveStashes`); the measurements, the cost to the first page and the
+ * choice against `--topo-order` are in the slice document of E04-M01-S14, and the
+ * other two orders are in that of E01-M02-S05.
+ *
+ * **`--first-parent`** is passed when the selection only follows first parents,
+ * and the format asks for the names `.mailmap` maps when it uses one (see the
+ * head of this file).
  */
 export function commitLogArgs(
   repositoryPath: string,
@@ -301,18 +314,48 @@ export function commitLogArgs(
   stashBases: readonly string[] = [],
   viaStdin = false,
 ): string[] {
+  const walk = commitWalk(selection);
   return [
     ...baseArgs(repositoryPath),
     'log',
     '-z',
-    `--format=${COMMIT_LOG_FORMAT}`,
+    `--format=${formatFor(COMMIT_LOG_FORMAT, walk.useMailmap)}`,
     '--date=raw',
     '--no-use-mailmap',
-    '--date-order',
+    orderOption(walk.commitOrder),
+    ...(walk.onlyFollowFirstParent ? ['--first-parent'] : []),
     `--max-count=${String(limit)}`,
     ...revisionArgs(selection, stashBases, viaStdin),
     '--',
   ];
+}
+
+/**
+ * List the commits `commitLogArgs` will list under a selection that follows only
+ * first parents, and nothing else: `git rev-list --first-parent` with the very
+ * revisions the log is given and the same standard input, with no count, no
+ * format and no order. `git log --first-parent` prints both parents of a merge
+ * while it never lists the second's history, so the page asks this first which
+ * later parents it will draw (`src/core/parse/listed-parents.ts`).
+ */
+export function listedArgs(
+  repositoryPath: string,
+  selection: BranchSelection,
+  stashBases: readonly string[],
+  viaStdin: boolean,
+): string[] {
+  return [
+    ...baseArgs(repositoryPath),
+    'rev-list',
+    '--first-parent',
+    ...revisionArgs(selection, stashBases, viaStdin),
+    '--',
+  ];
+}
+
+/** `format`, asking for the names and addresses `.mailmap` maps when `useMailmap`. */
+function formatFor(format: string, useMailmap: boolean): string {
+  return useMailmap ? mailmapped(format) : format;
 }
 
 /**
@@ -343,17 +386,18 @@ export function referenceArgs(
  * Read the stash entries, each as the commit a page row is made of: its name,
  * then the fields a log record has, with raw dates and the identities as git
  * recorded them (`--no-use-mailmap`), as the page's log reads them, because a
- * stash is a row of the page beside them (E04-M01-S14). `git stash list` hands
+ * stash is a row of the page beside them (E04-M01-S14); with `useMailmap` the format asks
+ * for the mapped names (see the head of this file). `git stash list` hands
  * every option after `list` to `git log`, which git documents as its
  * `<log-options>`.
  */
-export function stashArgs(repositoryPath: string): string[] {
+export function stashArgs(repositoryPath: string, useMailmap = false): string[] {
   return [
     ...baseArgs(repositoryPath),
     'stash',
     'list',
     '-z',
-    `--format=${STASH_FORMAT}`,
+    `--format=${formatFor(STASH_FORMAT, useMailmap)}`,
     '--date=raw',
     '--no-use-mailmap',
   ];
@@ -435,7 +479,11 @@ const CHANGED_FILE_OPTIONS = ['--raw', '--numstat', '-z', '-M'];
  * `src/contracts/commit-details.ts` has found it a full object name, so it can
  * never be read as an option.
  */
-export function commitDetailsArgs(repositoryPath: string, hash: string): string[] {
+export function commitDetailsArgs(
+  repositoryPath: string,
+  hash: string,
+  useMailmap = false,
+): string[] {
   return [
     ...baseArgs(repositoryPath),
     ...CHANGED_FILE_CONFIGURATION,
@@ -445,7 +493,7 @@ export function commitDetailsArgs(repositoryPath: string, hash: string): string[
     'log.diffMerges=first-parent',
     'log',
     '-1',
-    `--format=${COMMIT_DETAILS_FORMAT}`,
+    `--format=${formatFor(COMMIT_DETAILS_FORMAT, useMailmap)}`,
     '--date=raw',
     '--no-use-mailmap',
     '-m',

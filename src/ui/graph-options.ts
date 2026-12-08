@@ -215,9 +215,14 @@ function wire(root: HTMLElement, button: HTMLButtonElement, panel: HTMLElement):
 /**
  * Build the control: the button, and the panel closed under it, its lists disabled until shown.
  * `extras` are controls that belong to the graph but not to its options record, such as the
- * Show Remote Branches checkbox, which the panel holds after its lists.
+ * Show Remote Branches checkbox, which the panel holds after its lists; `trailing` are the
+ * ones it holds after its own Show Remote HEADs (E01-M02-S05), so that every control placed
+ * before keeps its place in the Tab order.
  */
-export function mountGraphOptions(...extras: readonly HTMLElement[]): GraphOptionsControl {
+export function mountGraphOptions(
+  extras: readonly HTMLElement[],
+  trailing: readonly HTMLElement[] = [],
+): GraphOptionsControl {
   const state: ControlState = {
     options: DEFAULT_GRAPH_OPTIONS,
     listener: () => undefined,
@@ -235,7 +240,7 @@ export function mountGraphOptions(...extras: readonly HTMLElement[]): GraphOptio
   panel.setAttribute('aria-label', BUTTON_LABEL);
   const rows = groupsOf(state).map((option, at) => rowOf(panel, option, at));
   const heads = switchOf(state, 'showRemoteHeads', 'Show Remote HEADs');
-  panel.append(...extras, heads.label);
+  panel.append(...extras, heads.label, ...trailing);
   root.append(button, panel);
   wire(root, button, panel);
   return {

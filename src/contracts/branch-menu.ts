@@ -1,5 +1,7 @@
 import { refCount, refFlagsOf, refKindOf, refNameOf } from './ref-list';
 import { RefFlag, RefKind } from './refs';
+import { commitWalk, DEFAULT_COMMIT_WALK, walkFields } from './commit-walk';
+import type { CommitWalk } from './commit-walk';
 import type { BranchSelection } from './ipc';
 import type { Refs } from './refs';
 import type { ShownReferences } from './shown-references';
@@ -185,10 +187,16 @@ export function showingRemotes(menu: BranchMenu, show: boolean): BranchMenu {
 
 /**
  * What the graph is asked for under `menu`: every branch while Show All is
- * checked, and all four switches of `shown` spelled out.
+ * checked, all four switches of `shown` spelled out, and of `walk` only the
+ * choices that differ from their default, so a selection with the defaults is the
+ * one that was asked for before they existed.
  */
-export function selectionOf(menu: BranchMenu, shown: ShownReferences): BranchSelection {
-  return { branches: menu.showAll ? null : menu.branches, ...shown };
+export function selectionOf(
+  menu: BranchMenu,
+  shown: ShownReferences,
+  walk: CommitWalk = DEFAULT_COMMIT_WALK,
+): BranchSelection {
+  return { branches: menu.showAll ? null : menu.branches, ...shown, ...walkFields(walk) };
 }
 
 /**
@@ -205,12 +213,14 @@ export function menuOf(selection: BranchSelection): BranchMenu {
 
 /**
  * Whether two selections ask for the same page, so that a second request would be
- * wasted: the same branches and the same four switches, an absent one read as
- * `true`.
+ * wasted: the same branches, the same four switches (an absent one read as
+ * `true`) and the same four choices of the walk (an absent one read as its
+ * default).
  */
 export function sameSelection(a: BranchSelection, b: BranchSelection): boolean {
   return (
     JSON.stringify(shownReferences(a)) === JSON.stringify(shownReferences(b)) &&
+    JSON.stringify(commitWalk(a)) === JSON.stringify(commitWalk(b)) &&
     JSON.stringify(a.branches) === JSON.stringify(b.branches)
   );
 }

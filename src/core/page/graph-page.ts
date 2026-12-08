@@ -175,7 +175,7 @@ export function layoutReading(
       openUncommittedLine(state, block.uncommittedHead);
     }
   }
-  return layoutPage(state, read.commits, block.rowCount);
+  return layoutPage(state, read.commits, block.rowCount, read.listedParents);
 }
 
 /**
@@ -185,14 +185,34 @@ export function layoutReading(
  * did. A working tree made clean or dirty, a HEAD moved, or HEAD's commit
  * reached for the first time by this reading all mean the rows above HEAD were
  * laid out for another line, and the reading is laid out whole.
+ *
+ * A first-parent view adds one reason (E01-M02-S05): `laidOutListed`, the bytes
+ * the block was laid out with, must be what `read` says for the entries already
+ * laid out, and the presence of bytes must agree. A reference that moved between
+ * two readings can turn a later parent listed into one not listed, and an appended
+ * reading would leave the lane the first drew open to the end of the history.
  */
 export function continuesReading(
   block: RowBlock,
   laidOutFrom: Uint8Array,
   read: RepositoryPage,
+  laidOutListed?: Uint8Array,
 ): boolean {
   return (
     continuesBlock(block, laidOutFrom, read.commits) &&
-    block.uncommittedHead === uncommittedLineEnd(read)
+    block.uncommittedHead === uncommittedLineEnd(read) &&
+    sameListedPrefix(laidOutListed, read.listedParents)
   );
+}
+
+/**
+ * Whether the bytes `read` carries agree with `laidOut`, the bytes the rows were
+ * laid out with, over every entry laid out: both absent, or both present and
+ * equal for the first `laidOut.length` entries.
+ */
+function sameListedPrefix(laidOut: Uint8Array | undefined, read: Uint8Array | undefined): boolean {
+  if (laidOut === undefined || read === undefined) {
+    return laidOut === read;
+  }
+  return laidOut.every((byte, at) => byte === read[at]);
 }

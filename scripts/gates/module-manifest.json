@@ -46,6 +46,7 @@
       "src/app/window.ts",
       "src/contracts/branch-menu.ts",
       "src/contracts/commit-details.ts",
+      "src/contracts/commit-walk.ts",
       "src/contracts/details-layout.ts",
       "src/contracts/directory-diff.ts",
       "src/contracts/file-action.ts",
@@ -79,6 +80,7 @@
       "src/app/repository-host.ts",
       "src/contracts/column-read.ts",
       "src/contracts/commit-details.ts",
+      "src/contracts/commit-walk.ts",
       "src/contracts/file-diff.ts",
       "src/contracts/layout.ts",
       "src/contracts/refs.ts",
@@ -100,6 +102,7 @@
       "src/core/parse/current-path.ts",
       "src/core/parse/diff-tool.ts",
       "src/core/parse/file-diff.ts",
+      "src/core/parse/listed-parents.ts",
       "src/core/parse/nul-records.ts",
       "src/core/parse/object-names.ts",
       "src/core/parse/raw-date.ts",
@@ -120,6 +123,7 @@
       "src/contracts/bridge.ts",
       "src/contracts/column-read.ts",
       "src/contracts/commit-columns.ts",
+      "src/contracts/commit-walk.ts",
       "src/contracts/date-text.ts",
       "src/contracts/details-layout.ts",
       "src/contracts/diff-rows.ts",
@@ -136,6 +140,7 @@
       "src/contracts/row-moves.ts",
       "src/contracts/shown-references.ts",
       "src/ui/branch-control.ts",
+      "src/ui/commit-walk.ts",
       "src/ui/details-area.ts",
       "src/ui/details-controls.ts",
       "src/ui/details-panel.ts",
@@ -162,7 +167,8 @@
       "src/ui/row-model.ts",
       "src/ui/shell.ts",
       "src/ui/shown-references.ts",
-      "src/ui/status-text.ts"
+      "src/ui/status-text.ts",
+      "src/ui/theme-choice.ts"
     ]
   }
 }

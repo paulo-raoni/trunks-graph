@@ -1,9 +1,17 @@
 import { branchEntries, LOCAL_PREFIX, REMOTE_PREFIX } from './branch-menu';
-import type { BranchSelection } from './ipc';
+import { COMMIT_ORDERS } from './commit-walk';
+import type { BranchSelection, CommitOrder } from './ipc';
 import type { Refs } from './refs';
 
 /** The optional switches of a selection, which a kept record holds only when it was given one. */
-const OPTIONAL_FLAGS = ['showTags', 'showCommitsOnlyReferencedByTags', 'showStashes'] as const;
+const OPTIONAL_FLAGS = [
+  'showTags',
+  'showCommitsOnlyReferencedByTags',
+  'showStashes',
+  'onlyFollowFirstParent',
+  'includeCommitsMentionedByReflogs',
+  'useMailmap',
+] as const;
 
 /**
  * The rules of the branch selection kept per repository: which stored value is a
@@ -36,7 +44,7 @@ function isFullName(name: unknown): boolean {
 
 /**
  * The optional switches `record` holds, each that is present and a boolean, or
- * `null` when one is present and is not a boolean.
+ * `null` when one is present and is not a boolean. An absent one stays absent.
  */
 function keptFlags(record: Partial<Record<string, unknown>>): Partial<BranchSelection> | null {
   const flags: Partial<Record<(typeof OPTIONAL_FLAGS)[number], boolean>> = {};
@@ -54,12 +62,31 @@ function keptFlags(record: Partial<Record<string, unknown>>): Partial<BranchSele
 }
 
 /**
+ * The `commitOrder` `record` holds, as the one field of a selection, or no field
+ * when it holds none, or `null` when it holds one the list does not offer.
+ */
+function keptOrder(
+  record: Partial<Record<string, unknown>>,
+): Pick<BranchSelection, 'commitOrder'> | null {
+  const order = record['commitOrder'];
+  if (order === undefined) {
+    return {};
+  }
+  return COMMIT_ORDERS.includes(order as CommitOrder)
+    ? { commitOrder: order as CommitOrder }
+    : null;
+}
+
+/**
  * The selection `value` holds, or `null` when it is not one this application
  * wrote: anything but an object whose `showRemoteBranches` is a boolean, whose
- * `branches` is `null` or a list of distinct full reference names, and whose
- * `showTags`, `showCommitsOnlyReferencedByTags` and `showStashes`, each that is
- * present, are booleans. The answer is a new object holding those fields alone; a
- * switch that is absent stays absent, which reads as `true`.
+ * `branches` is `null` or a list of distinct full reference names, whose
+ * `showTags`, `showCommitsOnlyReferencedByTags`, `showStashes`,
+ * `onlyFollowFirstParent`, `includeCommitsMentionedByReflogs` and `useMailmap`, each
+ * that is present, are booleans, and whose `commitOrder`, when present, is one of
+ * `COMMIT_ORDERS`. The answer is a new object holding those fields alone; a field
+ * that is absent stays absent, which reads as its default (`commitWalk` of
+ * `./commit-walk.ts`).
  *
  * It is how a record read from the disk is checked, and how a selection that
  * arrived from the page is checked before it is written: neither is trusted. A
@@ -69,11 +96,12 @@ export function keptSelection(value: unknown): BranchSelection | null {
   const record = (value ?? {}) as Partial<Record<string, unknown>>;
   const { branches, showRemoteBranches } = record;
   const flags = keptFlags(record);
-  if (typeof showRemoteBranches !== 'boolean' || flags === null) {
+  const order = keptOrder(record);
+  if (typeof showRemoteBranches !== 'boolean' || flags === null || order === null) {
     return null;
   }
   if (branches === null) {
-    return { branches, showRemoteBranches, ...flags };
+    return { branches, showRemoteBranches, ...flags, ...order };
   }
   if (
     !Array.isArray(branches) ||
@@ -82,7 +110,7 @@ export function keptSelection(value: unknown): BranchSelection | null {
   ) {
     return null;
   }
-  return { branches: branches as string[], showRemoteBranches, ...flags };
+  return { branches: branches as string[], showRemoteBranches, ...flags, ...order };
 }
 
 /**
