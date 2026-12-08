@@ -1,34 +1,55 @@
-import { FailureKind, HASH_BYTE_LENGTH, shownReferences, UNKNOWN_INDEX } from '../contracts/index';
+import {
+  commitWalk,
+  FailureKind,
+  HASH_BYTE_LENGTH,
+  shownReferences,
+  UNKNOWN_INDEX,
+} from '../contracts/index';
 import type { CommitColumns, Result } from '../contracts/index';
 import {
   addStashReferences,
   buildRefs,
   buildWorkingTree,
   createCommitLogParser,
+  createListedParser,
+  createParentMarks,
   createReferenceList,
   createReferenceParser,
   createStashListParser,
   createStatusParser,
   finishCommitLog,
+  finishListed,
   finishReferences,
   finishStashList,
   finishStatus,
   interleaveStashes,
+  listedBytes,
   markDetachedFrom,
+  markParents,
   pushCommitLog,
+  pushListed,
   pushReferences,
   pushStashList,
   pushStatus,
   resolveCommitRows,
   stashBaseNames,
+  stashPlacement,
 } from '../core/parse/index';
-import type { ReferenceList, StashList, StatusFacts } from '../core/parse/index';
+import type {
+  CommitSink,
+  ParentMarks,
+  ReferenceList,
+  StashList,
+  StatusFacts,
+} from '../core/parse/index';
 import { shownWorkingTree } from '../core/page/index';
 import { appendCommit, buildCommitColumns, createCommitStoreBuilder } from '../core/store/index';
+import type { CommitStoreBuilder } from '../core/store/index';
 import type { PageRequest, RepositoryPage } from '../ports/index';
 
 import {
   commitLogArgs,
+  listedArgs,
   referenceArgs,
   repositoryProbeArgs,
   revisionInput,
@@ -39,7 +60,8 @@ import {
 import { runGit } from './git-process';
 
 /**
- * One page of a repository: five git invocations, four parsers, one store.
+ * One page of a repository: five git invocations (six under a selection that follows
+ * only first parents), four parsers (five), one store.
  *
  * This module holds no rule about what the output means
  * (`docs/ADR-0002-architecture-and-performance.md` decision 1). It obtains
@@ -55,6 +77,13 @@ import { runGit } from './git-process';
  * read them itself, so the references keep their order. The invocations are the
  * same five.
  *
+ * **Under a selection that follows only first parents there is a sixth, read
+ * before the log** (E01-M02-S05): `git rev-list --first-parent` with the log's
+ * revisions lists the commits the log will list, and each parent entry of the page
+ * is marked drawn or not by it (`src/core/parse/listed-parents.ts`), because
+ * `git log --first-parent` names both parents of a merge and never lists the
+ * second's history. The marks ride with the page as `listedParents`.
+ *
  * It does not lay out lanes and it does not build a `GraphPage`. Layout is S04's
  * and assembly is S06's.
  */
@@ -66,6 +95,70 @@ const INTERNAL_COMMITS_PER_STASH = 2;
 interface PagedCommits {
   readonly columns: CommitColumns;
   readonly hasMore: boolean;
+  /** One byte per parent entry of `columns`, under a first-parent selection only. */
+  readonly listedParents?: Uint8Array;
+}
+
+/** What a page is filled with: the store being built, the marks of a first-parent view, and the rows counted. */
+interface PageFill {
+  readonly builder: CommitStoreBuilder;
+  readonly marks: ParentMarks | undefined;
+  seen: number;
+}
+
+/**
+ * The sink the page's rows go to: every row is counted, and the first `pageSize`
+ * are appended to the store and marked in the same step, so the bytes of a
+ * first-parent view stay aligned with the stored parent entries.
+ */
+function fillSink(fill: PageFill, pageSize: number): CommitSink {
+  return (commit) => {
+    fill.seen += 1;
+    if (fill.seen <= pageSize) {
+      appendCommit(fill.builder, commit);
+      if (fill.marks !== undefined) {
+        markParents(fill.marks, commit);
+      }
+    }
+  };
+}
+
+/** The commits `fill` holds, with more when a row past `pageSize` was counted. */
+function pagedCommits(fill: PageFill, pageSize: number): PagedCommits {
+  return {
+    columns: buildCommitColumns(fill.builder),
+    hasMore: fill.seen > pageSize,
+    ...(fill.marks === undefined ? {} : { listedParents: listedBytes(fill.marks) }),
+  };
+}
+
+/**
+ * The marks of a first-parent view: the commits `git rev-list --first-parent`
+ * lists for the revisions the log of `request` is given, read before the log, or
+ * `undefined` when the selection follows every parent. A failure is the page's.
+ */
+async function readParentMarks(
+  executable: string,
+  request: PageRequest,
+  tips: readonly string[],
+): Promise<Result<ParentMarks | undefined>> {
+  const { selection } = request;
+  if (selection === undefined || !commitWalk(selection).onlyFollowFirstParent) {
+    return { ok: true, value: undefined };
+  }
+  const parser = createListedParser();
+  const outcome = await runGit({
+    executable,
+    args: listedArgs(request.repositoryPath, selection, tips, true),
+    input: revisionInput(selection, tips),
+    onOutput: (chunk) => {
+      pushListed(parser, chunk);
+    },
+  });
+  if (!outcome.ok) {
+    return outcome;
+  }
+  return { ok: true, value: createParentMarks(finishListed(parser)) };
 }
 
 /**
@@ -90,7 +183,8 @@ interface PagedCommits {
  * The rows counted are the log's commits with the stash rows put in among them
  * (`interleaveStashes`), so a page of a repository with stashes holds as many
  * rows as one without: the stash rows take the places of commits, which the next
- * page reads.
+ * page reads. Each row appended to the store is marked in the same step, so the
+ * bytes of a first-parent view stay aligned with the stored parent entries.
  */
 async function readCommits(
   executable: string,
@@ -98,19 +192,20 @@ async function readCommits(
   stashes: StashList,
 ): Promise<Result<PagedCommits>> {
   const builder = createCommitStoreBuilder(request.pageSize);
-  let seen = 0;
   if (!selectsAnyRevision(request.selection)) {
     return { ok: true, value: { columns: buildCommitColumns(builder), hasMore: false } };
   }
   const everyBranch = (request.selection?.branches ?? null) === null;
-  const rows = interleaveStashes(stashes, everyBranch, (commit) => {
-    seen += 1;
-    if (seen <= request.pageSize) {
-      appendCommit(builder, commit);
-    }
-  });
-  const parser = createCommitLogParser(rows);
   const tips = everyBranch ? stashBaseNames(stashes) : [];
+  const marks = await readParentMarks(executable, request, tips);
+  if (!marks.ok) {
+    return marks;
+  }
+  const fill: PageFill = { builder, marks: marks.value, seen: 0 };
+  const placement = stashPlacement(everyBranch, commitWalk(request.selection).commitOrder);
+  const parser = createCommitLogParser(
+    interleaveStashes(stashes, placement, fillSink(fill, request.pageSize)),
+  );
   const outcome = await runGit({
     executable,
     args: commitLogArgs(
@@ -129,18 +224,19 @@ async function readCommits(
     return outcome;
   }
   finishCommitLog(parser);
-  return {
-    ok: true,
-    value: { columns: buildCommitColumns(builder), hasMore: seen > request.pageSize },
-  };
+  return { ok: true, value: pagedCommits(fill, request.pageSize) };
 }
 
 /** Read the stash entries, each into the commit of a stash row. */
-async function readStashes(executable: string, repositoryPath: string): Promise<Result<StashList>> {
+async function readStashes(
+  executable: string,
+  repositoryPath: string,
+  useMailmap: boolean,
+): Promise<Result<StashList>> {
   const parser = createStashListParser();
   const outcome = await runGit({
     executable,
-    args: stashArgs(repositoryPath),
+    args: stashArgs(repositoryPath, useMailmap),
     onOutput: (chunk) => {
       pushStashList(parser, chunk);
     },
@@ -162,7 +258,7 @@ async function readShownStashes(
 ): Promise<Result<StashList>> {
   const shown = request.selection === undefined || shownReferences(request.selection).showStashes;
   return shown
-    ? readStashes(executable, request.repositoryPath)
+    ? readStashes(executable, request.repositoryPath, commitWalk(request.selection).useMailmap)
     : { ok: true, value: finishStashList(createStashListParser()) };
 }
 
@@ -251,6 +347,7 @@ function assemble(
     refs: buildRefs(list, rows),
     workingTree: shownWorkingTree(buildWorkingTree(facts, headRow), request.selection),
     hasMore: commits.hasMore,
+    ...(commits.listedParents === undefined ? {} : { listedParents: commits.listedParents }),
   };
 }
 

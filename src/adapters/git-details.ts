@@ -58,13 +58,17 @@ import { runGit } from './git-process';
 const NOT_A_TARGET =
   'The details asked for name neither a commit by its full object name nor the uncommitted changes.';
 
-/** One commit's details, from one `git log`, a stash's untracked files after its own. */
+/**
+ * One commit's details, from one `git log`, a stash's untracked files after its
+ * own, with `.mailmap` applied to the names when `useMailmap`.
+ */
 async function readCommit(
   executable: string,
   repositoryPath: string,
   hash: string,
+  useMailmap: boolean,
 ): Promise<Result<CommitDetails>> {
-  const read = await readOneCommit(executable, repositoryPath, hash);
+  const read = await readOneCommit(executable, repositoryPath, hash, useMailmap);
   const third = read.ok ? thirdParentOf(read.value) : null;
   if (!read.ok || third === null) {
     return read;
@@ -76,7 +80,7 @@ async function readCommit(
   if (!isStashCommit(hash, stashes.value)) {
     return read;
   }
-  const untracked = await readOneCommit(executable, repositoryPath, third);
+  const untracked = await readOneCommit(executable, repositoryPath, third, useMailmap);
   if (!untracked.ok) {
     return untracked;
   }
@@ -104,11 +108,12 @@ async function readOneCommit(
   executable: string,
   repositoryPath: string,
   hash: string,
+  useMailmap: boolean,
 ): Promise<Result<CommitDetails>> {
   const parser = createCommitDetailsParser();
   const outcome = await runGit({
     executable,
-    args: commitDetailsArgs(repositoryPath, hash),
+    args: commitDetailsArgs(repositoryPath, hash, useMailmap),
     onOutput: (chunk) => {
       pushCommitDetails(parser, chunk);
     },
@@ -160,7 +165,7 @@ export async function readGitDetails(
     return { ok: false, kind: FailureKind.BadRequest, message: NOT_A_TARGET };
   }
   if (target.kind === 'commit') {
-    return readCommit(executable, query.repositoryPath, target.hash);
+    return readCommit(executable, query.repositoryPath, target.hash, query.useMailmap === true);
   }
   return readUncommitted(executable, query.repositoryPath);
 }
