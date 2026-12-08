@@ -235,9 +235,15 @@ async function scanned(page: Page): Promise<{ stash: number[]; tag: number[] }> 
   return hits;
 }
 
-/** Scroll to `offset` and wait until no label of `selector` is on screen there. */
+/**
+ * Scroll to `offset`, wait until the row drawn there is the one at that offset, and
+ * then until no label of `selector` is on screen. A scroll is drawn a frame later, so
+ * a count taken at once could be of the screen the scroll left, which holds no label.
+ */
 async function goneAt(page: Page, offset: number | undefined, selector: string): Promise<void> {
-  await scrollTo(page, offset ?? 0);
+  const at = offset ?? 0;
+  await scrollTo(page, at);
+  await expect(page.locator(`${ROWS}[style*="translateY(${String(at)}px)"]`)).toBeVisible();
   await expect(page.locator(selector)).toHaveCount(0);
 }
 
