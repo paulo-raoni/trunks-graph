@@ -309,12 +309,13 @@ test('at the window minimum the open panel lies inside the window and Use Mailma
     await (await control(page, 'Include Commits Mentioned by Reflogs')).focus();
     await expect.poll(inside).toBe(true);
     await page.keyboard.press('Tab');
-    const mailmap = await control(page, 'Use Mailmap');
-    await expect(mailmap).toBeFocused();
-    const [shown, whole] = [await mailmap.boundingBox(), await panel.boundingBox()];
-    expect(
-      shown && whole && shown.y >= whole.y && shown.y + shown.height <= whole.y + whole.height,
-    ).toBe(true);
+    await expect(await control(page, 'Use Mailmap')).toBeFocused();
+    // Inside the panel's client area: its scrollbars and border are not visible room.
+    const visible = await page.evaluate<boolean>(`(() => {
+      const p = document.querySelector('.graph-options__panel'), q = p.getBoundingClientRect(), c = document.activeElement.getBoundingClientRect();
+      return c.top >= q.top + p.clientTop && c.bottom <= q.top + p.clientTop + p.clientHeight && p.scrollWidth <= p.clientWidth;
+    })()`);
+    expect(visible).toBe(true);
   });
 });
 
