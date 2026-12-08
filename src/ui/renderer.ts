@@ -1,6 +1,8 @@
 import {
   branchEntries,
   BRIDGE_GLOBAL_NAME,
+  commitWalk,
+  DEFAULT_COMMIT_WALK,
   menuOf,
   pressShowAll,
   sameSelection,
@@ -9,12 +11,12 @@ import {
   shownReferences,
   showingRemotes,
   survivingSelection,
-  ThemeChoice,
   toggleBranch,
 } from '../contracts/index';
 import type {
   BranchEntry,
   BranchMenu,
+  CommitWalk,
   GraphPage,
   Refs,
   Result,
@@ -29,6 +31,7 @@ import { afterFirstFrame, connectOpenings, startupPath } from './opening';
 import { report, run, keeping } from './reporting';
 import { mountShell, OPEN_LABEL, REFRESH_LABEL } from './shell';
 import type { Shell } from './shell';
+import { chooseTheme, showStoredTheme } from './theme-choice';
 
 /**
  * The renderer's entry point: assert the window was built correctly, mount the
@@ -144,6 +147,8 @@ interface Session {
   entries: readonly BranchEntry[];
   /** What Show Remote Branches and the three boxes after it have checked. */
   shown: ShownReferences;
+  /** What the Commit Order list and the three boxes after it have chosen. */
+  walk: CommitWalk;
   /** Run an open, with its notice (`Open` of `./opening.ts`). */
   readonly opening: ReturnType<typeof connectOpenings>;
 }
@@ -268,10 +273,12 @@ async function open(
       view.setRepository(path, opened.value.detailsLayout);
       session.menu = menuOf(shown);
       session.shown = shownReferences(shown);
+      session.walk = commitWalk(shown);
       // Indeterminate until here, because nothing had said what this repository keeps.
       shell.branches.remotes.indeterminate = false;
       shell.branches.remotes.checked = session.shown.showRemoteBranches;
       shell.references.show(session.shown);
+      shell.commitWalk.show(session.walk);
     }
     receive(shell, view, session, reply, true);
   });
@@ -279,7 +286,9 @@ async function open(
 
 /**
  * Show what the Branches control now has checked at once, and ask for its page
- * when that is a different page from the one asked for before. The page is drawn
+ * when that is a different page from the one asked for before. The walk (the order,
+ * first parent, reflog commits, `.mailmap`) rides in every selection, so a press of
+ * the Branches control or of a box of another kind keeps it. The page is drawn
  * from its first row: it is a first page laid out from nothing, and the offset
  * the table had belongs to rows it may not hold.
  */
@@ -289,11 +298,13 @@ function choose(
   session: Session,
   menu: BranchMenu,
   shown = session.shown,
+  walk = session.walk,
 ): void {
-  const before = selectionOf(session.menu, session.shown);
-  const selection = selectionOf(menu, shown);
+  const before = selectionOf(session.menu, session.shown, session.walk);
+  const selection = selectionOf(menu, shown, walk);
   session.menu = menu;
   session.shown = shown;
+  session.walk = walk;
   showBranches(shell, session);
   if (sameSelection(before, selection)) {
     return;
@@ -305,36 +316,6 @@ function choose(
       receive(shell, view, session, reply, true);
     })(),
   );
-}
-
-/**
- * Apply the colour scheme the control now shows, then tell the main process.
- *
- * The page changes first and at once, in the task of the `change` event, so the
- * whole window is in the new scheme in the next frame whatever the bridge takes.
- * The main process then moves what the page cannot — the frame, the menu bar
- * and the preference the page sees — and keeps the choice for the next start
- * (`src/app/theme.ts`). Its reply carries the choice back and is not shown: by
- * the time it arrives a person may have chosen again, and the control already
- * says what they chose last.
- */
-function chooseTheme(shell: Shell): void {
-  const choice = Object.values(ThemeChoice).find((each) => each === shell.theme.value);
-  if (choice === undefined) {
-    return;
-  }
-  shell.showTheme(choice);
-  keeping(shell, window.gitGraphical.chooseTheme({ choice }));
-}
-
-/** Show the colour scheme the main process applied before this window existed. */
-async function showStoredTheme(shell: Shell): Promise<void> {
-  const reply = await window.gitGraphical.themeChoice();
-  if (!reply.ok) {
-    report(shell, reply);
-    return;
-  }
-  shell.showTheme(reply.value.choice);
 }
 
 /**
@@ -355,6 +336,9 @@ function connectBranches(shell: Shell, view: GraphTableView, session: Session): 
   });
   shell.references.onChange((change) => {
     choose(shell, view, session, session.menu, { ...session.shown, ...change });
+  });
+  shell.commitWalk.onChange((change) => {
+    choose(shell, view, session, session.menu, session.shown, { ...session.walk, ...change });
   });
 }
 
@@ -477,6 +461,7 @@ function start(): void {
     menu: SHOW_ALL,
     entries: [],
     shown: shownReferences({ branches: null, showRemoteBranches: true }),
+    walk: DEFAULT_COMMIT_WALK,
     opening: connectOpenings(shell, keeping.bind(null, shell)),
   };
   connect(shell, view, session);

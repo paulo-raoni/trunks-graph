@@ -3,6 +3,8 @@ import type { Failure, UnkeptChoice } from '../contracts/index';
 
 import { mountBranchControl } from './branch-control';
 import type { BranchControl } from './branch-control';
+import { mountCommitWalk } from './commit-walk';
+import type { CommitWalkControl } from './commit-walk';
 import { mountGraphOptions } from './graph-options';
 import type { GraphOptionsControl } from './graph-options';
 import { mountOpeningNotice } from './opening';
@@ -74,6 +76,8 @@ export interface Shell extends OpeningShell {
   readonly branches: BranchControl;
   /** The per-repository checkboxes of the Graph Options panel: tags, tag-only commits, stashes. */
   readonly references: ShownReferencesControl;
+  /** The list and the checkboxes that say how the log is walked, which the panel holds last. */
+  readonly commitWalk: CommitWalkControl;
   /** The Graph Options button and its panel (E01-M02-S01). */
   readonly graphOptions: GraphOptionsControl;
   /**
@@ -221,13 +225,19 @@ function failureView(): { failure: HTMLElement; headline: HTMLElement; message: 
   return { failure, headline, message };
 }
 
-/** The Graph Options panel, with the checkboxes that sit in it after its lists. */
+/** The Graph Options panel, with the checkboxes that sit in it after its lists and the controls after Show Remote HEADs. */
 function mountPanel(branches: BranchControl): {
-  graph: GraphOptionsControl;
+  graphOptions: GraphOptionsControl;
   references: ShownReferencesControl;
+  commitWalk: CommitWalkControl;
 } {
   const references = mountShownReferences();
-  return { graph: mountGraphOptions(branches.remotesLabel, ...references.labels), references };
+  const commitWalk = mountCommitWalk();
+  const graph = mountGraphOptions(
+    [branches.remotesLabel, ...references.labels],
+    commitWalk.elements,
+  );
+  return { graphOptions: graph, references, commitWalk };
 }
 
 /**
@@ -261,9 +271,9 @@ export function mountShell(root: HTMLElement): Shell {
   const refresh = control('bar__button bar__refresh', REFRESH_LABEL);
   refresh.disabled = true;
   const branches = mountBranchControl();
-  const { graph, references } = mountPanel(branches);
+  const panel = mountPanel(branches);
   const theme = themeControl();
-  const owners = [...branches.parts, graph.root];
+  const owners = [...branches.parts, panel.graphOptions.root];
   bar.append(path, open, refresh, ...owners, theme.label, theme.select);
 
   const notices = element('div', 'notices');
@@ -284,8 +294,7 @@ export function mountShell(root: HTMLElement): Shell {
     open,
     refresh,
     branches,
-    references,
-    graphOptions: graph,
+    ...panel,
     theme: theme.select,
     showTheme: (choice: ThemeChoice): void => {
       document.documentElement.dataset['theme'] = choice;
