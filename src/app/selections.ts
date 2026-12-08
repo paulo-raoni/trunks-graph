@@ -22,7 +22,7 @@ import { sayUnkept } from './window';
  * of the path the repository was opened by, so that two instances writing two
  * repositories never write the same file, whatever the paths' characters or
  * length. Two instances writing one repository: the last write wins. The file
- * holds the selection as JSON, its two fields and nothing else.
+ * holds the selection as JSON: its branches, whether remote branches are shown, and each of the three further switches it was given.
  *
  * **A write never leaves a half-written record.** It writes a file of its own
  * beside the record, named by this process's id so that two instances never share

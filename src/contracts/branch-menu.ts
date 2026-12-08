@@ -2,6 +2,8 @@ import { refCount, refFlagsOf, refKindOf, refNameOf } from './ref-list';
 import { RefFlag, RefKind } from './refs';
 import type { BranchSelection } from './ipc';
 import type { Refs } from './refs';
+import type { ShownReferences } from './shown-references';
+import { shownReferences } from './shown-references';
 
 /**
  * The rules of the bar's Branches dropdown: which entries it lists and in what
@@ -181,9 +183,12 @@ export function showingRemotes(menu: BranchMenu, show: boolean): BranchMenu {
     : { showAll: menu.showAll, branches, pressedFromEvery: false };
 }
 
-/** What the graph is asked for under `menu`: every branch while Show All is checked. */
-export function selectionOf(menu: BranchMenu, showRemoteBranches: boolean): BranchSelection {
-  return { branches: menu.showAll ? null : menu.branches, showRemoteBranches };
+/**
+ * What the graph is asked for under `menu`: every branch while Show All is
+ * checked, and all four switches of `shown` spelled out.
+ */
+export function selectionOf(menu: BranchMenu, shown: ShownReferences): BranchSelection {
+  return { branches: menu.showAll ? null : menu.branches, ...shown };
 }
 
 /**
@@ -198,10 +203,14 @@ export function menuOf(selection: BranchSelection): BranchMenu {
     : { showAll: false, branches: selection.branches, pressedFromEvery: false };
 }
 
-/** Whether two selections ask for the same page, so that a second request would be wasted. */
+/**
+ * Whether two selections ask for the same page, so that a second request would be
+ * wasted: the same branches and the same four switches, an absent one read as
+ * `true`.
+ */
 export function sameSelection(a: BranchSelection, b: BranchSelection): boolean {
   return (
-    a.showRemoteBranches === b.showRemoteBranches &&
+    JSON.stringify(shownReferences(a)) === JSON.stringify(shownReferences(b)) &&
     JSON.stringify(a.branches) === JSON.stringify(b.branches)
   );
 }

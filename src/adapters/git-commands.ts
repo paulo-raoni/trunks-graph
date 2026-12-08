@@ -1,3 +1,4 @@
+import { walksTags } from '../contracts/index';
 import type { BranchSelection } from '../contracts/index';
 import { isRefName } from '../core/page/index';
 import {
@@ -225,9 +226,14 @@ function revisionArgs(
     if (viaStdin) {
       tips = stashBases.length > 0 ? ['--stdin'] : [];
     }
-    return selection.showRemoteBranches
-      ? ['--branches', '--tags', '--remotes', '--ignore-missing', 'HEAD', ...tips]
-      : ['--branches', '--tags', '--ignore-missing', 'HEAD', ...tips];
+    return [
+      '--branches',
+      ...(walksTags(selection) ? ['--tags'] : []),
+      ...(selection.showRemoteBranches ? ['--remotes'] : []),
+      '--ignore-missing',
+      'HEAD',
+      ...tips,
+    ];
   }
   return viaStdin
     ? ['--ignore-missing', '--stdin']
@@ -311,21 +317,25 @@ export function commitLogArgs(
 
 /**
  * Read every reference that decorates a commit: the local branches, the
- * remote-tracking ones while they are shown, and the tags.
+ * remote-tracking ones while they are shown, and the tags while they are shown.
  *
  * It reads them whatever branches are selected, so a reference that is not
  * selected still labels a commit a selected branch reaches; a reference whose
  * commit is not on the page points at `UNKNOWN_INDEX`, as every reference past a
  * page always has.
  */
-export function referenceArgs(repositoryPath: string, showRemoteBranches = true): string[] {
+export function referenceArgs(
+  repositoryPath: string,
+  showRemoteBranches = true,
+  showTags = true,
+): string[] {
   return [
     ...baseArgs(repositoryPath),
     'for-each-ref',
     `--format=${REFERENCE_FORMAT}`,
     'refs/heads',
     ...(showRemoteBranches ? ['refs/remotes'] : []),
-    'refs/tags',
+    ...(showTags ? ['refs/tags'] : []),
   ];
 }
 

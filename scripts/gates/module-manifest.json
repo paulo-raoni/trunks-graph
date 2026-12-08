@@ -83,6 +83,7 @@
       "src/contracts/layout.ts",
       "src/contracts/refs.ts",
       "src/contracts/result.ts",
+      "src/contracts/shown-references.ts",
       "src/core/layout/lane-layout.ts",
       "src/core/layout/open-lanes.ts",
       "src/core/layout/segment-buffer.ts",
@@ -133,6 +134,7 @@
       "src/contracts/refs.ts",
       "src/contracts/result.ts",
       "src/contracts/row-moves.ts",
+      "src/contracts/shown-references.ts",
       "src/ui/branch-control.ts",
       "src/ui/details-area.ts",
       "src/ui/details-controls.ts",
@@ -155,9 +157,11 @@
       "src/ui/pixel-ratio.ts",
       "src/ui/ref-icons.ts",
       "src/ui/renderer.ts",
+      "src/ui/reporting.ts",
       "src/ui/row-element.ts",
       "src/ui/row-model.ts",
       "src/ui/shell.ts",
+      "src/ui/shown-references.ts",
       "src/ui/status-text.ts"
     ]
   }

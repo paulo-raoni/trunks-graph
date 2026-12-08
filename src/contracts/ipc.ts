@@ -110,6 +110,12 @@ export type StartupRepositoryResponse = Result<StartupRepository>;
  *   no commit either; it is not a second spelling of every branch.
  * - `showRemoteBranches: false` reads no remote-tracking branch and labels no
  *   commit with one, whatever `branches` names; local branches and tags stay.
+ * - `showTags: false` reads no tag, so no label is a tag's and a commit only a tag
+ *   reaches is not read; `showCommitsOnlyReferencedByTags: false` leaves out such
+ *   a commit and keeps the tags other branches reach; `showStashes: false` reads
+ *   no stash, so there is no stash row, no stash label and no commit only a stash
+ *   reaches. Each of the three that is absent reads as `true`
+ *   (`shownReferences` of `./shown-references.ts`).
  *
  * Every reference that is read still labels the commits it points at, so a
  * branch that is not selected keeps its label on a commit a selected one reaches.
@@ -119,6 +125,12 @@ export interface BranchSelection {
   readonly branches: readonly string[] | null;
   /** Whether remote-tracking branches are read and labelled. */
   readonly showRemoteBranches: boolean;
+  /** Whether tags are read and labelled; absent reads as `true`. */
+  readonly showTags?: boolean;
+  /** Whether a commit only a tag reaches is read; absent reads as `true`. */
+  readonly showCommitsOnlyReferencedByTags?: boolean;
+  /** Whether stashes are read and shown as rows; absent reads as `true`. */
+  readonly showStashes?: boolean;
 }
 
 /**

@@ -7,6 +7,8 @@ import { mountGraphOptions } from './graph-options';
 import type { GraphOptionsControl } from './graph-options';
 import { mountOpeningNotice } from './opening';
 import type { OpeningShell } from './opening';
+import { mountShownReferences } from './shown-references';
+import type { ShownReferencesControl } from './shown-references';
 import { failureHeadline, repositoryLabel } from './status-text';
 
 /**
@@ -70,6 +72,8 @@ export interface Shell extends OpeningShell {
   readonly refresh: HTMLButtonElement;
   /** The Branches dropdown, and the Show Remote Branches checkbox, which the panel holds. */
   readonly branches: BranchControl;
+  /** The per-repository checkboxes of the Graph Options panel: tags, tag-only commits, stashes. */
+  readonly references: ShownReferencesControl;
   /** The Graph Options button and its panel (E01-M02-S01). */
   readonly graphOptions: GraphOptionsControl;
   /**
@@ -217,6 +221,15 @@ function failureView(): { failure: HTMLElement; headline: HTMLElement; message: 
   return { failure, headline, message };
 }
 
+/** The Graph Options panel, with the checkboxes that sit in it after its lists. */
+function mountPanel(branches: BranchControl): {
+  graph: GraphOptionsControl;
+  references: ShownReferencesControl;
+} {
+  const references = mountShownReferences();
+  return { graph: mountGraphOptions(branches.remotesLabel, ...references.labels), references };
+}
+
 /**
  * Build the shell into `root` and answer the handles the wiring needs.
  *
@@ -248,7 +261,7 @@ export function mountShell(root: HTMLElement): Shell {
   const refresh = control('bar__button bar__refresh', REFRESH_LABEL);
   refresh.disabled = true;
   const branches = mountBranchControl();
-  const graph = mountGraphOptions(branches.remotesLabel);
+  const { graph, references } = mountPanel(branches);
   const theme = themeControl();
   const owners = [...branches.parts, graph.root];
   bar.append(path, open, refresh, ...owners, theme.label, theme.select);
@@ -271,6 +284,7 @@ export function mountShell(root: HTMLElement): Shell {
     open,
     refresh,
     branches,
+    references,
     graphOptions: graph,
     theme: theme.select,
     showTheme: (choice: ThemeChoice): void => {

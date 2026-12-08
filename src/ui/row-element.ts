@@ -28,7 +28,7 @@ const LABEL_CLASS: Readonly<Record<RefKind, string>> = {
   [RefKind.LocalHead]: 'ref ref--head',
   [RefKind.RemoteBranch]: 'ref ref--remote',
   [RefKind.Tag]: 'ref ref--tag',
-  [RefKind.RemoteSymbolicHead]: 'ref',
+  [RefKind.RemoteSymbolicHead]: 'ref ref--remote-head',
   [RefKind.Stash]: 'ref ref--stash',
 };
 

@@ -94,7 +94,7 @@ function fixtureCommits(count: number, hasMore: boolean): CommitColumns {
   };
 }
 
-/** Four references, one of them a kind the description column must not show. */
+/** Four references, one of them a remote's symbolic HEAD, which gets a label of its own. */
 function fixtureRefs(): Refs {
   const { LocalHead, RemoteBranch, Tag, RemoteSymbolicHead } = RefKind;
   const names = ['main', 'origin/main', 'v1.4.0', 'origin/HEAD'];
@@ -323,10 +323,11 @@ test('the uncommitted row sits above every commit and counts its own files', () 
   expect(rowViewAt(clean, 0, ...AS_DEFAULT).hash).toBe('00070e15');
 });
 
-test('labels sit on their own commit, in kind order, and only the three kinds', () => {
+test('labels sit on their own commit, in kind order, the remote HEAD included', () => {
   const page = fixturePage(24, false, true);
   expect(rowViewAt(page, 0, ...AS_DEFAULT).labels).toEqual([
     { kind: RefKind.LocalHead, name: 'main', checkedOut: true, remotes: ['origin'] },
+    { kind: RefKind.RemoteSymbolicHead, name: 'origin/HEAD', checkedOut: false, remotes: [] },
   ]);
   expect(rowViewAt(page, 2, ...AS_DEFAULT).labels).toMatchObject([
     { kind: RefKind.Tag, name: 'v1.4.0' },

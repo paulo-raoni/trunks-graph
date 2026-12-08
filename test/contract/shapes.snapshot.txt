@@ -36,7 +36,10 @@ interface BranchMenu {
 
 interface BranchSelection {
     readonly branches: readonly string[] | null
+    readonly showCommitsOnlyReferencedByTags?: boolean
     readonly showRemoteBranches: boolean
+    readonly showStashes?: boolean
+    readonly showTags?: boolean
 }
 
 value CHAIN_SEPARATOR: " / "
@@ -307,6 +310,7 @@ interface GraphOptions {
     readonly branchLabels: "combined" | "separate"
     readonly dateFormat: "date-time" | "date" | "iso-date-time" | "iso-date" | "relative"
     readonly dateType: "author" | "commit"
+    readonly showRemoteHeads: boolean
 }
 
 type GraphOptionsResponse = import("./result").Failure | import("./result").Success<import("./graph-options").GraphOptions>
@@ -414,6 +418,13 @@ type RowMove = "up" | "down" | "child" | "parent" | "other-child" | "other-paren
 value SHOW_ALL: BranchMenu
 
 value SHOW_ALL_LABEL: "Show All"
+
+interface ShownReferences {
+    readonly showCommitsOnlyReferencedByTags: boolean
+    readonly showRemoteBranches: boolean
+    readonly showStashes: boolean
+    readonly showTags: boolean
+}
 
 interface StartupRepository {
     readonly path: string | null
@@ -551,9 +562,11 @@ value sameEntries: (a: readonly BranchEntry[], b: readonly BranchEntry[]) => boo
 
 value sameSelection: (a: BranchSelection, b: BranchSelection) => boolean
 
-value selectionOf: (menu: BranchMenu, showRemoteBranches: boolean) => BranchSelection
+value selectionOf: (menu: BranchMenu, shown: ShownReferences) => BranchSelection
 
 value showingRemotes: (menu: BranchMenu, show: boolean) => BranchMenu
+
+value shownReferences: (selection: BranchSelection) => ShownReferences
 
 value subjectOf: (columns: CommitColumns, row: number) => string
 
@@ -566,3 +579,5 @@ value toneOf: (status: FileStatus) => FileTone
 value trackingRemote: (localName: string, remoteName: string) => string | null
 
 value unkeptChoiceOf: (value: unknown) => UnkeptChoice | null
+
+value walksTags: (selection: BranchSelection) => boolean
