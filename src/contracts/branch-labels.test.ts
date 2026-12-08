@@ -179,6 +179,26 @@ describe('combineLabels, with what is left', () => {
       solo(tag('origin/v1')),
     ]);
   });
+});
+
+describe('combineLabels, with tags and stashes', () => {
+  it('joins a remote to a local and not to a tag or a stash of the same name', () => {
+    const labels = [stash('side'), local('side'), tag('side'), remote('origin/side')];
+    const expected = [
+      solo(stash('side')),
+      { ...local('side'), remotes: ['origin'] },
+      solo(tag('side')),
+    ];
+    expect(combineLabels(labels, ['origin'])).toEqual(expected);
+    expect(combineLabels(labels, [])).toEqual(expected);
+  });
+
+  it('leaves a remote its own label when only a tag or a stash has its name', () => {
+    const labels = [stash('side'), tag('side'), remote('origin/side')];
+    const expected = [...labels.map(solo)];
+    expect(combineLabels(labels, ['origin'])).toEqual(expected);
+    expect(combineLabels(labels, [])).toEqual(expected);
+  });
 
   it('keeps the order of what is left', () => {
     const labels = [stash('s'), local('a'), local('b'), remote('o/a'), remote('o/z'), tag('t')];
