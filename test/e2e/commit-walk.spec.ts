@@ -273,8 +273,10 @@ test('the order and first parent are kept for the repository they were chosen on
   };
   try {
     await onRepository(first, async (page) => {
-      await (await control(page, 'Commit Order')).selectOption('Topological');
       await (await control(page, 'Only Follow First Parent')).check();
+      // Last, because it is the choice that moves the rows: the request it makes carries both, so
+      // waiting for its rows waits for the record holding both.
+      await (await control(page, 'Commit Order')).selectOption('Topological');
       await expect.poll(() => order(page)).toEqual(TOPO);
     });
     await onRepository(first, (page) => holds(page, 'Topological', true, TOPO));
