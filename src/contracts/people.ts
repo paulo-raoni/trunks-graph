@@ -12,9 +12,10 @@
  * - `names` and `emails` have the same length, and are index-aligned: the person
  *   at index `i` is `names[i]` with address `emails[i]`.
  * - An entry is never `undefined`; an unknown address is the empty string.
- * - Identity is whatever git reported, before `.mailmap` is applied. Merging two
- *   spellings of the same human is a later decision, not a property of this
- *   table.
+ * - Identity is whatever git reported: with `.mailmap` applied when the
+ *   repository's selection says so (`useMailmap`, E01-M02-S05), and as written in
+ *   the commit otherwise. Merging two spellings of the same human is no property
+ *   of this table.
  */
 export interface PersonTable {
   /** Display names, index-aligned with {@link PersonTable.emails}. */

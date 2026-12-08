@@ -49,6 +49,23 @@ export const COMMIT_FIELDS = '%H%x1f%P%x1f%an%x1f%ae%x1f%ad%x1f%cn%x1f%ce%x1f%cd
  */
 export const COMMIT_LOG_FORMAT = `%x1e${COMMIT_FIELDS}`;
 
+/**
+ * `format` with the author's and the committer's name and address asked for as git
+ * prints them **respecting `.mailmap`**: `%an`, `%ae`, `%cn` and `%ce` become `%aN`,
+ * `%aE`, `%cN` and `%cE`, and nothing else changes.
+ *
+ * It is the format that applies `.mailmap`, not `--use-mailmap`: measured by the
+ * author of E01-M02-S05 (git 2.56.0, one scratch repository), `--use-mailmap` left
+ * `%an` and `%ae` as written, while `%aN` and `%aE` printed the mapped name and
+ * address even with `--no-use-mailmap` passed.
+ */
+export function mailmapped(format: string): string {
+  return format.replace(
+    /%([ac])([ne])/g,
+    (_, who: string, what: string) => `%${who}${what.toUpperCase()}`,
+  );
+}
+
 /** Fields {@link COMMIT_FIELDS} asks for. */
 export const COMMIT_FIELD_COUNT = 9;
 

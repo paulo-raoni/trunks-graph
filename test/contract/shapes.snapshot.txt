@@ -36,15 +36,21 @@ interface BranchMenu {
 
 interface BranchSelection {
     readonly branches: readonly string[] | null
+    readonly commitOrder?: "date" | "author-date" | "topo"
+    readonly includeCommitsMentionedByReflogs?: boolean
+    readonly onlyFollowFirstParent?: boolean
     readonly showCommitsOnlyReferencedByTags?: boolean
     readonly showRemoteBranches: boolean
     readonly showStashes?: boolean
     readonly showTags?: boolean
+    readonly useMailmap?: boolean
 }
 
 value CHAIN_SEPARATOR: " / "
 
 value CHANNELS: { readonly startupRepository: "repository:startup"; readonly openRepository: "repository:open"; readonly cancelOpen: "repository:cancel-open"; readonly chooseFolder: "repository:choose-folder"; readonly loadMoreCommits: "repository:load-more-commits"; readonly refresh: "repository:refresh"; readonly commitDetails: "repository:commit-details"; readonly fileAction: "repository:file-action"; readonly fileDiff: "repository:file-diff"; readonly directoryDiff: "repository:directory-diff"; readonly applicationInfo: "application:info"; readonly themeChoice: "theme:choice"; readonly chooseTheme: "theme:choose"; readonly detailsOptions: "details:options"; readonly chooseDetailsOptions: "details:choose-options"; readonly keepDetailsLayout: "details:keep-layout"; readonly graphOptions: "graph:options"; readonly chooseGraphOptions: "graph:choose-options"; readonly unkeptChoice: "application:unkept-choice"; }
+
+value COMMIT_ORDERS: readonly CommitOrder[]
 
 type CancelOpenResponse = import("./result").Failure | import("./result").Success<import("./ipc").CancelledOpen>
 
@@ -106,6 +112,17 @@ interface CommitDetails {
     readonly parents: readonly string[]
 }
 
+type CommitOrder = "date" | "author-date" | "topo"
+
+interface CommitWalk {
+    readonly commitOrder: "date" | "author-date" | "topo"
+    readonly includeCommitsMentionedByReflogs: boolean
+    readonly onlyFollowFirstParent: boolean
+    readonly useMailmap: boolean
+}
+
+value DEFAULT_COMMIT_WALK: CommitWalk
+
 value DEFAULT_DETAILS_LAYOUT: DetailsLayout
 
 value DEFAULT_DETAILS_OPTIONS: DetailsOptions
@@ -114,7 +131,7 @@ value DEFAULT_FILE_ENCODING: "utf-8" | "windows-1252" | "windows-1250" | "window
 
 value DEFAULT_GRAPH_OPTIONS: GraphOptions
 
-type DateFormat = "date-time" | "date" | "iso-date-time" | "iso-date" | "relative"
+type DateFormat = "date" | "date-time" | "iso-date-time" | "iso-date" | "relative"
 
 type DateType = "author" | "commit"
 
@@ -308,7 +325,7 @@ interface GitGraphicalBridge {
 
 interface GraphOptions {
     readonly branchLabels: "combined" | "separate"
-    readonly dateFormat: "date-time" | "date" | "iso-date-time" | "iso-date" | "relative"
+    readonly dateFormat: "date" | "date-time" | "iso-date-time" | "iso-date" | "relative"
     readonly dateType: "author" | "commit"
     readonly showRemoteHeads: boolean
 }
@@ -482,6 +499,8 @@ value combineLabels: (labels: readonly BranchLabel[], knownRemotes: readonly str
 
 value commitCount: (columns: CommitColumns) => number
 
+value commitWalk: (selection: BranchSelection | undefined) => CommitWalk
+
 value committerOf: (columns: CommitColumns, row: number) => Person
 
 value dateText: (seconds: number, offsetMinutes: number, format: DateFormat, now: number) => string
@@ -540,6 +559,8 @@ value menuOf: (selection: BranchSelection) => BranchMenu
 
 value openingSelection: (kept: BranchSelection | null, showRemoteBranches: boolean | undefined) => BranchSelection
 
+value orderOption: (order: CommitOrder) => string
+
 value parentsOf: (columns: CommitColumns, row: number) => Uint32Array
 
 value placeInForce: (chosen: DetailsPlace, diffShown: boolean) => DetailsPlace
@@ -562,7 +583,7 @@ value sameEntries: (a: readonly BranchEntry[], b: readonly BranchEntry[]) => boo
 
 value sameSelection: (a: BranchSelection, b: BranchSelection) => boolean
 
-value selectionOf: (menu: BranchMenu, shown: ShownReferences) => BranchSelection
+value selectionOf: (menu: BranchMenu, shown: ShownReferences, walk?: CommitWalk) => BranchSelection
 
 value showingRemotes: (menu: BranchMenu, show: boolean) => BranchMenu
 
@@ -579,5 +600,7 @@ value toneOf: (status: FileStatus) => FileTone
 value trackingRemote: (localName: string, remoteName: string) => string | null
 
 value unkeptChoiceOf: (value: unknown) => UnkeptChoice | null
+
+value walkFields: (walk: CommitWalk) => Partial<BranchSelection>
 
 value walksTags: (selection: BranchSelection) => boolean

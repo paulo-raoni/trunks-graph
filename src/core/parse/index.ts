@@ -12,9 +12,20 @@ export {
   COMMIT_LOG_FORMAT,
   createCommitLogParser,
   finishCommitLog,
+  mailmapped,
   pushCommitLog,
 } from './commit-log';
 export type { CommitLogParser, CommitSink } from './commit-log';
+
+export {
+  createListedParser,
+  createParentMarks,
+  finishListed,
+  listedBytes,
+  markParents,
+  pushListed,
+} from './listed-parents';
+export type { ListedParser, ParentMarks } from './listed-parents';
 
 export { resolveCommitRows } from './commit-lookup';
 export type { CommitRowLookup } from './commit-lookup';
@@ -39,11 +50,12 @@ export {
   pushStashList,
   STASH_FORMAT,
   stashBaseNames,
+  stashPlacement,
   isStashCommit,
   thirdParentOf,
   withUntrackedFiles,
 } from './stash-list';
-export type { StashEntry, StashList, StashListParser } from './stash-list';
+export type { StashEntry, StashList, StashListParser, StashPlacement } from './stash-list';
 
 export { createChangedFilesParser, finishChangedFiles, pushChangedFiles } from './changed-files';
 export type { ChangedFilesParser } from './changed-files';

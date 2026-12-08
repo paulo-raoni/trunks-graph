@@ -1,5 +1,5 @@
 import { HASH_BYTE_LENGTH, RefKind } from '../../contracts/index';
-import type { ChangedFile, CommitDetails } from '../../contracts/index';
+import type { ChangedFile, CommitDetails, CommitOrder } from '../../contracts/index';
 import type { AppendedCommit } from '../store/index';
 
 import {
@@ -40,12 +40,14 @@ import type { RecordReader } from './records';
  * `src/adapters/git-commands.ts`), so a commit no branch reaches any more is
  * still read, and {@link interleaveStashes} puts each stash into the log's
  * stream where git's own walk would put it if it were given the stash itself:
- * before the first commit older than the stash by commit date, which is where
- * the log's `--date-order` puts a commit, after all its children. Under a branch
- * selection the first parent is not a tip, so whether it will be read is known
- * only when it arrives: there a stash goes directly above it, and a stash whose
- * first parent the selection does not read is not shown. The slice document
- * argues both.
+ * under `--date-order` before the first commit older than the stash by commit
+ * date, under `--author-date-order` by author date, after all its children, and
+ * under `--topo-order` directly above the commit it was made on (E01-M02-S05
+ * measured all three on one scratch repository; `stashPlacement` names the rule).
+ * Under a branch selection the first parent is not a tip, so whether it will be
+ * read is known only when it arrives: there a stash goes directly above it, and a
+ * stash whose first parent the selection does not read is not shown. The slice
+ * documents argue each.
  *
  * The entries are few — one per stash, never one per commit — so each is kept
  * as an `AppendedCommit` with buffers of its own, which the columnar store's
@@ -204,14 +206,47 @@ function rememberInternalCommits(copy: AppendedCommit, internal: Set<string>): v
 }
 
 /**
+ * Where a stash's row goes among the log's: `'commit-time'` before the first commit
+ * whose commit time is earlier than the stash's, `'author-time'` the same by author
+ * time, and `'parent'` directly above the commit the stash was made on.
+ */
+export type StashPlacement = 'commit-time' | 'author-time' | 'parent';
+
+/**
+ * The placement under `order`: `'parent'` under a branch selection (`everyBranch`
+ * false), and on every branch the time the order sorts by, or `'parent'` for the
+ * topological order, which keeps a commit's children together.
+ */
+export function stashPlacement(everyBranch: boolean, order: CommitOrder): StashPlacement {
+  if (!everyBranch || order === 'topo') {
+    return 'parent';
+  }
+  return order === 'date' ? 'commit-time' : 'author-time';
+}
+
+/** The time of `commit` that `placement` compares: its author's under `'author-time'`, its commit's otherwise. */
+function placedTime(placement: StashPlacement, commit: AppendedCommit): number {
+  return placement === 'author-time' ? commit.authorTime : commit.commitTime;
+}
+
+/** Whether `placement` puts `stash` before `commit` because it is the newer by that time. */
+function isNewer(
+  placement: StashPlacement,
+  stash: AppendedCommit,
+  commit: AppendedCommit,
+): boolean {
+  return placement !== 'parent' && placedTime(placement, stash) > placedTime(placement, commit);
+}
+
+/**
  * A sink for the page's log that hands `onRow` every row of the page in order:
  * the log's commits, with each stash of `list` put in before the first commit
  * that is its place.
  *
  * A stash goes in before the commit it was made on, which keeps every stash
- * above its parent; and, when `byDate`, before the first commit whose commit
- * time is earlier than its own, which is where git's walk would take the stash
- * out of its queue had it been given it. Stashes that go in before the same
+ * above its parent; and, under `'commit-time'` or `'author-time'`, before the first
+ * commit whose commit time or author time is earlier than its own, which is where
+ * git's walk would take the stash out of its queue had it been given it. Stashes that go in before the same
  * commit go in newest first, and in the list's order on a tie.
  *
  * A log commit that **is** a stash's own commit, because a branch was made on
@@ -230,13 +265,17 @@ function rememberInternalCommits(copy: AppendedCommit, internal: Set<string>): v
  * With no stash this is `onRow` itself and does no work of its own, which is
  * the case of every repository the performance gates read.
  */
-export function interleaveStashes(list: StashList, byDate: boolean, onRow: CommitSink): CommitSink {
+export function interleaveStashes(
+  list: StashList,
+  placement: StashPlacement,
+  onRow: CommitSink,
+): CommitSink {
   if (list.entries.length === 0) {
     return onRow;
   }
-  // A stable sort, so entries of one commit time keep the list's order.
+  // A stable sort, so entries of one time keep the list's order.
   const order = list.entries.toSorted(
-    (left, right) => right.commit.commitTime - left.commit.commitTime,
+    (left, right) => placedTime(placement, right.commit) - placedTime(placement, left.commit),
   );
   const shown = new Set<StashEntry>();
   const internal = new Set<string>();
@@ -251,9 +290,7 @@ export function interleaveStashes(list: StashList, byDate: boolean, onRow: Commi
       own ||= itself;
       if (
         !shown.has(entry) &&
-        (itself ||
-          sameName(stash.parentHashes, commit.hash) ||
-          (byDate && stash.commitTime > commit.commitTime))
+        (itself || sameName(stash.parentHashes, commit.hash) || isNewer(placement, stash, commit))
       ) {
         shown.add(entry);
         onRow(stash);

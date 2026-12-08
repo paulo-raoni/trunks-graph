@@ -98,6 +98,18 @@ export type { RowMove } from './row-moves';
 export { keptSelection, openingSelection, survivingSelection } from './kept-selection';
 export { shownReferences, walksTags } from './shown-references';
 export type { ShownReferences } from './shown-references';
+/**
+ * How the log is walked: the order, first parent only, reflog commits and
+ * `.mailmap`, each resolved from a selection (E01-M02-S05).
+ */
+export {
+  COMMIT_ORDERS,
+  commitWalk,
+  DEFAULT_COMMIT_WALK,
+  orderOption,
+  walkFields,
+} from './commit-walk';
+export type { CommitWalk } from './commit-walk';
 
 /**
  * The details of one commit or of the uncommitted changes, asked for on their
@@ -224,6 +236,7 @@ export type {
   ChooseThemeRequest,
   ChooseThemeResponse,
   ChosenFolder,
+  CommitOrder,
   DetailsOptionsResponse,
   GraphOptionsResponse,
   KeepDetailsLayoutRequest,

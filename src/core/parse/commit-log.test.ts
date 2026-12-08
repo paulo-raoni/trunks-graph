@@ -6,8 +6,11 @@ import {
   COMMIT_LOG_FORMAT,
   createCommitLogParser,
   finishCommitLog,
+  mailmapped,
   pushCommitLog,
 } from './commit-log';
+import { COMMIT_DETAILS_FORMAT } from './commit-details';
+import { STASH_FORMAT } from './stash-list';
 
 const bytesOf = (text: string): Uint8Array =>
   Uint8Array.from(text, (character) => character.charCodeAt(0));
@@ -111,6 +114,37 @@ describe('COMMIT_LOG_FORMAT', () => {
   it('puts the subject last, so no free text can move another field', () => {
     expect(COMMIT_LOG_FORMAT.endsWith('%s')).toBe(true);
     expect(COMMIT_LOG_FORMAT.indexOf('%s')).toBe(COMMIT_LOG_FORMAT.lastIndexOf('%s'));
+  });
+});
+
+describe('mailmapped', () => {
+  it('asks the log for the names and addresses git prints with .mailmap applied', () => {
+    expect(mailmapped(COMMIT_LOG_FORMAT)).toBe(
+      '%x1e%H%x1f%P%x1f%aN%x1f%aE%x1f%ad%x1f%cN%x1f%cE%x1f%cd%x1f%s',
+    );
+  });
+
+  it('does the same to the stash list and to a commit details', () => {
+    expect(mailmapped(STASH_FORMAT)).toBe(
+      '%x1e%H%x1f%P%x1f%aN%x1f%aE%x1f%ad%x1f%cN%x1f%cE%x1f%cd%x1f%s',
+    );
+    expect(mailmapped(COMMIT_DETAILS_FORMAT)).toBe(
+      '%x1e%H%x1f%P%x1f%aN%x1f%aE%x1f%ad%x1f%cN%x1f%cE%x1f%cd%x1f%B',
+    );
+  });
+
+  it('changes each of the four fields alone and every occurrence', () => {
+    expect(mailmapped('%an')).toBe('%aN');
+    expect(mailmapped('%ae')).toBe('%aE');
+    expect(mailmapped('%cn')).toBe('%cN');
+    expect(mailmapped('%ce')).toBe('%cE');
+    expect(mailmapped('%an %an')).toBe('%aN %aN');
+  });
+
+  it('leaves a format holding none of the four as it is', () => {
+    const format = '%H%x1f%P%x1f%ad%x1f%cd%x1f%s%B%ar%cr%aN%cE%ac%cc%ae';
+    expect(mailmapped('%H%x1f%P%x1f%ad%x1f%cd%x1f%s%B')).toBe('%H%x1f%P%x1f%ad%x1f%cd%x1f%s%B');
+    expect(mailmapped(format.replace('%ae', ''))).toBe(format.replace('%ae', ''));
   });
 });
 

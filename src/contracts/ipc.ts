@@ -86,6 +86,13 @@ export interface StartupRepository {
 export type StartupRepositoryResponse = Result<StartupRepository>;
 
 /**
+ * The order a page is read in: commit date, author date or topological
+ * (E01-M02-S05). It lives here, beside {@link BranchSelection}, so that
+ * `./commit-walk.ts` imports it without a cycle.
+ */
+export type CommitOrder = 'date' | 'author-date' | 'topo';
+
+/**
  * Which branches a page shows, and whether remote-tracking branches are shown at
  * all.
  *
@@ -117,6 +124,15 @@ export type StartupRepositoryResponse = Result<StartupRepository>;
  *   reaches. Each of the three that is absent reads as `true`
  *   (`shownReferences` of `./shown-references.ts`).
  *
+ * - `commitOrder` is the order of the log: `'date'` (commit date, the default),
+ *   `'author-date'` or `'topo'`; each shows no parent before its children, which
+ *   the layout relies on. `onlyFollowFirstParent` reads and draws only the first
+ *   parent of each merge, drawing a line to a later parent only when that parent is
+ *   listed anyway. `includeCommitsMentionedByReflogs` also reads every commit a
+ *   reflog names, on every branch only. `useMailmap` applies `.mailmap` to the
+ *   names and addresses of rows, stashes and details. Each absent field reads as
+ *   its default (`commitWalk` of `./commit-walk.ts`).
+ *
  * Every reference that is read still labels the commits it points at, so a
  * branch that is not selected keeps its label on a commit a selected one reaches.
  */
@@ -131,6 +147,14 @@ export interface BranchSelection {
   readonly showCommitsOnlyReferencedByTags?: boolean;
   /** Whether stashes are read and shown as rows; absent reads as `true`. */
   readonly showStashes?: boolean;
+  /** The order the log is read in; absent reads as `'date'`. */
+  readonly commitOrder?: CommitOrder;
+  /** Whether only the first parent of each merge is followed; absent reads as `false`. */
+  readonly onlyFollowFirstParent?: boolean;
+  /** Whether commits only a reflog names are read, on every branch only; absent reads as `false`. */
+  readonly includeCommitsMentionedByReflogs?: boolean;
+  /** Whether `.mailmap` is applied to the names and addresses read; absent reads as `false`. */
+  readonly useMailmap?: boolean;
 }
 
 /**
