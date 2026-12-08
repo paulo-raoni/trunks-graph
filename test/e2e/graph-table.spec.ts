@@ -326,8 +326,7 @@ test('the uncommitted row sits above every commit and counts its own files', () 
 test('labels sit on their own commit, in kind order, and only the three kinds', () => {
   const page = fixturePage(24, false, true);
   expect(rowViewAt(page, 0, ...AS_DEFAULT).labels).toEqual([
-    { kind: RefKind.LocalHead, name: 'main', checkedOut: true },
-    { kind: RefKind.RemoteBranch, name: 'origin/main', checkedOut: false },
+    { kind: RefKind.LocalHead, name: 'main', checkedOut: true, remotes: ['origin'] },
   ]);
   expect(rowViewAt(page, 2, ...AS_DEFAULT).labels).toMatchObject([
     { kind: RefKind.Tag, name: 'v1.4.0' },
@@ -354,7 +353,7 @@ test('the window draws a page: rows, labels, lines and the Load More control', a
     await expect(page.locator('.graph__head')).toContainText('Description');
     await expect(page.locator('.row').first()).toContainText('Uncommitted changes (3)');
     await expect(page.locator('.row').nth(1)).toContainText('add the widget in row 0');
-    await expect(page.locator('.ref').first()).toHaveText('main');
+    await expect(page.locator('.ref .ref__name').first()).toHaveText('main');
     await expect(page.locator('.ref--tag')).toHaveText('v1.4.0');
     await expect(page.locator('.graph__more')).toBeVisible();
     const drawn = await page.evaluate(readCounters);

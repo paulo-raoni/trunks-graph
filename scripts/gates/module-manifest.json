@@ -114,6 +114,7 @@
       "src/core/store/pending-parents.ts"
     ],
     "renderer.js": [
+      "src/contracts/branch-labels.ts",
       "src/contracts/branch-menu.ts",
       "src/contracts/bridge.ts",
       "src/contracts/column-read.ts",
@@ -152,6 +153,7 @@
       "src/ui/opening.ts",
       "src/ui/palette.ts",
       "src/ui/pixel-ratio.ts",
+      "src/ui/ref-icons.ts",
       "src/ui/renderer.ts",
       "src/ui/row-element.ts",
       "src/ui/row-model.ts",

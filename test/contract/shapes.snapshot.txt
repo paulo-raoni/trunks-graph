@@ -11,12 +11,22 @@ interface ApplicationInfo {
 
 type ApplicationInfoResponse = import("./result").Failure | import("./result").Success<import("./ipc").ApplicationInfo>
 
+value BRANCH_LABELS: readonly BranchLabels[]
+
 value BRIDGE_GLOBAL_NAME: "gitGraphical"
 
 interface BranchEntry {
     readonly label: string
     readonly name: string
 }
+
+interface BranchLabel {
+    readonly checkedOut: boolean
+    readonly kind: 0 | 1 | 2 | 3 | 4
+    readonly name: string
+}
+
+type BranchLabels = "combined" | "separate"
 
 interface BranchMenu {
     readonly branches: readonly string[]
@@ -59,6 +69,13 @@ type ChooseThemeResponse = import("./result").Failure | import("./result").Succe
 
 interface ChosenFolder {
     readonly path: string
+}
+
+interface CombinedLabel {
+    readonly checkedOut: boolean
+    readonly kind: 0 | 1 | 2 | 3 | 4
+    readonly name: string
+    readonly remotes: readonly string[]
 }
 
 interface CommitColumns {
@@ -287,6 +304,7 @@ interface GitGraphicalBridge {
 }
 
 interface GraphOptions {
+    readonly branchLabels: "combined" | "separate"
     readonly dateFormat: "date-time" | "date" | "iso-date-time" | "iso-date" | "relative"
     readonly dateType: "author" | "commit"
 }
@@ -368,7 +386,7 @@ interface PersonTable {
 type RefFlag = 1 | 2 | 4
 value RefFlag: { readonly CheckedOut: 1; readonly AnnotatedTag: 2; readonly DetachedHead: 4; }
 
-type RefKind = 0 | 1 | 2 | 4 | 3
+type RefKind = 0 | 1 | 2 | 3 | 4
 value RefKind: { readonly LocalHead: 0; readonly RemoteBranch: 1; readonly Tag: 2; readonly RemoteSymbolicHead: 3; readonly Stash: 4; }
 
 interface RefreshRequest {
@@ -448,6 +466,8 @@ value authorOf: (columns: CommitColumns, row: number) => Person
 value boxText: (menu: BranchMenu, entries: readonly BranchEntry[]) => string
 
 value branchEntries: (refs: Refs, showRemoteBranches: boolean) => BranchEntry[]
+
+value combineLabels: (labels: readonly BranchLabel[], knownRemotes: readonly string[]) => readonly CombinedLabel[]
 
 value commitCount: (columns: CommitColumns) => number
 
@@ -542,5 +562,7 @@ value survivingSelection: (selection: BranchSelection, refs: Refs) => BranchSele
 value toggleBranch: (menu: BranchMenu, name: string) => BranchMenu
 
 value toneOf: (status: FileStatus) => FileTone
+
+value trackingRemote: (localName: string, remoteName: string) => string | null
 
 value unkeptChoiceOf: (value: unknown) => UnkeptChoice | null

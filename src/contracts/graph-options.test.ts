@@ -4,10 +4,15 @@ import { DEFAULT_GRAPH_OPTIONS, keptGraphOptions } from './index';
 
 const DATE_TYPES = ['author', 'commit'];
 const DATE_FORMATS = ['date-time', 'date', 'iso-date-time', 'iso-date', 'relative'];
+const BRANCH_LABELS = ['combined', 'separate'];
 
 describe('the defaults', () => {
-  it('are the author date, as date and time', () => {
-    expect(DEFAULT_GRAPH_OPTIONS).toEqual({ dateType: 'author', dateFormat: 'date-time' });
+  it('are the author date, as date and time, with local and remote branches combined', () => {
+    expect(DEFAULT_GRAPH_OPTIONS).toEqual({
+      dateType: 'author',
+      dateFormat: 'date-time',
+      branchLabels: 'combined',
+    });
   });
 
   it('are frozen', () => {
@@ -20,6 +25,7 @@ describe('keptGraphOptions', () => {
     expect(keptGraphOptions({ dateType, dateFormat: 'date' })).toEqual({
       dateType,
       dateFormat: 'date',
+      branchLabels: 'combined',
     });
   });
 
@@ -27,13 +33,33 @@ describe('keptGraphOptions', () => {
     expect(keptGraphOptions({ dateType: 'commit', dateFormat })).toEqual({
       dateType: 'commit',
       dateFormat,
+      branchLabels: 'combined',
+    });
+  });
+});
+
+describe('keptGraphOptions, with branch labels', () => {
+  it.each(BRANCH_LABELS)('keeps the branch labels %s', (branchLabels) => {
+    expect(keptGraphOptions({ dateType: 'commit', dateFormat: 'date', branchLabels })).toEqual({
+      dateType: 'commit',
+      dateFormat: 'date',
+      branchLabels,
     });
   });
 
   it('answers a new object holding the known fields alone', () => {
-    const given = { dateType: 'commit', dateFormat: 'iso-date', extra: 1 };
+    const given = {
+      dateType: 'commit',
+      dateFormat: 'iso-date',
+      branchLabels: 'separate',
+      extra: 1,
+    };
     const answer = keptGraphOptions(given);
-    expect(answer).toEqual({ dateType: 'commit', dateFormat: 'iso-date' });
+    expect(answer).toEqual({
+      dateType: 'commit',
+      dateFormat: 'iso-date',
+      branchLabels: 'separate',
+    });
     expect(answer).not.toHaveProperty('extra');
     expect(answer).not.toBe(given);
     expect(keptGraphOptions(DEFAULT_GRAPH_OPTIONS)).toEqual(DEFAULT_GRAPH_OPTIONS);
@@ -43,10 +69,17 @@ describe('keptGraphOptions', () => {
     expect(keptGraphOptions({ dateType: 'commit' })).toEqual({
       dateType: 'commit',
       dateFormat: 'date-time',
+      branchLabels: 'combined',
     });
     expect(keptGraphOptions({ dateFormat: 'relative' })).toEqual({
       dateType: 'author',
       dateFormat: 'relative',
+      branchLabels: 'combined',
+    });
+    expect(keptGraphOptions({ branchLabels: 'separate' })).toEqual({
+      dateType: 'author',
+      dateFormat: 'date-time',
+      branchLabels: 'separate',
     });
     expect(keptGraphOptions({})).toEqual(DEFAULT_GRAPH_OPTIONS);
   });
@@ -63,6 +96,14 @@ describe('keptGraphOptions, refusing', () => {
     ['an unknown date format beside an absent date type', { dateFormat: 'bogus' }],
     ['an unknown date type beside an absent date format', { dateType: 'bogus' }],
     ['a date type spelt in capitals', { dateType: 'Author', dateFormat: 'date' }],
+    ['branch labels that are not one of the two', { branchLabels: 'merged' }],
+    ['branch labels of the wrong type', { branchLabels: true }],
+    ['null branch labels', { branchLabels: null }],
+    ['branch labels spelt in capitals', { branchLabels: 'Combined' }],
+    [
+      'good dates beside unknown branch labels',
+      { dateType: 'commit', dateFormat: 'date', branchLabels: 'x' },
+    ],
   ])('refuses a record with %s', (_name, record) => {
     expect(keptGraphOptions(record)).toBeNull();
   });

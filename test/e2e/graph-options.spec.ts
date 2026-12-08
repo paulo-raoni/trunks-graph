@@ -147,6 +147,12 @@ test('the default is the author date as date and time, and the panel lists both 
     ]);
     await expect(dateFormat(page).locator('option:checked')).toHaveText('Date & Time');
     await expect(dateType(page).locator('option:checked')).toHaveText('Author Date');
+    const labels = page.getByRole('combobox', { name: 'Branch Labels' });
+    await expect(labels).toHaveValue('Combine Local and Remote');
+    expect(await labels.locator('option').allTextContents()).toEqual([
+      'Combine Local and Remote',
+      'Separate',
+    ]);
     // A second press of the button closes it.
     await button(page).click();
     await expect(button(page)).toHaveAttribute('aria-expanded', 'false');
@@ -248,6 +254,8 @@ test('the panel is reached and both options are changed from the keyboard alone'
     await expect(dateOf(page)).toHaveText('2023-11-14 15:14');
     // The panel is still open: a change does not close it.
     await expect(button(page)).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('combobox', { name: 'Branch Labels' })).toBeFocused();
     // The panel's last part is the Show Remote Branches checkbox, enabled by the open repository.
     await page.keyboard.press('Tab');
     await expect(remotes(page)).toBeFocused();
@@ -345,7 +353,8 @@ test('a value the page did not offer, sent through the bridge, is refused and ch
       replies.push(await bridge.graphOptions());
       return replies;
     });
-    const inForce = { ok: true, value: { dateType: 'commit', dateFormat: 'iso-date' } };
+    const value = { dateType: 'commit', dateFormat: 'iso-date', branchLabels: 'combined' };
+    const inForce = { ok: true, value };
     expect(refused).toEqual(Array.from({ length: 6 }, () => inForce));
     expect(readFileSync(join(home, 'graph-options'), 'utf8')).toBe(kept);
     await expect(dateOf(page)).toHaveText('2023-11-14');

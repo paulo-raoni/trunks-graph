@@ -1,5 +1,5 @@
 import { DEFAULT_GRAPH_OPTIONS } from '../contracts/index';
-import type { DateFormat, DateType, GraphOptions, Result } from '../contracts/index';
+import type { BranchLabels, DateFormat, DateType, GraphOptions, Result } from '../contracts/index';
 
 import type { OptionGroup } from './file-menu';
 import type { GraphTableView } from './graph-table';
@@ -101,11 +101,17 @@ const DATE_FORMATS: readonly (readonly [DateFormat, string])[] = [
   ['relative', 'Relative'],
 ];
 
+const BRANCH_LABELS: readonly (readonly [BranchLabels, string])[] = [
+  ['combined', 'Combine Local and Remote'],
+  ['separate', 'Separate'],
+];
+
 /** The options the panel lists, in order. A later slice adds its own entry here. */
 function groupsOf(state: ControlState): readonly OptionGroup[] {
   return [
     group(state, 'Date Type', 'dateType', DATE_TYPES),
     group(state, 'Date Format', 'dateFormat', DATE_FORMATS),
+    group(state, 'Branch Labels', 'branchLabels', BRANCH_LABELS),
   ];
 }
 

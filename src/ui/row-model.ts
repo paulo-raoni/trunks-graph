@@ -1,6 +1,7 @@
 import { entryAt } from '../contracts/column-read';
 import {
   authorOf,
+  combineLabels,
   dateText,
   hexHashOf,
   HASH_BYTE_LENGTH,
@@ -49,7 +50,10 @@ const LABELLED_KINDS: readonly RefKind[] = [
   RefKind.Tag,
 ];
 
-/** One reference label sitting on a row. */
+/** What a remote's symbolic HEAD is named after its remote: `origin/HEAD`. */
+const SYMBOLIC_HEAD_SUFFIX = '/HEAD';
+
+/** One reference label sitting on a row, with the remotes combined into it. */
 export interface RowLabel {
   /** What the reference is, which decides the label's shape. */
   readonly kind: RefKind;
@@ -57,6 +61,12 @@ export interface RowLabel {
   readonly name: string;
   /** Whether this is the local branch HEAD is on: git marks it, and it is drawn in bold. */
   readonly checkedOut: boolean;
+  /**
+   * The remotes whose branch of this name sits on the same commit and is shown
+   * inside this label, in the order of the reference block; empty unless this is a
+   * local branch and the options combine labels (E01-M02-S03).
+   */
+  readonly remotes: readonly string[];
 }
 
 /** Everything the five columns of one row need. */
@@ -133,18 +143,28 @@ function dateOf(page: GraphPage, commitRow: number, options: GraphOptions, now: 
  * E04-M01-S14, because it pointed at the commit the stash was made on and would
  * have put a `stash` label on an ordinary commit; it now points at the stash's
  * own row, which is where the reference extension shows it.
+ *
+ * **Combining adds no walk.** The pass for remote branches visits every
+ * reference, so it also collects the page's known remotes there, the names of the
+ * remotes' symbolic HEADs less their `/HEAD`; `combineLabels` then runs over the
+ * handful of labels found for this row (E01-M02-S03).
  */
-function labelsOn(page: GraphPage, commitRow: number): readonly RowLabel[] {
+function labelsOn(page: GraphPage, commitRow: number, combine: boolean): readonly RowLabel[] {
   const found: RowLabel[] = [];
+  const knownRemotes: string[] = [];
   for (const kind of LABELLED_KINDS) {
     for (let ref = 0; ref < refCount(page.refs); ref += 1) {
-      if (refCommitOf(page.refs, ref) === commitRow && refKindOf(page.refs, ref) === kind) {
+      const refKind = refKindOf(page.refs, ref);
+      if (kind === RefKind.RemoteBranch && refKind === RefKind.RemoteSymbolicHead) {
+        knownRemotes.push(refNameOf(page.refs, ref).slice(0, -SYMBOLIC_HEAD_SUFFIX.length));
+      }
+      if (refCommitOf(page.refs, ref) === commitRow && refKind === kind) {
         const checkedOut = (refFlagsOf(page.refs, ref) & RefFlag.CheckedOut) !== 0;
-        found.push({ kind, name: refNameOf(page.refs, ref), checkedOut });
+        found.push({ kind, name: refNameOf(page.refs, ref), checkedOut, remotes: [] });
       }
     }
   }
-  return found;
+  return combine ? combineLabels(found, knownRemotes) : found;
 }
 
 /**
@@ -181,7 +201,7 @@ export function rowViewAt(
     date: dateOf(page, commitRow, options, now),
     author: authorOf(page.commits, commitRow).name,
     hash: hexHashOf(page.commits, commitRow).slice(0, ABBREVIATED_HASH_LENGTH),
-    labels: labelsOn(page, commitRow),
+    labels: labelsOn(page, commitRow, options.branchLabels === 'combined'),
     colourIndex,
     isHead: (entryAt(page.layout.flags, row) & RowFlag.Head) !== 0,
   };

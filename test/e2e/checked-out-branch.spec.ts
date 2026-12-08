@@ -84,7 +84,7 @@ test('the checked-out branch is bold, and HEAD alone shows the mark, below the u
     await expect(page.locator('.row--uncommitted')).toHaveCount(1);
     const colour = cssRgb(laneColour(0));
     await expect(page.locator(MARK)).toHaveCSS('border-top-color', colour);
-    await expect(main).toHaveCSS('color', colour);
+    await expect(main.locator('.ref__icon')).toHaveCSS('background-color', colour);
     await expect(page.locator(MARK)).toHaveCSS('border-top-style', 'solid');
     await expect(page.locator(MARK)).toHaveText('');
     await expect(page.locator(MARK)).toHaveAttribute('aria-hidden', 'true');
