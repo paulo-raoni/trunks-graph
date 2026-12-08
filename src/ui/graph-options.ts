@@ -15,10 +15,12 @@ import type { GraphTableView } from './graph-table';
  * reports what was chosen, and hands the table the options so that the rows on
  * screen change at once.
  *
- * **How a later slice adds an option** (S02 to S09): one entry in
+ * **How a later slice adds an option** (S02 to S09): for a list option, one entry in
  * {@link groupsOf}'s list, built with {@link group} from the option's field in
- * `GraphOptions` and its values with the words the list shows. The panel is built
- * from that list, so nothing else here changes. The list reuses the shape of
+ * `GraphOptions` and its values with the words the list shows; the panel is built
+ * from that list, so nothing else here changes. An on/off option is a checkbox
+ * instead, built with {@link switchOf} from its field and its words, and placed
+ * after the extras the panel is given (the Show Remote HEADs checkbox is the first). The list reuses the shape of
  * `OptionGroup` and `OptionChoice` of `./file-menu.ts`, which describe an option
  * and its values for the details options menu: a title, and per value its label,
  * whether it is the one in force and what choosing it does.
@@ -115,6 +117,36 @@ function groupsOf(state: ControlState): readonly OptionGroup[] {
   ];
 }
 
+/** The fields of {@link GraphOptions} that are on/off, each a checkbox in the panel. */
+type SwitchField = {
+  [K in keyof GraphOptions]: GraphOptions[K] extends boolean ? K : never;
+}[keyof GraphOptions];
+
+/** What a checkbox option of the panel is: its label and the box in it. */
+interface Switch {
+  readonly label: HTMLElement;
+  readonly input: HTMLInputElement;
+  readonly field: SwitchField;
+}
+
+/**
+ * One on/off option as a labelled checkbox, built as the Show Remote Branches one
+ * is (`label.bar__label` around the box), disabled until `show` is called, and
+ * choosing as a list does: it sets the field and reports the options.
+ */
+function switchOf(state: ControlState, field: SwitchField, words: string): Switch {
+  const label = element('label', 'bar__label');
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.disabled = true;
+  input.addEventListener('change', () => {
+    state.options = { ...state.options, [field]: input.checked };
+    state.listener(state.options);
+  });
+  label.append(input, words);
+  return { label, input, field };
+}
+
 /** One option as a labelled native list, which the keyboard reaches and changes as it does any. */
 function rowOf(panel: HTMLElement, option: OptionGroup, at: number): Row {
   const id = `bar-graph-option-${String(at)}`;
@@ -202,7 +234,8 @@ export function mountGraphOptions(...extras: readonly HTMLElement[]): GraphOptio
   panel.setAttribute('role', 'group');
   panel.setAttribute('aria-label', BUTTON_LABEL);
   const rows = groupsOf(state).map((option, at) => rowOf(panel, option, at));
-  panel.append(...extras);
+  const heads = switchOf(state, 'showRemoteHeads', 'Show Remote HEADs');
+  panel.append(...extras, heads.label);
   root.append(button, panel);
   wire(root, button, panel);
   return {
@@ -210,6 +243,8 @@ export function mountGraphOptions(...extras: readonly HTMLElement[]): GraphOptio
     show: (options: GraphOptions): void => {
       state.options = options;
       showRows(rows);
+      heads.input.checked = options[heads.field];
+      heads.input.disabled = false;
     },
     onChoose: (listener: (options: GraphOptions) => void): void => {
       state.listener = listener;

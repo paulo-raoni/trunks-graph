@@ -1,24 +1,32 @@
 import {
   branchEntries,
   BRIDGE_GLOBAL_NAME,
-  FailureKind,
   menuOf,
   pressShowAll,
   sameSelection,
   selectionOf,
   SHOW_ALL,
+  shownReferences,
   showingRemotes,
   survivingSelection,
   ThemeChoice,
   toggleBranch,
 } from '../contracts/index';
-import type { BranchEntry, BranchMenu, Failure, GraphPage, Refs, Result } from '../contracts/index';
+import type {
+  BranchEntry,
+  BranchMenu,
+  GraphPage,
+  Refs,
+  Result,
+  ShownReferences,
+} from '../contracts/index';
 
 import { connectKept, showStoredOptions } from './details-controls';
 import { mountGraphTable } from './graph-table';
 import { showStoredGraphOptions } from './graph-options';
 import type { GraphTableView } from './graph-table';
 import { afterFirstFrame, connectOpenings, startupPath } from './opening';
+import { report, run, keeping } from './reporting';
 import { mountShell, OPEN_LABEL, REFRESH_LABEL } from './shell';
 import type { Shell } from './shell';
 
@@ -134,8 +142,8 @@ interface Session {
   /** What the Branches list has checked, and the entries it offers. */
   menu: BranchMenu;
   entries: readonly BranchEntry[];
-  /** Whether Show Remote Branches is checked. */
-  showRemoteBranches: boolean;
+  /** What Show Remote Branches and the three boxes after it have checked. */
+  shown: ShownReferences;
   /** Run an open, with its notice (`Open` of `./opening.ts`). */
   readonly opening: ReturnType<typeof connectOpenings>;
 }
@@ -207,48 +215,10 @@ function receive(
   }
 }
 
-/**
- * Show a failure, except a cancellation.
- *
- * A dismissed folder chooser is an outcome and not an error
- * (`src/contracts/result.ts`), so it leaves the window exactly as it was.
- */
-function report(shell: Shell, failure: Failure): void {
-  if (failure.kind !== FailureKind.Cancelled) shell.showFailure(failure);
-}
-
-/**
- * Let a rejection reach the window instead of the void.
- *
- * The bridge resolves every failure the user could be told about as a value, so
- * a rejection means the bridge itself is broken — which is still something the
- * window has to be able to say, and an unhandled rejection says it only to a
- * console nobody has open.
- */
-function run(shell: Shell, work: Promise<void>): void {
-  void work.catch((error: unknown) => {
-    shell.showFailure({
-      ok: false,
-      kind: FailureKind.GitFailed,
-      message: error instanceof Error ? error.message : String(error),
-    });
-  });
-}
-
-/** Ask the main process to keep something, and show why it could not, if it could not. */
-function keeping(shell: Shell, work: Promise<Result<unknown>>): void {
-  run(
-    shell,
-    work.then((reply) => {
-      if (!reply.ok) report(shell, reply);
-    }),
-  );
-}
-
 /** Hand the Branches control the entries of the last page and what is checked. */
 function showBranches(shell: Shell, session: Session): void {
   session.entries =
-    session.refs === null ? [] : branchEntries(session.refs, session.showRemoteBranches);
+    session.refs === null ? [] : branchEntries(session.refs, session.shown.showRemoteBranches);
   shell.branches.show(session.entries, session.menu);
 }
 
@@ -297,10 +267,11 @@ async function open(
       session.path = path;
       view.setRepository(path, opened.value.detailsLayout);
       session.menu = menuOf(shown);
-      session.showRemoteBranches = shown.showRemoteBranches;
+      session.shown = shownReferences(shown);
       // Indeterminate until here, because nothing had said what this repository keeps.
       shell.branches.remotes.indeterminate = false;
-      shell.branches.remotes.checked = shown.showRemoteBranches;
+      shell.branches.remotes.checked = session.shown.showRemoteBranches;
+      shell.references.show(session.shown);
     }
     receive(shell, view, session, reply, true);
   });
@@ -317,12 +288,12 @@ function choose(
   view: GraphTableView,
   session: Session,
   menu: BranchMenu,
-  showRemoteBranches = session.showRemoteBranches,
+  shown = session.shown,
 ): void {
-  const before = selectionOf(session.menu, session.showRemoteBranches);
-  const selection = selectionOf(menu, showRemoteBranches);
+  const before = selectionOf(session.menu, session.shown);
+  const selection = selectionOf(menu, shown);
   session.menu = menu;
-  session.showRemoteBranches = showRemoteBranches;
+  session.shown = shown;
   showBranches(shell, session);
   if (sameSelection(before, selection)) {
     return;
@@ -378,8 +349,12 @@ function connectBranches(shell: Shell, view: GraphTableView, session: Session): 
     choose(shell, view, session, toggleBranch(session.menu, name));
   });
   shell.branches.remotes.addEventListener('change', () => {
-    const show = shell.branches.remotes.checked;
-    choose(shell, view, session, showingRemotes(session.menu, show), show);
+    const showRemoteBranches = shell.branches.remotes.checked;
+    const menu = showingRemotes(session.menu, showRemoteBranches);
+    choose(shell, view, session, menu, { ...session.shown, showRemoteBranches });
+  });
+  shell.references.onChange((change) => {
+    choose(shell, view, session, session.menu, { ...session.shown, ...change });
   });
 }
 
@@ -501,7 +476,7 @@ function start(): void {
     refs: null,
     menu: SHOW_ALL,
     entries: [],
-    showRemoteBranches: true,
+    shown: shownReferences({ branches: null, showRemoteBranches: true }),
     opening: connectOpenings(shell, keeping.bind(null, shell)),
   };
   connect(shell, view, session);

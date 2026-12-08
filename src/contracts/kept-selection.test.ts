@@ -76,6 +76,56 @@ describe('a kept record', () => {
   });
 });
 
+const SWITCHES = ['showTags', 'showCommitsOnlyReferencedByTags', 'showStashes'] as const;
+
+describe('a kept record with the three further switches', () => {
+  it.each(SWITCHES)('keeps %s as true or false, and leaves it absent when it is absent', (name) => {
+    for (const value of [true, false]) {
+      expect(keptSelection({ ...EVERY, [name]: value })).toEqual({ ...EVERY, [name]: value });
+      expect(keptSelection({ ...shown(FEATURE), [name]: value })).toEqual({
+        ...shown(FEATURE),
+        [name]: value,
+      });
+    }
+    expect(Object.keys(keptSelection(EVERY) ?? {})).toEqual(['branches', 'showRemoteBranches']);
+    expect(Object.keys(keptSelection(shown(FEATURE)) ?? {})).toEqual([
+      'branches',
+      'showRemoteBranches',
+    ]);
+  });
+
+  it('keeps all three at once and nothing else', () => {
+    const record = {
+      ...shown(FEATURE),
+      showTags: false,
+      showCommitsOnlyReferencedByTags: true,
+      showStashes: false,
+      written: 'by hand',
+    };
+    expect(keptSelection(record)).toEqual({
+      branches: [FEATURE],
+      showRemoteBranches: true,
+      showTags: false,
+      showCommitsOnlyReferencedByTags: true,
+      showStashes: false,
+    });
+    expect(keptSelection({ ...record, branches: null })).toEqual({
+      branches: null,
+      showRemoteBranches: true,
+      showTags: false,
+      showCommitsOnlyReferencedByTags: true,
+      showStashes: false,
+    });
+  });
+
+  it.each(SWITCHES)('is nothing when %s is present and not a boolean', (name) => {
+    for (const value of [null, 0, 1, 'true', 'false', [], {}]) {
+      expect(keptSelection({ ...EVERY, [name]: value })).toBeNull();
+      expect(keptSelection({ ...shown(FEATURE), [name]: value })).toBeNull();
+    }
+  });
+});
+
 describe('a kept record that is not one this application wrote', () => {
   it('is nothing when it is not an object, or nothing at all', () => {
     for (const value of [null, undefined, 0, 1, true, false, '', 'text', []]) {
@@ -156,6 +206,22 @@ describe('the kept branches a repository still has', () => {
   it('leave out a tag, the stash, or a local name standing for a remote one', () => {
     const lookalikes = ['refs/heads/light', 'refs/heads/stash', 'refs/heads/origin/feature'];
     expect(survivingSelection(shown(MAIN, ...lookalikes), REMOTES)).toEqual(shown(MAIN));
+  });
+
+  it('keep every switch the selection carries, whether or not a branch is dropped', () => {
+    const flags = { showTags: false, showCommitsOnlyReferencedByTags: false, showStashes: false };
+    expect(survivingSelection({ ...shown(FEATURE, 'refs/heads/gone'), ...flags }, REMOTES)).toEqual(
+      {
+        ...shown(FEATURE),
+        ...flags,
+      },
+    );
+    expect(survivingSelection({ ...shown('refs/heads/gone'), ...flags }, REMOTES)).toEqual({
+      ...EVERY,
+      ...flags,
+    });
+    const absent = survivingSelection(shown(FEATURE, 'refs/heads/gone'), REMOTES);
+    expect(Object.keys(absent)).toEqual(['branches', 'showRemoteBranches']);
   });
 
   it('are every branch when none is left, keeping whether remote branches are shown', () => {

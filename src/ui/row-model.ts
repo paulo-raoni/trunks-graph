@@ -41,14 +41,22 @@ const ABBREVIATED_HASH_LENGTH = 8;
 /**
  * Kinds that get a label, in the order the description column shows them: a
  * stash's first, where the reference extension was seen to start the column with
- * it (E04-M01-S14).
+ * it (E04-M01-S14). A remote's symbolic HEAD sits between the local branches and
+ * the remote branches, so `origin/HEAD` is to the left of `origin/main`
+ * (E01-M02-S04).
  */
 const LABELLED_KINDS: readonly RefKind[] = [
   RefKind.Stash,
   RefKind.LocalHead,
+  RefKind.RemoteSymbolicHead,
   RefKind.RemoteBranch,
   RefKind.Tag,
 ];
+
+/** {@link LABELLED_KINDS} while remote HEADs are hidden: the same, without theirs. */
+const KINDS_WITHOUT_REMOTE_HEADS: readonly RefKind[] = LABELLED_KINDS.filter(
+  (kind) => kind !== RefKind.RemoteSymbolicHead,
+);
 
 /** What a remote's symbolic HEAD is named after its remote: `origin/HEAD`. */
 const SYMBOLIC_HEAD_SUFFIX = '/HEAD';
@@ -126,33 +134,39 @@ function dateOf(page: GraphPage, commitRow: number, options: GraphOptions, now: 
 /**
  * The references sitting on `commitRow`, in the order the column shows them.
  *
- * It walks the whole block **once per labelled kind** — four times — for each
- * row that is about to be written, which is what puts the labels in kind order
- * without a sort. That is four times the repository's reference count and
- * nothing to do with its commit count, so a scroll of one row costs four walks
- * however many commits are loaded. An index over the block, built once per page,
+ * It walks the whole block **once per labelled kind** — five times, four while
+ * remote HEADs are hidden — for each row that is about to be written, which is
+ * what puts the labels in kind order without a sort. That is five times the
+ * repository's reference count and nothing to do with its commit count, so a
+ * scroll of one row costs five walks however many commits are loaded. An index over the block, built once per page,
  * would turn that into a lookup and would be the obvious next step if a
  * repository with thousands of tags ever measured badly; it is not built now
  * because the measurement that would justify it does not exist yet
- * (`AGENTS.md` §7), and the constant is not what would decide it — four walks
+ * (`AGENTS.md` §7), and the constant is not what would decide it — five walks
  * and one walk are both linear in the reference count.
  *
  * Only the kinds the reference behaviour names are shown. A remote's symbolic
- * HEAD points at a commit too, and showing it would put `origin/HEAD` beside
- * `origin/main` on the same row. A stash's reference was left out as well until
+ * HEAD is one of them, as its own label beside `origin/main`, since E01-M02-S04,
+ * unless the options hide it. A stash's reference was left out as well until
  * E04-M01-S14, because it pointed at the commit the stash was made on and would
  * have put a `stash` label on an ordinary commit; it now points at the stash's
  * own row, which is where the reference extension shows it.
  *
  * **Combining adds no walk.** The pass for remote branches visits every
  * reference, so it also collects the page's known remotes there, the names of the
- * remotes' symbolic HEADs less their `/HEAD`; `combineLabels` then runs over the
- * handful of labels found for this row (E01-M02-S03).
+ * remotes' symbolic HEADs less their `/HEAD`, whether or not their labels are
+ * shown; `combineLabels` then runs over the handful of labels found for this row
+ * (E01-M02-S03).
  */
-function labelsOn(page: GraphPage, commitRow: number, combine: boolean): readonly RowLabel[] {
+function labelsOn(
+  page: GraphPage,
+  commitRow: number,
+  combine: boolean,
+  kinds: readonly RefKind[],
+): readonly RowLabel[] {
   const found: RowLabel[] = [];
   const knownRemotes: string[] = [];
-  for (const kind of LABELLED_KINDS) {
+  for (const kind of kinds) {
     for (let ref = 0; ref < refCount(page.refs); ref += 1) {
       const refKind = refKindOf(page.refs, ref);
       if (kind === RefKind.RemoteBranch && refKind === RefKind.RemoteSymbolicHead) {
@@ -201,7 +215,12 @@ export function rowViewAt(
     date: dateOf(page, commitRow, options, now),
     author: authorOf(page.commits, commitRow).name,
     hash: hexHashOf(page.commits, commitRow).slice(0, ABBREVIATED_HASH_LENGTH),
-    labels: labelsOn(page, commitRow, options.branchLabels === 'combined'),
+    labels: labelsOn(
+      page,
+      commitRow,
+      options.branchLabels === 'combined',
+      options.showRemoteHeads ? LABELLED_KINDS : KINDS_WITHOUT_REMOTE_HEADS,
+    ),
     colourIndex,
     isHead: (entryAt(page.layout.flags, row) & RowFlag.Head) !== 0,
   };

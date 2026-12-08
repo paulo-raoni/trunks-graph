@@ -7,11 +7,12 @@ const DATE_FORMATS = ['date-time', 'date', 'iso-date-time', 'iso-date', 'relativ
 const BRANCH_LABELS = ['combined', 'separate'];
 
 describe('the defaults', () => {
-  it('are the author date, as date and time, with local and remote branches combined', () => {
+  it('are the author date, as date and time, local and remote branches combined, remote HEADs shown', () => {
     expect(DEFAULT_GRAPH_OPTIONS).toEqual({
       dateType: 'author',
       dateFormat: 'date-time',
       branchLabels: 'combined',
+      showRemoteHeads: true,
     });
   });
 
@@ -26,6 +27,7 @@ describe('keptGraphOptions', () => {
       dateType,
       dateFormat: 'date',
       branchLabels: 'combined',
+      showRemoteHeads: true,
     });
   });
 
@@ -34,6 +36,7 @@ describe('keptGraphOptions', () => {
       dateType: 'commit',
       dateFormat,
       branchLabels: 'combined',
+      showRemoteHeads: true,
     });
   });
 });
@@ -44,6 +47,7 @@ describe('keptGraphOptions, with branch labels', () => {
       dateType: 'commit',
       dateFormat: 'date',
       branchLabels,
+      showRemoteHeads: true,
     });
   });
 
@@ -59,6 +63,7 @@ describe('keptGraphOptions, with branch labels', () => {
       dateType: 'commit',
       dateFormat: 'iso-date',
       branchLabels: 'separate',
+      showRemoteHeads: true,
     });
     expect(answer).not.toHaveProperty('extra');
     expect(answer).not.toBe(given);
@@ -70,18 +75,54 @@ describe('keptGraphOptions, with branch labels', () => {
       dateType: 'commit',
       dateFormat: 'date-time',
       branchLabels: 'combined',
+      showRemoteHeads: true,
     });
     expect(keptGraphOptions({ dateFormat: 'relative' })).toEqual({
       dateType: 'author',
       dateFormat: 'relative',
       branchLabels: 'combined',
+      showRemoteHeads: true,
     });
     expect(keptGraphOptions({ branchLabels: 'separate' })).toEqual({
       dateType: 'author',
       dateFormat: 'date-time',
       branchLabels: 'separate',
+      showRemoteHeads: true,
     });
     expect(keptGraphOptions({})).toEqual(DEFAULT_GRAPH_OPTIONS);
+  });
+});
+
+describe('keptGraphOptions, with remote HEADs', () => {
+  it.each([true, false])('keeps remote HEADs %j', (showRemoteHeads) => {
+    expect(keptGraphOptions({ showRemoteHeads })).toEqual({
+      ...DEFAULT_GRAPH_OPTIONS,
+      showRemoteHeads,
+    });
+  });
+
+  it('reads remote HEADs that are absent as shown, and keeps the other fields', () => {
+    expect(keptGraphOptions({ dateType: 'commit' })).toEqual({
+      ...DEFAULT_GRAPH_OPTIONS,
+      dateType: 'commit',
+      showRemoteHeads: true,
+    });
+  });
+
+  it('keeps remote HEADs beside every other field', () => {
+    expect(
+      keptGraphOptions({
+        dateType: 'commit',
+        dateFormat: 'relative',
+        branchLabels: 'separate',
+        showRemoteHeads: false,
+      }),
+    ).toEqual({
+      dateType: 'commit',
+      dateFormat: 'relative',
+      branchLabels: 'separate',
+      showRemoteHeads: false,
+    });
   });
 });
 
@@ -99,6 +140,15 @@ describe('keptGraphOptions, refusing', () => {
     ['branch labels that are not one of the two', { branchLabels: 'merged' }],
     ['branch labels of the wrong type', { branchLabels: true }],
     ['null branch labels', { branchLabels: null }],
+    ['remote HEADs of the wrong type', { showRemoteHeads: 'true' }],
+    ['remote HEADs as the string false', { showRemoteHeads: 'false' }],
+    ['remote HEADs as a number', { showRemoteHeads: 1 }],
+    ['remote HEADs as zero', { showRemoteHeads: 0 }],
+    ['null remote HEADs', { showRemoteHeads: null }],
+    [
+      'good options beside remote HEADs of the wrong type',
+      { dateType: 'commit', showRemoteHeads: [] },
+    ],
     ['branch labels spelt in capitals', { branchLabels: 'Combined' }],
     [
       'good dates beside unknown branch labels',

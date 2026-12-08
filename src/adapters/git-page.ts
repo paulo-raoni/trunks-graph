@@ -1,4 +1,4 @@
-import { FailureKind, HASH_BYTE_LENGTH, UNKNOWN_INDEX } from '../contracts/index';
+import { FailureKind, HASH_BYTE_LENGTH, shownReferences, UNKNOWN_INDEX } from '../contracts/index';
 import type { CommitColumns, Result } from '../contracts/index';
 import {
   addStashReferences,
@@ -151,6 +151,21 @@ async function readStashes(executable: string, repositoryPath: string): Promise<
   return { ok: true, value: finishStashList(parser) };
 }
 
+/**
+ * Read the stash entries while the request shows stashes, and none otherwise: a
+ * page with stashes hidden has no stash row, no stash reference and no stash base
+ * to walk, and the stash list is not asked for.
+ */
+async function readShownStashes(
+  executable: string,
+  request: PageRequest,
+): Promise<Result<StashList>> {
+  const shown = request.selection === undefined || shownReferences(request.selection).showStashes;
+  return shown
+    ? readStashes(executable, request.repositoryPath)
+    : { ok: true, value: finishStashList(createStashListParser()) };
+}
+
 /** Read the references, and put the stash entries after them in one list. */
 async function readReferences(
   executable: string,
@@ -162,7 +177,11 @@ async function readReferences(
   const references = createReferenceParser(list);
   const named = await runGit({
     executable,
-    args: referenceArgs(repositoryPath, request.selection?.showRemoteBranches),
+    args: referenceArgs(
+      repositoryPath,
+      request.selection?.showRemoteBranches,
+      request.selection === undefined || shownReferences(request.selection).showTags,
+    ),
     onOutput: (chunk) => {
       pushReferences(references, chunk);
     },
@@ -253,7 +272,7 @@ export async function readGitPage(
       ? probe
       : { ...probe, kind: FailureKind.NotARepository };
   }
-  const stashes = await readStashes(executable, request.repositoryPath);
+  const stashes = await readShownStashes(executable, request);
   if (!stashes.ok) {
     return stashes;
   }

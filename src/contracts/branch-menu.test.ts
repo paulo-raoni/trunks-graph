@@ -201,29 +201,62 @@ describe('hiding remote branches', () => {
   });
 });
 
+const SHOWN = {
+  showRemoteBranches: true,
+  showTags: true,
+  showCommitsOnlyReferencedByTags: true,
+  showStashes: true,
+};
+const NO_REMOTES = { ...SHOWN, showRemoteBranches: false };
+
 describe('the selection the graph is asked for', () => {
   it('is every branch while Show All is checked, even with every entry checked', () => {
-    expect(selectionOf(SHOW_ALL, true)).toEqual({ branches: null, showRemoteBranches: true });
-    expect(selectionOf(EVERY, false)).toEqual({ branches: null, showRemoteBranches: false });
+    expect(selectionOf(SHOW_ALL, SHOWN)).toEqual({ branches: null, ...SHOWN });
+    expect(selectionOf(EVERY, NO_REMOTES)).toEqual({ branches: null, ...NO_REMOTES });
   });
 
   it('is the checked branches otherwise', () => {
-    expect(selectionOf(menu(false, FEATURE, MAIN), true)).toEqual({
+    expect(selectionOf(menu(false, FEATURE, MAIN), SHOWN)).toEqual({
       branches: [FEATURE, MAIN],
-      showRemoteBranches: true,
+      ...SHOWN,
+    });
+  });
+
+  it('holds all four switches as they are given', () => {
+    const shown = { ...SHOWN, showTags: false, showCommitsOnlyReferencedByTags: false };
+    expect(selectionOf(SHOW_ALL, shown)).toEqual({ branches: null, ...shown });
+    expect(selectionOf(SHOW_ALL, { ...SHOWN, showStashes: false })).toEqual({
+      branches: null,
+      ...SHOWN,
+      showStashes: false,
     });
   });
 
   it('is the same as another only when both ask for the same page', () => {
-    const all = selectionOf(SHOW_ALL, true);
-    expect(sameSelection(all, selectionOf(EVERY, true))).toBe(true);
-    expect(sameSelection(all, selectionOf(SHOW_ALL, false))).toBe(false);
+    const all = selectionOf(SHOW_ALL, SHOWN);
+    expect(sameSelection(all, selectionOf(EVERY, SHOWN))).toBe(true);
+    expect(sameSelection(all, selectionOf(SHOW_ALL, NO_REMOTES))).toBe(false);
     expect(sameSelection(all, { branches: [], showRemoteBranches: true })).toBe(false);
     const two = { branches: ['refs/heads/a', 'refs/heads/b'], showRemoteBranches: true };
     expect(sameSelection(two, { ...two, branches: ['refs/heads/a', 'refs/heads/b'] })).toBe(true);
     expect(sameSelection(two, { ...two, branches: ['refs/heads/b', 'refs/heads/a'] })).toBe(false);
     expect(sameSelection(two, { ...two, branches: ['refs/heads/a,refs/heads/b'] })).toBe(false);
   });
+
+  it.each(['showTags', 'showCommitsOnlyReferencedByTags', 'showStashes'] as const)(
+    'is not the same when only %s differs, and is when it is absent against true',
+    (name) => {
+      const all = selectionOf(SHOW_ALL, SHOWN);
+      expect(sameSelection(all, { ...all, [name]: false })).toBe(false);
+      expect(sameSelection({ ...all, [name]: false }, all)).toBe(false);
+      expect(sameSelection({ ...all, [name]: false }, { ...all, [name]: false })).toBe(true);
+      expect(sameSelection(all, { branches: null, showRemoteBranches: true })).toBe(true);
+      expect(sameSelection({ branches: null, showRemoteBranches: true }, all)).toBe(true);
+      expect(
+        sameSelection({ branches: null, showRemoteBranches: true }, { ...all, [name]: false }),
+      ).toBe(false);
+    },
+  );
 });
 
 describe('what the closed box says', () => {

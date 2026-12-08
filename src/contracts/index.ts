@@ -96,6 +96,8 @@ export type { RowMove } from './row-moves';
  * gate's scope.
  */
 export { keptSelection, openingSelection, survivingSelection } from './kept-selection';
+export { shownReferences, walksTags } from './shown-references';
+export type { ShownReferences } from './shown-references';
 
 /**
  * The details of one commit or of the uncommitted changes, asked for on their

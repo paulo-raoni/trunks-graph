@@ -256,12 +256,12 @@ test('the panel is reached and both options are changed from the keyboard alone'
     await expect(button(page)).toHaveAttribute('aria-expanded', 'true');
     await page.keyboard.press('Tab');
     await expect(page.getByRole('combobox', { name: 'Branch Labels' })).toBeFocused();
-    // The panel's last part is the Show Remote Branches checkbox, enabled by the open repository.
+    // The panel's first checkbox is Show Remote Branches, enabled by the open repository.
     await page.keyboard.press('Tab');
     await expect(remotes(page)).toBeFocused();
     await expect(button(page)).toHaveAttribute('aria-expanded', 'true');
-    // Tab on to Theme: the focus leaving the control closes the panel.
-    await page.keyboard.press('Tab');
+    // Tab on through the four checkboxes after it to Theme: the focus leaving the control closes the panel.
+    await tabTo(page, page.getByRole('combobox', { name: 'Theme' }), 5);
     await expect(page.getByRole('combobox', { name: 'Theme' })).toBeFocused();
     await expect(button(page)).toHaveAttribute('aria-expanded', 'false');
   });
@@ -353,8 +353,8 @@ test('a value the page did not offer, sent through the bridge, is refused and ch
       replies.push(await bridge.graphOptions());
       return replies;
     });
-    const value = { dateType: 'commit', dateFormat: 'iso-date', branchLabels: 'combined' };
-    const inForce = { ok: true, value };
+    const chosen = { dateType: 'commit', dateFormat: 'iso-date', branchLabels: 'combined' };
+    const inForce = { ok: true, value: { ...chosen, showRemoteHeads: true } };
     expect(refused).toEqual(Array.from({ length: 6 }, () => inForce));
     expect(readFileSync(join(home, 'graph-options'), 'utf8')).toBe(kept);
     await expect(dateOf(page)).toHaveText('2023-11-14');
