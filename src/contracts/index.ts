@@ -200,8 +200,15 @@ export type { DetailsLayout, DetailsOptions, DetailsPlace } from './details-layo
  * pass, and how the Date column spells a date (E01-M02-S01).
  */
 export { dateText } from './date-text';
-export { DEFAULT_GRAPH_OPTIONS, keptGraphOptions } from './graph-options';
-export type { DateFormat, DateType, GraphOptions } from './graph-options';
+export { BRANCH_LABELS, DEFAULT_GRAPH_OPTIONS, keptGraphOptions } from './graph-options';
+export type { BranchLabels, DateFormat, DateType, GraphOptions } from './graph-options';
+
+/**
+ * Which remote-tracking branches join their local branch's label on one row
+ * (E01-M02-S03).
+ */
+export { combineLabels, trackingRemote } from './branch-labels';
+export type { BranchLabel, CombinedLabel } from './branch-labels';
 
 export { CHANNELS, ThemeChoice } from './ipc';
 export type {

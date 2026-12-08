@@ -2,6 +2,7 @@ import { RefKind } from '../contracts/index';
 
 import { inboxIcon } from './inbox-icon';
 import { laneColour } from './palette';
+import { branchIcon, tagIcon } from './ref-icons';
 import type { RowLabel, RowView } from './row-model';
 
 /**
@@ -29,6 +30,15 @@ const LABEL_CLASS: Readonly<Record<RefKind, string>> = {
   [RefKind.Tag]: 'ref ref--tag',
   [RefKind.RemoteSymbolicHead]: 'ref',
   [RefKind.Stash]: 'ref ref--stash',
+};
+
+/** The icon on a label's square, by kind: a stash's tray, a tag's tag, a branch's branch. */
+const LABEL_ICON: Readonly<Record<RefKind, () => SVGSVGElement>> = {
+  [RefKind.LocalHead]: branchIcon,
+  [RefKind.RemoteBranch]: branchIcon,
+  [RefKind.Tag]: tagIcon,
+  [RefKind.RemoteSymbolicHead]: branchIcon,
+  [RefKind.Stash]: inboxIcon,
 };
 
 /** The cells of one row, kept so that writing one does not have to find them. */
@@ -68,10 +78,19 @@ export function createRowElement(): RowElement {
   return { root, labels, headMark, subject, date, author, hash };
 }
 
+/** A new empty `span` of class `className`. */
+function part(className: string): HTMLElement {
+  const element = document.createElement('span');
+  element.className = className;
+  return element;
+}
+
 /**
- * One label: the reference's name in a box of its lane's colour; for a stash, a
- * box of two parts, a square of the lane's colour holding an inbox tray, then
- * the name (E04-M01-S14).
+ * One label, as the reference extension was seen to draw it (E04-M01-S14,
+ * E01-M02-S03): a square of the lane's colour holding the kind's icon, then the
+ * name, and for each remote combined into it a thin divider and a section holding
+ * the remote's name. Every part is one element; the icon holds no text, so a label
+ * of one section reads its name as its whole text.
  */
 function labelElement(label: RowLabel, colour: string): HTMLElement {
   const element = document.createElement('span');
@@ -79,17 +98,16 @@ function labelElement(label: RowLabel, colour: string): HTMLElement {
     ? `${LABEL_CLASS[label.kind]} ref--checked-out`
     : LABEL_CLASS[label.kind];
   element.style.setProperty('--ref-colour', colour);
-  if (label.kind !== RefKind.Stash) {
-    element.textContent = label.name;
-    return element;
-  }
-  const icon = document.createElement('span');
-  icon.className = 'ref__icon';
-  icon.append(inboxIcon());
-  const name = document.createElement('span');
-  name.className = 'ref__name';
+  const icon = part('ref__icon');
+  icon.append(LABEL_ICON[label.kind]());
+  const name = part('ref__name');
   name.textContent = label.name;
   element.append(icon, name);
+  for (const remote of label.remotes) {
+    const section = part('ref__remote');
+    section.textContent = remote;
+    element.append(part('ref__divider'), section);
+  }
   return element;
 }
 

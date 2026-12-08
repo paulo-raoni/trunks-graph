@@ -32,6 +32,9 @@ export type DateType = 'author' | 'commit';
 /** How the Date column spells a date. */
 export type DateFormat = 'date-time' | 'date' | 'iso-date-time' | 'iso-date' | 'relative';
 
+/** Whether a local branch and its remote-tracking branches on one commit are one label or several. */
+export type BranchLabels = 'combined' | 'separate';
+
 /** The values of {@link GraphOptions.dateType}, the default first. */
 export const DATE_TYPES: readonly DateType[] = ['author', 'commit'];
 
@@ -44,16 +47,24 @@ export const DATE_FORMATS: readonly DateFormat[] = [
   'relative',
 ];
 
+/** The values of {@link GraphOptions.branchLabels}, the default first. */
+export const BRANCH_LABELS: readonly BranchLabels[] = ['combined', 'separate'];
+
 /** The options of the graph: the application's, kept across restarts. */
 export interface GraphOptions {
   readonly dateType: DateType;
   readonly dateFormat: DateFormat;
+  readonly branchLabels: BranchLabels;
 }
 
-/** The options a person who never chose one has: the author date, as date and time. */
+/**
+ * The options a person who never chose one has: the author date, as date and
+ * time, and a local branch and its remote as one label.
+ */
 export const DEFAULT_GRAPH_OPTIONS: GraphOptions = /* @__PURE__ */ Object.freeze({
   dateType: 'author',
   dateFormat: 'date-time',
+  branchLabels: 'combined',
 });
 
 function isOneOf<T extends string>(values: readonly T[], value: unknown): value is T {
@@ -76,9 +87,14 @@ export function keptGraphOptions(value: unknown): GraphOptions | null {
   const {
     dateType = DEFAULT_GRAPH_OPTIONS.dateType,
     dateFormat = DEFAULT_GRAPH_OPTIONS.dateFormat,
+    branchLabels = DEFAULT_GRAPH_OPTIONS.branchLabels,
   } = value as Partial<Record<string, unknown>>;
-  if (!isOneOf(DATE_TYPES, dateType) || !isOneOf(DATE_FORMATS, dateFormat)) {
+  if (
+    !isOneOf(DATE_TYPES, dateType) ||
+    !isOneOf(DATE_FORMATS, dateFormat) ||
+    !isOneOf(BRANCH_LABELS, branchLabels)
+  ) {
     return null;
   }
-  return { dateType, dateFormat };
+  return { dateType, dateFormat, branchLabels };
 }

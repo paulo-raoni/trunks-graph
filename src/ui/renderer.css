@@ -451,6 +451,7 @@ body {
   top: 0;
   right: 0;
   left: 0;
+  cursor: pointer;
 }
 
 .row__cell,
@@ -487,11 +488,21 @@ body {
   font-family: monospace;
 }
 
+/*
+ * A label, as the reference extension was seen to draw it (E04-M01-S14,
+ * E01-M02-S03): a square of the lane's colour holding an icon, then the name,
+ * on dark grey inside a thin grey outline, whatever the kind. The grey was seen
+ * in a dark theme only, and is the same in both themes here. The pointer over a
+ * label is the plain arrow, where the row's is a hand (E01-M02-S03).
+ */
 .ref {
-  padding: 0 5px;
-  border: 1px solid var(--ref-colour);
+  display: flex;
+  overflow: hidden;
+  border: 1px solid #6e6e6e;
   border-radius: 3px;
-  color: var(--ref-colour);
+  background: #3c3c3c;
+  color: #e8e8e8;
+  cursor: default;
   font-size: 11px;
   line-height: 15px;
 }
@@ -515,29 +526,7 @@ body {
   border-radius: 50%;
 }
 
-.ref--remote {
-  border-style: dashed;
-}
-
-.ref--tag {
-  border-radius: 9px;
-}
-
-/*
- * A stash's label, as the reference extension was seen to draw it (E04-M01-S14):
- * a square of the stash's lane colour holding a white inbox tray, then the name
- * on dark grey inside a thin grey outline. The grey was seen in a dark theme
- * only, and is the same in both themes here.
- */
-.ref--stash {
-  display: flex;
-  overflow: hidden;
-  padding: 0;
-  border-color: #6e6e6e;
-  background: #3c3c3c;
-  color: #e8e8e8;
-}
-
+/* The square of the lane's colour holding the kind's white icon. */
 .ref__icon {
   display: flex;
   width: 15px;
@@ -552,8 +541,24 @@ body {
   height: 11px;
 }
 
-.ref__name {
+.ref__name,
+.ref__remote {
   padding: 0 5px;
+}
+
+/*
+ * A remote combined into a local branch's label: a thin divider, then the
+ * remote's name in italic, in regular weight whether or not the branch is
+ * checked out (E01-M02-S03).
+ */
+.ref__divider {
+  width: 1px;
+  background: #6e6e6e;
+}
+
+.ref__remote {
+  font-style: italic;
+  font-weight: 400;
 }
 
 .graph__canvas {
