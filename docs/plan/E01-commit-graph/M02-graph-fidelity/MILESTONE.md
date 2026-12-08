@@ -52,6 +52,12 @@ S03 shares label files with S02, so it runs in its own wave after it, and the la
 reference (the observations of 2026-12-06 record it as owed), and S09 is the slice that builds that menu. S05 puts the
 commit order in the graph options, per repository, and S09 adds it to the header's menu once the menu is observed.
 
+**The owner ruled on 2026-12-08 that S05's first-parent view draws as the reference's does:** with only first parents
+followed, a merge still draws its line to a later parent when that parent is listed in the view, as the reference did
+on 2026-12-06 for a merged branch that kept its ref. Because the graph is read in pages and its rows are never redrawn,
+the commits the view will list are read in full before the first page, when the option is on; the owner accepted that
+cost to opening a repository over drawing no such line, as git's own `--first-parent` graph does.
+
 Scope and boundary of each slice live **only** in its task file (`AGENTS.md` §3). S01 holds the store and the control
 every later slice adds its options to, so the waves after it share that file and mostly run one after another; the
 waves are revised when the tasks are written.
