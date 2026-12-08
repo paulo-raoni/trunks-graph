@@ -329,7 +329,7 @@ test('on chaos each order and first parent redraw the table, and everything is p
           `document.querySelector('.graph__scroll').scrollTop = ${String(offset)}`,
         );
         await page.waitForTimeout(100);
-        expect(await page.locator(ROWS).count()).toBeGreaterThan(0);
+        await expect(page.locator(ROWS).first()).toBeVisible();
       }
       await expect(page.locator('.failure')).toBeHidden();
     };
