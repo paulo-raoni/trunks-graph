@@ -87,6 +87,9 @@ export const GRAPH_PADDING = 12;
 /** Radius of a commit's dot. */
 export const VERTEX_RADIUS = 3.5;
 
+/** Radius of the dot of the vertex the pointer is on, drawn over the normal one (E01-M02-S08). */
+export const HOVERED_VERTEX_RADIUS = 5;
+
 /**
  * Radius of the filled disc at the centre of a stash's ring: a third of the
  * ring's width across, as the reference extension was seen to draw it
@@ -530,10 +533,9 @@ function piece(
  * (`docs/ADR-0002-architecture-and-performance.md` decision 5). Both coordinates
  * are in the canvas's own frame, which is the viewport's.
  *
- * Nothing calls it yet — selection is E03 and tooltips are E01-M02 — and it is
- * here because it is the arithmetic the recycling scheme is judged against from
- * the other direction: a vertex is drawn where this says it is, or one of the two
- * is wrong. With the details of row `open` showing (E04-M01-S09) the point is
+ * The vertex tooltip calls it (E01-M02-S08), and it is the arithmetic the recycling
+ * scheme is judged against from the other direction: a vertex is drawn where this
+ * says it is, or one of the two is wrong. With the details of row `open` showing (E04-M01-S09) the point is
  * placed among the rows as `rowAtOffset` does, so a point inside the area is
  * the open row's and is far from its vertex, and a point under the area is on
  * the row it is drawn on.
