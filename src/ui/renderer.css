@@ -22,6 +22,7 @@
   --line: light-dark(#e2e2e2, #333333);
   --raised: light-dark(#f3f3f3, #262626);
   --open-row: light-dark(#e8eef7, #2d3340);
+  --hover-row: light-dark(#ebebeb, #2c2c2c);
   --added: light-dark(#1a7f37, #56d364);
   --deleted: light-dark(#cf222e, #ff7b72);
   --tool-active: light-dark(#ffffff, #3a3a3a);
@@ -669,6 +670,87 @@ body {
 /* The details area (E04-M01-S09). */
 .row--open {
   background: var(--open-row);
+}
+
+/*
+ * The row whose vertex the pointer is on (E01-M02-S08): a background that wins over
+ * the open row's, and the plain arrow where the row's is a hand.
+ */
+.row--hovered {
+  background: var(--hover-row);
+  cursor: default;
+}
+
+/*
+ * The vertex tooltip (E01-M02-S08): a box beside the hovered vertex, bordered in the
+ * lane's colour, which a short line of the same colour joins to the vertex. It takes
+ * no pointer events, and its body is what is cut when the view is too short.
+ */
+.graph__tooltip {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  width: max-content;
+  flex-direction: column;
+  border: 1px solid var(--tooltip-colour, var(--line));
+  border-radius: 4px;
+  background: var(--raised);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 400;
+  pointer-events: none;
+}
+
+.graph__tooltip::before {
+  position: absolute;
+  top: var(--tooltip-line, 0);
+  right: 100%;
+  width: 8px;
+  border-top: 1px solid var(--tooltip-colour, var(--line));
+  content: '';
+}
+
+.tooltip__body {
+  min-height: 0;
+  padding: 6px 8px;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.tooltip__title {
+  font-weight: 700;
+}
+
+.tooltip__line,
+.tooltip__section {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.tooltip__not {
+  font-style: italic;
+  font-weight: 700;
+}
+
+.tooltip__chips {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  gap: 4px;
+}
+
+.tooltip__chip {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.tooltip__remote {
+  font-style: italic;
 }
 
 .details {

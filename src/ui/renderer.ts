@@ -149,6 +149,8 @@ interface Session {
   shown: ShownReferences;
   /** What the Commit Order list and the three boxes after it have chosen. */
   walk: CommitWalk;
+  /** The walk of the state the main process holds, as far as this window has seen (E01-M02-S08). */
+  drawnWalk: CommitWalk;
   /** Run an open, with its notice (`Open` of `./opening.ts`). */
   readonly opening: ReturnType<typeof connectOpenings>;
 }
@@ -199,6 +201,7 @@ function receive(
   view: GraphTableView,
   session: Session,
   reply: Result<GraphPage>,
+  walk: CommitWalk,
   opened = false,
 ): void {
   if (!reply.ok) {
@@ -213,6 +216,8 @@ function receive(
   // A repository is shown, so Refresh is usable, unless a Refresh is still
   // reading: this may be another request's reply, and only its own answers it.
   shell.refresh.disabled = session.busy.has(shell.refresh);
+  session.drawnWalk = walk;
+  view.setFirstParentOnly(walk.onlyFollowFirstParent);
   if (opened) {
     view.showOpenedPage(reply.value);
   } else {
@@ -274,13 +279,14 @@ async function open(
       session.menu = menuOf(shown);
       session.shown = shownReferences(shown);
       session.walk = commitWalk(shown);
+      session.drawnWalk = session.walk;
       // Indeterminate until here, because nothing had said what this repository keeps.
       shell.branches.remotes.indeterminate = false;
       shell.branches.remotes.checked = session.shown.showRemoteBranches;
       shell.references.show(session.shown);
       shell.commitWalk.show(session.walk);
     }
-    receive(shell, view, session, reply, true);
+    receive(shell, view, session, reply, session.walk, true);
   });
 }
 
@@ -313,7 +319,7 @@ function choose(
     shell,
     (async (): Promise<void> => {
       const reply = await window.gitGraphical.refresh({ selection });
-      receive(shell, view, session, reply, true);
+      receive(shell, view, session, reply, walk, true);
     })(),
   );
 }
@@ -381,7 +387,7 @@ function connect(shell: Shell, view: GraphTableView, session: Session): void {
       shell,
       whileBusy(session, shell.refresh, REFRESH_LABELS, async () => {
         const reply = await window.gitGraphical.refresh({});
-        receive(shell, view, session, reply);
+        receive(shell, view, session, reply, session.drawnWalk);
         // The uncommitted changes may have changed; a commit's details cannot.
         if (reply.ok) {
           view.rereadUncommitted();
@@ -406,7 +412,7 @@ function connect(shell: Shell, view: GraphTableView, session: Session): void {
       (async (): Promise<void> => {
         try {
           const reply = await window.gitGraphical.loadMoreCommits({ count: LOAD_MORE_COMMITS });
-          receive(shell, view, session, reply);
+          receive(shell, view, session, reply, session.drawnWalk);
         } finally {
           view.setLoadingMore(false);
         }
@@ -462,6 +468,7 @@ function start(): void {
     entries: [],
     shown: shownReferences({ branches: null, showRemoteBranches: true }),
     walk: DEFAULT_COMMIT_WALK,
+    drawnWalk: DEFAULT_COMMIT_WALK,
     opening: connectOpenings(shell, keeping.bind(null, shell)),
   };
   connect(shell, view, session);

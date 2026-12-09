@@ -140,6 +140,7 @@
       "src/contracts/result.ts",
       "src/contracts/row-moves.ts",
       "src/contracts/shown-references.ts",
+      "src/contracts/vertex-tooltip.ts",
       "src/ui/aligned-labels.ts",
       "src/ui/branch-control.ts",
       "src/ui/commit-walk.ts",
@@ -163,6 +164,7 @@
       "src/ui/opening.ts",
       "src/ui/palette.ts",
       "src/ui/pixel-ratio.ts",
+      "src/ui/pool-rows.ts",
       "src/ui/ref-icons.ts",
       "src/ui/renderer.ts",
       "src/ui/reporting.ts",
@@ -172,7 +174,8 @@
       "src/ui/shown-references.ts",
       "src/ui/status-text.ts",
       "src/ui/table-build.ts",
-      "src/ui/theme-choice.ts"
+      "src/ui/theme-choice.ts",
+      "src/ui/vertex-tooltip.ts"
     ]
   }
 }

@@ -6,6 +6,7 @@ import {
   DETAILS_HEIGHT,
   gapLines,
   gapSide,
+  HOVERED_VERTEX_RADIUS,
   laneCentreX,
   NO_ROW,
   rowTopY,
@@ -208,10 +209,15 @@ function paintUncommittedArrival(
  * line passes a row's centre height in its own lane, at least half a lane,
  * 7 pixels, from the ring's centre, and the ring's radius is half of that.
  */
-function clearInside(context: CanvasRenderingContext2D, x: number, y: number): void {
+function clearInside(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+): void {
   context.globalCompositeOperation = 'destination-out';
   context.beginPath();
-  context.arc(x, y, VERTEX_RADIUS, 0, Math.PI * 2);
+  context.arc(x, y, radius, 0, Math.PI * 2);
   context.fill();
   context.globalCompositeOperation = 'source-over';
 }
@@ -233,6 +239,11 @@ function clearInside(context: CanvasRenderingContext2D, x: number, y: number): v
  * flag belongs to the caller that prepends the row. Reading the two differently
  * is how the dot and the description end up disagreeing about the same row.
  *
+ * `radius` is the dot's, {@link VERTEX_RADIUS} for every vertex of the page and
+ * {@link HOVERED_VERTEX_RADIUS} for the hovered one (E01-M02-S08); a stash's centre
+ * disc and the disc cleared inside its ring scale with it, and at
+ * {@link VERTEX_RADIUS} nothing is drawn that was not drawn before it was a parameter.
+ *
  * HEAD's dot is drawn as any commit's: the reference extension was seen to draw
  * nothing around it, and to mark HEAD by a circle beside the branch's label
  * instead (E01-M02-S02, `./row-element`). `RowFlag.Head` is read through
@@ -245,6 +256,7 @@ function paintVertex(
   top: number,
   uncommitted: boolean,
   colours: string,
+  radius = VERTEX_RADIUS,
 ): void {
   const colour = laneColour(entryAt(rows.colourIndex, row), colours);
   const x = laneCentreX(entryAt(rows.laneIndex, row));
@@ -253,10 +265,10 @@ function paintVertex(
   context.strokeStyle = colour;
   context.fillStyle = colour;
   if (uncommitted || stash) {
-    clearInside(context, x, y);
+    clearInside(context, x, y, radius);
   }
   context.beginPath();
-  context.arc(x, y, VERTEX_RADIUS, 0, Math.PI * 2);
+  context.arc(x, y, radius, 0, Math.PI * 2);
   if (uncommitted || stash) {
     context.stroke();
   } else {
@@ -264,7 +276,7 @@ function paintVertex(
   }
   if (stash) {
     context.beginPath();
-    context.arc(x, y, STASH_CENTRE_RADIUS, 0, Math.PI * 2);
+    context.arc(x, y, STASH_CENTRE_RADIUS * (radius / VERTEX_RADIUS), 0, Math.PI * 2);
     context.fill();
   }
 }
@@ -359,4 +371,34 @@ export function paintGraph(
     paintUncommittedArrival(context, rows, row, top);
     paintVertex(context, rows, row, top, row === 0 && page.workingTree.hasChanges, look.colours);
   }
+}
+
+/**
+ * Paint the vertex of layout row `row` at {@link HOVERED_VERTEX_RADIUS}, over what
+ * `paintGraph` drew, at the row's top in force (E01-M02-S08). A stash's ring is
+ * cleared inside at that radius first, so neither the normal ring, its centre dot
+ * nor a line's end shows inside the larger one. It is never the uncommitted row's,
+ * which has no tooltip. The transform is set again, so it does not depend on
+ * `paintGraph` having been the last to draw.
+ */
+export function paintHoveredVertex(
+  context: CanvasRenderingContext2D,
+  page: GraphPage,
+  row: number,
+  scrollTop: number,
+  ratio: number,
+  open: number,
+  gap: number,
+  look: GraphLook,
+): void {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  paintVertex(
+    context,
+    page.layout,
+    row,
+    rowTopY(row, scrollTop, open, gap),
+    false,
+    look.colours,
+    HOVERED_VERTEX_RADIUS,
+  );
 }

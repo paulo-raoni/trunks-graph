@@ -21,25 +21,17 @@ import { createDiffView } from './diff-body';
 import type { DiffListener, DiffView } from './diff-body';
 import { listenDiff } from './diff-open';
 import { watchPixelRatio } from './pixel-ratio';
-import {
-  drawnRowCount,
-  firstDrawnRow,
-  rowInSlot,
-  rowOffsetY,
-  rowPoolSize,
-  ROW_HEIGHT,
-} from './geometry';
+import { drawnRowCount, firstDrawnRow, rowPoolSize, ROW_HEIGHT } from './geometry';
 import type { ActionListener } from './file-pane';
 import type { OptionGroup } from './file-menu';
-import { graphLeft, graphWidthOf } from './aligned-labels';
-import { paintGraph, resizeCanvas } from './graph-canvas';
+import { graphWidthOf } from './aligned-labels';
+import { paintGraph, paintHoveredVertex, resizeCanvas } from './graph-canvas';
 import { DEFAULT_LOOK, lookOf } from './palette';
-import type { GraphLook } from './palette';
-import { createRowElement, writeRow } from './row-element';
-import type { RowElement } from './row-element';
+import { forgetRows, resizePool, writeRows } from './pool-rows';
+import type { PoolState } from './pool-rows';
 import { listenKeys } from './keys';
 import { buildEmptyState, buildHead, element } from './table-build';
-import { rowViewAt } from './row-model';
+import { createTooltip, listenHover, setHovered, tooltipControlsOf } from './vertex-tooltip';
 
 export type { DetailsListener } from './details-panel';
 export type { DiffListener } from './diff-body';
@@ -164,6 +156,12 @@ export interface GraphTableView extends ControlsView {
    * scroll offset, the selection and the open details area stay as they were.
    */
   readonly setGraphOptions: (options: GraphOptions) => void;
+  /**
+   * Say whether the page about to be shown was read following only first parents,
+   * which decides whether the vertex tooltip may say a commit is not in HEAD
+   * (E01-M02-S08). Called before the page it is about, and starting `false`.
+   */
+  readonly setFirstParentOnly: (only: boolean) => void;
 }
 
 /** The elements the view is made of, found once so that no frame looks them up. */
@@ -175,22 +173,18 @@ interface TableParts {
   readonly more: HTMLButtonElement;
   readonly canvas: HTMLCanvasElement;
   readonly context: CanvasRenderingContext2D;
+  readonly tooltip: HTMLElement;
   readonly area: DetailsArea;
   readonly diff: DiffView;
 }
 
 /** Everything that changes: the details area's state, and the pool and the frame. */
-interface TableState extends PanelState {
-  pool: RowElement[];
-  /** The row each pool slot currently holds, or `-1`. Sized with the pool. */
-  slotRows: Int32Array;
+interface TableState extends PanelState, PoolState {
   /** The animation frame already requested, or `null`. */
   frame: number | null;
   listener: (() => void) | null;
-  /** The graph options in force, which decide each row's date. */
-  options: GraphOptions;
-  /** What the options say about the drawing, prepared when they change (E01-M02-S07). */
-  look: GraphLook;
+  /** Whether the page drawn follows only first parents (E01-M02-S08). */
+  firstParentOnly: boolean;
 }
 
 /**
@@ -218,12 +212,13 @@ function buildParts(root: HTMLElement): TableParts {
   const canvas = element('canvas', 'graph__canvas');
   const area = createDetailsArea();
   const diff = createDiffView();
+  const tooltip = createTooltip();
   more.type = 'button';
   more.textContent = LOAD_MORE_LABEL;
   more.hidden = true;
   spacer.append(area.root);
   scroll.append(buildHead(), spacer, more);
-  view.append(scroll, diff.root, canvas, area.menu);
+  view.append(scroll, diff.root, canvas, tooltip, area.menu);
   view.hidden = true;
   view.style.setProperty('--row-height', `${String(ROW_HEIGHT)}px`);
   root.replaceChildren(empty, view);
@@ -231,73 +226,7 @@ function buildParts(root: HTMLElement): TableParts {
   if (context === null) {
     throw new Error('This window has no 2D canvas context, so the graph cannot be drawn.');
   }
-  return { empty, view, scroll, spacer, more, canvas, context, area, diff };
-}
-
-/**
- * Grow or shrink the pool to `size`.
- *
- * Called when the view is mounted and when a resize changes how many rows fit,
- * and at no other time. Every slot is marked as holding no row, because the
- * modulo assignment in `./geometry` is relative to the pool's length and a
- * different length puts every row in a different slot.
- */
-function resizePool(parts: TableParts, state: TableState, size: number): void {
-  while (state.pool.length > size) {
-    state.pool.pop()?.root.remove();
-  }
-  while (state.pool.length < size) {
-    const made = createRowElement();
-    state.pool.push(made);
-    parts.spacer.append(made.root);
-  }
-  state.slotRows = new Int32Array(size);
-  forgetRows(state);
-}
-
-/**
- * Mark every slot as holding no row, and hide what it is showing.
- *
- * **Hiding is half of this and is not tidiness.** `writeRows` leaves a slot
- * alone when the row it should hold is the row it already holds, so recording
- * "no row" without hiding the element leaves it on screen, unwritten, for as
- * long as it stays outside the drawn window. Found by looking at a short page
- * drawn after a long one: rows 20 to 37 of the page before it were still there,
- * with their text, under a graph that had correctly stopped at row 19. Every
- * assertion still passed, because each was about a row that was supposed to be
- * there. `graph-table.spec.ts` now counts the visible rows of a complete page.
- */
-function forgetRows(state: TableState): void {
-  for (const made of state.pool) {
-    made.root.hidden = true;
-  }
-  state.slotRows.fill(-1);
-}
-
-/**
- * Put the right row in every slot, rewriting only the slots whose row changed.
- *
- * A scroll of one row changes one slot, whatever the viewport holds, because
- * `rowInSlot` assigns a row to a slot by its own index and not by its distance
- * from the top of the view.
- */
-function writeRows(state: TableState, page: GraphPage, first: number, count: number): void {
-  // Read once for the rows this frame writes, never once per row (`Relative` only).
-  const now = Date.now() / 1000;
-  for (const [slot, made] of state.pool.entries()) {
-    const row = rowInSlot(slot, first, count, state.pool.length);
-    if (entryAt(state.slotRows, slot) === row) {
-      continue;
-    }
-    state.slotRows[slot] = row;
-    made.root.hidden = row < 0;
-    if (row >= 0) {
-      const view = rowViewAt(page, row, state.options, now);
-      const top = rowOffsetY(row, gapRow(state), state.height);
-      writeRow(made, view, top, state.look, graphLeft(page.layout, row, state.look));
-      made.root.classList.toggle('row--open', row === state.open);
-    }
-  }
+  return { empty, view, scroll, spacer, more, canvas, context, tooltip, area, diff };
 }
 
 /** One frame: read every measurement, then write the rows and the canvas. */
@@ -322,6 +251,10 @@ function paint(parts: TableParts, state: TableState): void {
   writeRows(state, page, first, count);
   resizeCanvas(parts.canvas, Math.round(width * ratio), Math.round(height * ratio));
   paintGraph(parts.context, page, first, count, scrollTop, ratio, open, state.height, state.look);
+  if (state.hovered >= first && state.hovered < first + count) {
+    const { hovered, height: gap, look } = state;
+    paintHoveredVertex(parts.context, page, hovered, scrollTop, ratio, open, gap, look);
+  }
 }
 
 /**
@@ -347,6 +280,7 @@ function writeGraphWidth(parts: TableParts, state: TableState, page: GraphPage):
 
 /** Take new options: prepare their look, size the column again, and write every row again. */
 function setOptions(parts: TableParts, state: TableState, options: GraphOptions): void {
+  setHovered(parts, state, -1);
   state.options = options;
   state.look = lookOf(options);
   if (state.page !== null) writeGraphWidth(parts, state, state.page);
@@ -356,6 +290,7 @@ function setOptions(parts: TableParts, state: TableState, options: GraphOptions)
 
 /** Show a page: size the spacer and the graph column, then ask for a frame. */
 function showPage(parts: TableParts, state: TableState, page: GraphPage): void {
+  setHovered(parts, state, -1);
   state.page = page;
   keepDetails(parts, state, page);
   parts.empty.hidden = true;
@@ -378,6 +313,7 @@ function listen(parts: TableParts, state: TableState): void {
   listenKeys(parts, state);
   listenDiff(parts, state);
   listenControls(parts, state);
+  listenHover(parts, state);
   new ResizeObserver(state.schedule).observe(parts.view);
   watchPixelRatio(state.schedule);
 }
@@ -432,6 +368,7 @@ function viewOf(parts: TableParts, state: TableState): GraphTableView {
     setGraphOptions: (options: GraphOptions): void => {
       setOptions(parts, state, options);
     },
+    ...tooltipControlsOf(state),
   };
 }
 
@@ -446,6 +383,8 @@ export function mountGraphTable(root: HTMLElement): GraphTableView {
     listener: null,
     options: DEFAULT_GRAPH_OPTIONS,
     look: DEFAULT_LOOK,
+    hovered: -1,
+    firstParentOnly: false,
     schedule: () => undefined,
     forget: () => {
       forgetRows(state);
