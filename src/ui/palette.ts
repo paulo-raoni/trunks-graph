@@ -28,20 +28,29 @@
  * decision 5 lists it: the decision permits those triggers rather than requiring
  * them, and a listener that repaints identical pixels is a wakeup that buys
  * nothing. Configurable colours are E01-M02, and that is the milestone where a
- * theme-dependent palette would arrive with something to repaint.
+ * theme-dependent palette would arrive with something to repaint. Since
+ * E01-M02-S07 the eight colours are the person's to choose
+ * (`GraphOptions.laneColours`), still one list for both themes; the defaults are
+ * spelt once, in `src/contracts/graph-options.ts`.
  *
  * **Why one string and not an array.** `noUncheckedIndexedAccess` types every
  * indexed read as possibly absent, so an array of colours forces either a
  * non-null assertion — which silences the check without performing it — or an
  * unreachable branch nothing can test. `String.prototype.slice` is total: it
  * returns a string for every input, so `laneColour` has one path and no case a
- * reader has to talk themselves out of.
+ * reader has to talk themselves out of. The colours in force are therefore kept
+ * as that one string too, joined once per change of the options by {@link lookOf}.
  */
 
-import { UNCOMMITTED_COLOUR } from '../contracts/index';
+import {
+  DEFAULT_GRAPH_OPTIONS,
+  DEFAULT_LANE_COLOURS,
+  UNCOMMITTED_COLOUR,
+} from '../contracts/index';
+import type { GraphOptions, LabelAlignment } from '../contracts/index';
 
-/** Seven characters per colour, concatenated. */
-const LANE_COLOURS = '#3d7fd6#d9534f#3fa34d#a86fd0#e08b2f#2aa9a0#c2569a#8a8f3a';
+/** Seven characters per colour, concatenated: the defaults. */
+const LANE_COLOURS = DEFAULT_LANE_COLOURS.join('');
 
 /** Characters one `#rrggbb` occupies. */
 const COLOUR_LENGTH = 7;
@@ -57,17 +66,42 @@ export const LANE_COLOUR_COUNT = LANE_COLOURS.length / COLOUR_LENGTH;
 export const UNCOMMITTED_GREY = '#808080';
 
 /**
+ * What the options say about the drawing, prepared once per change of them
+ * (E01-M02-S07) and handed to the paint and to the row write as one object.
+ */
+export interface GraphLook {
+  /** The eight lane colours in force, concatenated, seven characters each. */
+  readonly colours: string;
+  /** Whether a change of lane is a straight diagonal and not a curve. */
+  readonly angular: boolean;
+  /** Where the reference labels sit. */
+  readonly alignment: LabelAlignment;
+}
+
+/** The look of the defaults: this project's eight colours, curves, labels before the subject. */
+export const DEFAULT_LOOK: GraphLook = lookOf(DEFAULT_GRAPH_OPTIONS);
+
+/** The look `options` ask for. Joins the colours, so it is called when they change and not per frame. */
+export function lookOf(options: GraphOptions): GraphLook {
+  return {
+    colours: options.laneColours.join(''),
+    angular: options.graphStyle === 'angular',
+    alignment: options.labelAlignment,
+  };
+}
+
+/**
  * The colour of a lane, for any palette index the contract can hold:
  * {@link UNCOMMITTED_GREY} for `UNCOMMITTED_COLOUR`, and a lane colour for every
- * other.
+ * other, from `colours` (a {@link GraphLook}'s) or the defaults.
  *
  * `colourIndex` is a `Uint8Array` entry, so it is a whole number from 0 to 255
  * and the modulo below is total over its whole range.
  */
-export function laneColour(colourIndex: number): string {
+export function laneColour(colourIndex: number, colours = LANE_COLOURS): string {
   if (colourIndex === UNCOMMITTED_COLOUR) {
     return UNCOMMITTED_GREY;
   }
   const at = (colourIndex % LANE_COLOUR_COUNT) * COLOUR_LENGTH;
-  return LANE_COLOURS.slice(at, at + COLOUR_LENGTH);
+  return colours.slice(at, at + COLOUR_LENGTH);
 }

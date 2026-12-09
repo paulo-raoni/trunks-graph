@@ -3,6 +3,7 @@ import type { BranchLabels, DateFormat, DateType, GraphOptions, Result } from '.
 
 import type { OptionGroup } from './file-menu';
 import type { GraphTableView } from './graph-table';
+import { mountLookControls } from './look-controls';
 
 /**
  * The bar's Graph Options control (E01-M02-S01): a button that opens a panel of
@@ -20,7 +21,9 @@ import type { GraphTableView } from './graph-table';
  * `GraphOptions` and its values with the words the list shows; the panel is built
  * from that list, so nothing else here changes. An on/off option is a checkbox
  * instead, built with {@link switchOf} from its field and its words, and placed
- * after the extras the panel is given (the Show Remote HEADs checkbox is the first). The list reuses the shape of
+ * after the extras the panel is given (the Show Remote HEADs checkbox is the first). The three
+ * options of how the graph looks (E01-M02-S07) are the exception: they are built by
+ * `./look-controls`, which the panel places last. The list reuses the shape of
  * `OptionGroup` and `OptionChoice` of `./file-menu.ts`, which describe an option
  * and its values for the details options menu: a title, and per value its label,
  * whether it is the one in force and what choosing it does.
@@ -240,7 +243,14 @@ export function mountGraphOptions(
   panel.setAttribute('aria-label', BUTTON_LABEL);
   const rows = groupsOf(state).map((option, at) => rowOf(panel, option, at));
   const heads = switchOf(state, 'showRemoteHeads', 'Show Remote HEADs');
-  panel.append(...extras, heads.label, ...trailing);
+  const look = mountLookControls(
+    () => state.options,
+    (options) => {
+      state.options = options;
+      state.listener(options);
+    },
+  );
+  panel.append(...extras, heads.label, ...trailing, ...look.elements);
   root.append(button, panel);
   wire(root, button, panel);
   return {
@@ -250,6 +260,7 @@ export function mountGraphOptions(
       showRows(rows);
       heads.input.checked = options[heads.field];
       heads.input.disabled = false;
+      look.show(options);
     },
     onChoose: (listener: (options: GraphOptions) => void): void => {
       state.listener = listener;

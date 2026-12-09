@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { _electron as electron, expect, test } from '@playwright/test';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 
+import { DEFAULT_GRAPH_OPTIONS } from '../../src/contracts/graph-options';
+
 import { ended, fixture, withOwnProfile } from './support/fixtures';
 import { removeProfile } from './support/profile';
 
@@ -260,8 +262,8 @@ test('the panel is reached and both options are changed from the keyboard alone'
     await page.keyboard.press('Tab');
     await expect(remotes(page)).toBeFocused();
     await expect(button(page)).toHaveAttribute('aria-expanded', 'true');
-    // Tab on through the eight controls after it to Theme: the focus leaving the control closes the panel.
-    await tabTo(page, page.getByRole('combobox', { name: 'Theme' }), 9);
+    // Tab on through the nineteen controls after it to Theme: the focus leaving the control closes the panel.
+    await tabTo(page, page.getByRole('combobox', { name: 'Theme' }), 20);
     await expect(page.getByRole('combobox', { name: 'Theme' })).toBeFocused();
     await expect(button(page)).toHaveAttribute('aria-expanded', 'false');
   });
@@ -354,7 +356,7 @@ test('a value the page did not offer, sent through the bridge, is refused and ch
       return replies;
     });
     const chosen = { dateType: 'commit', dateFormat: 'iso-date', branchLabels: 'combined' };
-    const inForce = { ok: true, value: { ...chosen, showRemoteHeads: true } };
+    const inForce = { ok: true, value: { ...DEFAULT_GRAPH_OPTIONS, ...chosen } };
     expect(refused).toEqual(Array.from({ length: 6 }, () => inForce));
     expect(readFileSync(join(home, 'graph-options'), 'utf8')).toBe(kept);
     await expect(dateOf(page)).toHaveText('2023-11-14');

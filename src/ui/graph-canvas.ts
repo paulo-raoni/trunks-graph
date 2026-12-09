@@ -15,7 +15,8 @@ import {
   uncommittedArrival,
   VERTEX_RADIUS,
 } from './geometry';
-import { laneColour } from './palette';
+import { DEFAULT_LOOK, laneColour } from './palette';
+import type { GraphLook } from './palette';
 
 /**
  * The graph column, painted on **one canvas the size of the viewport**.
@@ -85,7 +86,9 @@ export function resizeCanvas(canvas: HTMLCanvasElement, width: number, height: n
  *
  * `segmentLines` and `gapLines` write every number of the path, control points
  * included, so this only strokes it: a half whose two ends share an `x` is a
- * `lineTo`, any other a `bezierCurveTo`. A segment's two halves meet at the
+ * `lineTo`, any other a `bezierCurveTo`. Under the angular style the control
+ * points lie on the chord, so that `bezierCurveTo` draws the straight diagonal
+ * (E01-M02-S07). A segment's two halves meet at the
  * centre height, so two of one kind are one stroke and a straight line through a
  * row has no join there. A segment with nothing of the kind asked for costs no
  * stroke.
@@ -143,11 +146,13 @@ function paintRow(
   top: number,
   curves: boolean,
   side: number,
+  look: GraphLook,
 ): void {
   const last = entryAt(rows.segmentOffsets, row + 1);
   for (let segment = entryAt(rows.segmentOffsets, row); segment < last; segment += 1) {
-    const halves = segmentLines(scratch, rows, row, segment, top, side);
-    strokeHalves(context, halves, laneColour(entryAt(rows.segmentColour, segment)), curves);
+    const halves = segmentLines(scratch, rows, row, segment, top, side, look.angular);
+    const colour = laneColour(entryAt(rows.segmentColour, segment), look.colours);
+    strokeHalves(context, halves, colour, curves);
   }
 }
 
@@ -163,11 +168,13 @@ function paintGap(
   gapTop: number,
   curves: boolean,
   gap: number,
+  look: GraphLook,
 ): void {
   const last = entryAt(rows.segmentOffsets, row + 1);
   for (let segment = entryAt(rows.segmentOffsets, row); segment < last; segment += 1) {
-    const halves = gapLines(scratch, rows, row, segment, gapTop, gap);
-    strokeHalves(context, halves, laneColour(entryAt(rows.segmentColour, segment)), curves);
+    const halves = gapLines(scratch, rows, row, segment, gapTop, gap, look.angular);
+    const colour = laneColour(entryAt(rows.segmentColour, segment), look.colours);
+    strokeHalves(context, halves, colour, curves);
   }
 }
 
@@ -237,8 +244,9 @@ function paintVertex(
   row: number,
   top: number,
   uncommitted: boolean,
+  colours: string,
 ): void {
-  const colour = laneColour(entryAt(rows.colourIndex, row));
+  const colour = laneColour(entryAt(rows.colourIndex, row), colours);
   const x = laneCentreX(entryAt(rows.laneIndex, row));
   const y = top + ROW_HEIGHT / 2;
   const stash = (entryAt(rows.flags, row) & RowFlag.Stash) !== 0;
@@ -289,6 +297,9 @@ function gapTopOnScreen(
  * which `segmentLines` reads to find where a line bends. It is the whole of the
  * drawing cost, and it is proportional to the viewport.
  *
+ * `look` is the prepared colours and style of the options in force
+ * (E01-M02-S07); without it the drawing is the defaults', as before it existed.
+ *
  * **The area (E04-M01-S09).** When the details of row `open` are showing, every
  * row after it is drawn `gap` lower, the area's height in force (`rowTopY`), and the lines of the
  * gap between `open` and the row after it are drawn by `gapLines` whenever any of
@@ -315,6 +326,7 @@ export function paintGraph(
   ratio: number,
   open = NO_ROW,
   gap = DETAILS_HEIGHT,
+  look = DEFAULT_LOOK,
 ): void {
   const rows = page.layout;
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -325,18 +337,26 @@ export function paintGraph(
   const gapTop = gapTopOnScreen(rows, open, scrollTop, height, gap);
   const crossed = gapTop !== null;
   if (crossed) {
-    paintGap(context, rows, open, gapTop, true, gap);
+    paintGap(context, rows, open, gapTop, true, gap, look);
   }
   for (let row = first; row < first + count; row += 1) {
-    paintRow(context, rows, row, rowTopY(row, scrollTop, open, gap), true, gapSide(row, open));
+    paintRow(
+      context,
+      rows,
+      row,
+      rowTopY(row, scrollTop, open, gap),
+      true,
+      gapSide(row, open),
+      look,
+    );
   }
   if (crossed) {
-    paintGap(context, rows, open, gapTop, false, gap);
+    paintGap(context, rows, open, gapTop, false, gap, look);
   }
   for (let row = first; row < first + count; row += 1) {
     const top = rowTopY(row, scrollTop, open, gap);
-    paintRow(context, rows, row, top, false, gapSide(row, open));
+    paintRow(context, rows, row, top, false, gapSide(row, open), look);
     paintUncommittedArrival(context, rows, row, top);
-    paintVertex(context, rows, row, top, row === 0 && page.workingTree.hasChanges);
+    paintVertex(context, rows, row, top, row === 0 && page.workingTree.hasChanges, look.colours);
   }
 }
