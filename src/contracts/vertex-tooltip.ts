@@ -94,17 +94,16 @@ const ABBREVIATED_HASH_LENGTH = 8;
 /** What a remote's symbolic HEAD is named after its remote: `origin/HEAD`. */
 const SYMBOLIC_HEAD_SUFFIX = '/HEAD';
 
-/** The kinds of the Branches section, in order. */
-const BRANCH_KINDS: readonly RefKind[] = [
-  RefKind.LocalHead,
-  RefKind.RemoteSymbolicHead,
-  RefKind.RemoteBranch,
-];
-
-/** {@link BRANCH_KINDS} while remote HEADs are hidden. */
-const BRANCH_KINDS_WITHOUT_REMOTE_HEADS: readonly RefKind[] = BRANCH_KINDS.filter(
-  (kind) => kind !== RefKind.RemoteSymbolicHead,
-);
+/**
+ * The kinds of the Branches section, in order, the remote HEADs left out when they are
+ * hidden. Built per call and not held at the top of the module: a module-level read of
+ * `RefKind` keeps this module and `./refs` in every bundle that imports the barrel.
+ */
+function branchKinds(showRemoteHeads: boolean): readonly RefKind[] {
+  return showRemoteHeads
+    ? [RefKind.LocalHead, RefKind.RemoteSymbolicHead, RefKind.RemoteBranch]
+    : [RefKind.LocalHead, RefKind.RemoteBranch];
+}
 
 /** The references that reach a commit, and every remote of the page, shown or not. */
 interface Reaching {
@@ -188,11 +187,15 @@ export function vertexTooltipOf(
 ): VertexTooltip {
   const marks = reachingMarks(page.commits, commit);
   const { labels, knownRemotes } = referencesReaching(page.refs, marks);
-  const kinds = options.showRemoteHeads ? BRANCH_KINDS : BRANCH_KINDS_WITHOUT_REMOTE_HEADS;
   return {
     abbreviatedHash: hexHashOf(page.commits, commit).slice(0, ABBREVIATED_HASH_LENGTH),
     inHead: inHeadOf(page.workingTree.headCommitIndex, marks, options.onlyFollowFirstParent),
-    branches: branchesOf(labels, kinds, options.branchLabels === 'combined', knownRemotes),
+    branches: branchesOf(
+      labels,
+      branchKinds(options.showRemoteHeads),
+      options.branchLabels === 'combined',
+      knownRemotes,
+    ),
     tags: namesOfKind(labels, RefKind.Tag),
     stashes: namesOfKind(labels, RefKind.Stash),
   };

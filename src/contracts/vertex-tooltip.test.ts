@@ -173,9 +173,13 @@ const REFS: readonly Ref[] = [
 ];
 
 const PAGE = pageOf(HISTORY, REFS, 2);
-const COMBINED = { branchLabels: 'combined', showRemoteHeads: true, onlyFollowFirstParent: false };
+const COMBINED = {
+  branchLabels: 'combined',
+  showRemoteHeads: true,
+  onlyFollowFirstParent: false,
+} as const;
 const SEPARATE = { ...COMBINED, branchLabels: 'separate' } as const;
-const FIRST_PARENT = { ...COMBINED, onlyFollowFirstParent: true };
+const FIRST_PARENT = { ...COMBINED, onlyFollowFirstParent: true } as const;
 
 /** The chip of a branch as the labels of a row hold it. */
 function chip(kind: RefKind, name: string, remotes: string[] = [], checkedOut = false): object {
