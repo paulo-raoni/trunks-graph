@@ -300,3 +300,19 @@ export {
   placeInForce,
 } from './diff-rows';
 export type { DiffRow, DiffRowKind } from './diff-rows';
+
+/**
+ * What hovering a commit's vertex says, which loaded commits reach it, and where the
+ * box saying so goes (E01-M02-S08). Here because each is a decision
+ * `docs/ADR-0002-architecture-and-performance.md` decision 1 keeps out of `src/ui/`.
+ */
+export {
+  reachingMarks,
+  TOOLTIP_LINE,
+  TOOLTIP_MARGIN,
+  TOOLTIP_MAX_WIDTH,
+  tooltipMaxWidth,
+  tooltipPlace,
+  vertexTooltipOf,
+} from './vertex-tooltip';
+export type { TooltipPlace, TooltipSize, VertexTooltip } from './vertex-tooltip';

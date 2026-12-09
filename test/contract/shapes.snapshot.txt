@@ -469,6 +469,12 @@ interface Success<TValue> {
     readonly value: TValue
 }
 
+value TOOLTIP_LINE: 8
+
+value TOOLTIP_MARGIN: 8
+
+value TOOLTIP_MAX_WIDTH: 400
+
 type ThemeChoice = "light" | "dark" | "system"
 value ThemeChoice: { readonly Light: "light"; readonly Dark: "dark"; readonly System: "system"; }
 
@@ -476,6 +482,18 @@ type ThemeChoiceResponse = import("./result").Failure | import("./result").Succe
 
 interface ThemeSetting {
     readonly choice: "light" | "dark" | "system"
+}
+
+interface TooltipPlace {
+    readonly left: number
+    readonly lineTop: number
+    readonly maxHeight: number
+    readonly top: number
+}
+
+interface TooltipSize {
+    readonly height: number
+    readonly width: number
 }
 
 value UNCOMMITTED_COLOUR: 255
@@ -489,6 +507,14 @@ interface UncommittedDetails {
 interface UnkeptChoice {
     readonly file: string
     readonly what: string
+}
+
+interface VertexTooltip {
+    readonly abbreviatedHash: string
+    readonly branches: readonly CombinedLabel[]
+    readonly inHead: boolean | null
+    readonly stashes: readonly string[]
+    readonly tags: readonly string[]
 }
 
 interface WorkingTree {
@@ -584,6 +610,8 @@ value placeInForce: (chosen: DetailsPlace, diffShown: boolean) => DetailsPlace
 
 value pressShowAll: (menu: BranchMenu, clicks: number, entries: readonly BranchEntry[]) => BranchMenu
 
+value reachingMarks: (commits: CommitColumns, commit: number) => Uint8Array
+
 value refCommitOf: (refs: Refs, ref: number) => number
 
 value refCount: (refs: Refs) => number
@@ -616,9 +644,15 @@ value toggleBranch: (menu: BranchMenu, name: string) => BranchMenu
 
 value toneOf: (status: FileStatus) => FileTone
 
+value tooltipMaxWidth: (x: number, radius: number, viewWidth: number) => number
+
+value tooltipPlace: (x: number, y: number, radius: number, box: TooltipSize, view: TooltipSize) => TooltipPlace
+
 value trackingRemote: (localName: string, remoteName: string) => string | null
 
 value unkeptChoiceOf: (value: unknown) => UnkeptChoice | null
+
+value vertexTooltipOf: (page: GraphPage, commit: number, options: Pick<GraphOptions, "branchLabels" | "showRemoteHeads"> & Pick<CommitWalk, "onlyFollowFirstParent">) => VertexTooltip
 
 value walkFields: (walk: CommitWalk) => Partial<BranchSelection>
 
