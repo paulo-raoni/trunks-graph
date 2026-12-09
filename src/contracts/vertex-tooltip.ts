@@ -112,24 +112,24 @@ interface Reaching {
 }
 
 /**
- * One walk of `refs`: every reference whose commit is marked, in the order of the
- * block, and the names of the remotes the block's symbolic HEADs belong to.
+ * Every reference of `refs` whose commit is marked, in the order of the block, and the
+ * names of the remotes the block's symbolic HEADs belong to: two filters over the block,
+ * which is as many walks as the block has references, twice, and no more.
  * A reference on `UNKNOWN_INDEX`, or on a commit after the hovered one, reads as 0
  * in `marks` and is not named.
  */
 function referencesReaching(refs: Refs, marks: Uint8Array): Reaching {
-  const labels: BranchLabel[] = [];
-  const knownRemotes: string[] = [];
-  for (let ref = 0; ref < refCount(refs); ref += 1) {
-    const kind = refKindOf(refs, ref);
-    const name = refNameOf(refs, ref);
-    if (kind === RefKind.RemoteSymbolicHead) {
-      knownRemotes.push(name.slice(0, -SYMBOLIC_HEAD_SUFFIX.length));
-    }
-    if (marks[refCommitOf(refs, ref)] === 1) {
-      labels.push({ kind, name, checkedOut: (refFlagsOf(refs, ref) & RefFlag.CheckedOut) !== 0 });
-    }
-  }
+  const every = Array.from({ length: refCount(refs) }, (_, ref) => ref);
+  const knownRemotes = every
+    .filter((ref) => refKindOf(refs, ref) === RefKind.RemoteSymbolicHead)
+    .map((ref) => refNameOf(refs, ref).slice(0, -SYMBOLIC_HEAD_SUFFIX.length));
+  const labels = every
+    .filter((ref) => marks[refCommitOf(refs, ref)] === 1)
+    .map((ref) => ({
+      kind: refKindOf(refs, ref),
+      name: refNameOf(refs, ref),
+      checkedOut: (refFlagsOf(refs, ref) & RefFlag.CheckedOut) !== 0,
+    }));
   return { labels, knownRemotes };
 }
 

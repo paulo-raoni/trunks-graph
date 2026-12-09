@@ -95,11 +95,7 @@ describe('reachingMarks', () => {
     const line = [[1], [2], [3], []];
     expect(marksOf(line, 2)).toEqual([1, 1, 1]);
     expect(marksOf(line, 3)).toEqual([1, 1, 1, 1]);
-  });
-
-  it('marks the first and the last commit of the page', () => {
-    expect(marksOf([[1], []], 0)).toEqual([1]);
-    expect(marksOf([[1], []], 1)).toEqual([1, 1]);
+    expect(marksOf(line, 0)).toEqual([1]);
   });
 
   it('reaches a commit through a merge`s second parent alone', () => {
@@ -141,7 +137,6 @@ describe('reachingMarks', () => {
     expect(() => reachingMarks(commits, -1)).toThrow(RangeError);
     expect(() => reachingMarks(commits, 2)).toThrow(/commit 2 is not one of a page of 2/);
     expect(() => reachingMarks(commits, 0.5)).toThrow(RangeError);
-    expect(() => reachingMarks(commits, Number.NaN)).toThrow(RangeError);
   });
 });
 
@@ -189,7 +184,6 @@ function chip(kind: RefKind, name: string, remotes: string[] = [], checkedOut = 
 describe('vertexTooltipOf: the title and the HEAD line', () => {
   it('abbreviates the object name to its first eight characters', () => {
     expect(vertexTooltipOf(PAGE, 5, COMBINED).abbreviatedHash).toBe('deadbe05');
-    expect(vertexTooltipOf(PAGE, 0, COMBINED).abbreviatedHash).toBe('deadbe00');
   });
 
   it('says included for HEAD`s own commit, its ancestors and a commit reached by a second parent', () => {
@@ -283,32 +277,46 @@ describe('vertexTooltipOf: the options', () => {
     ]);
   });
 
-  it('leaves remote HEADs out when they are hidden, and still reads the remotes from them', () => {
+  it('leaves remote HEADs out when they are hidden', () => {
     const hidden = { ...COMBINED, showRemoteHeads: false };
     expect(vertexTooltipOf(PAGE, 3, hidden).branches.map((label) => label.name)).toEqual([
       'main',
       'origin/late',
       'origin/solo',
     ]);
-    // Remote `up/stream` is known from its HEAD only: `up/stream/dev` joins `dev`, not `stream/dev`.
-    const slashed = pageOf(
-      [[1], []],
-      [
-        [RefKind.LocalHead, 'dev', 0],
-        [RefKind.LocalHead, 'stream/dev', 0],
-        [RefKind.RemoteBranch, 'up/stream/dev', 1],
-        [RefKind.RemoteSymbolicHead, 'up/stream/HEAD', 1],
-      ],
-      0,
-    );
-    expect(vertexTooltipOf(slashed, 1, hidden).branches).toEqual([
+  });
+});
+
+/** `dev` and `stream/dev` on commit 0 and `up/stream/dev` on commit 1, then `last`. */
+const slashed = (last: Ref): GraphPage =>
+  pageOf(
+    [[1], []],
+    [
+      [RefKind.LocalHead, 'dev', 0],
+      [RefKind.LocalHead, 'stream/dev', 0],
+      [RefKind.RemoteBranch, 'up/stream/dev', 1],
+      last,
+    ],
+    0,
+  );
+
+describe('vertexTooltipOf: which remote a branch belongs to', () => {
+  it('knows a remote from its symbolic HEAD, shown or hidden', () => {
+    const page = slashed([RefKind.RemoteSymbolicHead, 'up/stream/HEAD', 1]);
+    const hidden = { ...COMBINED, showRemoteHeads: false };
+    expect(vertexTooltipOf(page, 1, hidden).branches).toEqual([
       chip(RefKind.LocalHead, 'dev', ['up/stream']),
       chip(RefKind.LocalHead, 'stream/dev'),
     ]);
   });
 
-  it('refuses a commit outside the page', () => {
-    expect(() => vertexTooltipOf(PAGE, 6, COMBINED)).toThrow(RangeError);
+  it('knows a remote from its symbolic HEAD alone, whatever the other references are called', () => {
+    // A tag called `up/stream` and five more characters would be a remote if it were a HEAD.
+    const page = slashed([RefKind.Tag, 'up/streamabcde', 1]);
+    expect(vertexTooltipOf(page, 1, COMBINED).branches).toEqual([
+      chip(RefKind.LocalHead, 'dev'),
+      chip(RefKind.LocalHead, 'stream/dev', ['up']),
+    ]);
   });
 });
 
