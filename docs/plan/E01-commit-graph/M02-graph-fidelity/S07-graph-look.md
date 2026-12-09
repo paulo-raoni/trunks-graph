@@ -118,3 +118,15 @@ at the row boundary and the vertices are as before. On `chaos` under the aligned
 column to the right of their row's lanes and the Graph column is 480 pixels wide, the tags sit at the right end of the
 Description column, and no label lies over a line. Only a few of the twelve screenshots per repository were opened one by one;
 the rest are covered by the cases above.
+
+## The cost of the aligned width
+
+Under the defaults the only added work per frame is handing the prepared colours and the style to the paint and the row
+write. The aligned width is read once per page and once per change of the options, never per frame. **Measured** by this
+lane's executor on 2026-12-08 on `chaos` (3000 commits), a measurement and not a budget reading: ten times, the
+synchronous `change` handler of the *Reference Label Alignment* list was timed with `performance.now()` around
+`dispatchEvent`, which covers `setOptions` (the look, `graphWidthOf`, forgetting the rows and asking for a frame) and not
+the frame that follows. The ten readings, in milliseconds: 28.3 30.5 28.4 16.6 31.1 27.9 19.0 27.1 12.3 23.8; minimum
+12.3, median 27.5, maximum 31.1. The processor load was sampled by `os.cpus()` every two seconds across the run, which
+lasted about eight seconds, and read 9 % and 18 % in its two samples; the machine was shared with a continuous-integration
+run's push and other projects, so the readings are not from a free machine.
