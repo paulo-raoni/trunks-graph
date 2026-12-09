@@ -262,6 +262,10 @@ describe('keptGraphOptions, refusing a look', () => {
     ['a three-digit colour', { laneColours: [...COLOURS.slice(0, 7), '#abc'] }],
     ['a colour name', { laneColours: [...COLOURS.slice(0, 7), 'red'] }],
     ['a colour that is not a string', { laneColours: [...COLOURS.slice(0, 7), 7] }],
+    [
+      'a colour that is a list of one colour',
+      { laneColours: [...COLOURS.slice(0, 7), ['#aabbcc']] },
+    ],
     ['a colour with a seventh digit', { laneColours: [...COLOURS.slice(0, 7), '#aabbcc0'] }],
     ['a colour with an eighth digit', { laneColours: [...COLOURS.slice(0, 7), '#aabbccdd'] }],
     ['a colour with text before it', { laneColours: [...COLOURS.slice(0, 7), 'x#aabbcc'] }],
