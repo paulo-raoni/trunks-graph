@@ -32,9 +32,9 @@ written from those observations, in this project's own words.
 | S03 | combined branch labels | 3 | A local branch and its remote on one commit, with one name, show as one label of two sections, and a pointer over a label behaves as the reference's does (E07-M01's C-26). |
 | S04 | which references are shown | 4 | Remote branches, tags, remote HEADs and stashes can each be hidden, and commits reachable only from tags can be included. |
 | S05 | ordering and following | 5 | Commits are ordered by date, author date or topology, per repository from the graph options; only first parents can be followed; reflog commits and `.mailmap` can be used. |
-| S06 | the uncommitted row and muted commits | 7 | The uncommitted row has both of the reference's drawings to choose from; merge commits and commits that are not ancestors of HEAD can be muted. |
+| S06 | the uncommitted row and muted commits | 8 | The uncommitted row has both of the reference's drawings to choose from; merge commits and commits that are not ancestors of HEAD can be muted. |
 | S07 | the graph's look | 6 | The graph's colours and its style (rounded or angular) can be chosen, and the reference labels' alignment. |
-| S08 | the vertex tooltip | 8 | Hovering a commit's vertex says whether it is in HEAD and which branches, tags and stashes contain it; the pointer over a vertex is not a hand, as the owner observed in the reference on 2026-12-07. |
+| S08 | the vertex tooltip | 7 | Hovering a commit's vertex says whether it is in HEAD and which branches, tags and stashes contain it; the pointer over a vertex is not a hand, as the owner observed in the reference on 2026-12-07. |
 | S09 | the columns | 9 | Columns are resized by dragging their dividers; Date, Author and Commit are shown or hidden from the header's menu, with defaults, and the menu also chooses the commit order S05 added; narrow windows get sensible widths. |
 | S10 | the chaos repository | 1 | A generated repository named `chaos` holds the histories that break graph drawings: dozens of branches alive for weeks and crossing, merges in both directions and criss-cross, octopus merges, squash merges, rebased and cherry-picked work whose originals stay reachable, branches merged and deleted, several roots, dates out of order, tags, stashes and remotes. It opens in the application and in the reference extension alike, and the graph's layout is checked against its invariants over it and over many seeded variations of it. |
 
@@ -63,6 +63,10 @@ reference behaviour is observed and S06's muting of commits that are not ancesto
 options' contract and panel, the canvas, the row element and the stylesheet, and S06 needs six of those files too
 (the task author's comparison of the two boundaries). S07 runs in wave 6 alone, S06 in wave 7, and S08 and S09 move
 one down.
+
+**S08 was put ahead of S06 on 2026-12-09, by the orchestrator:** S06's muting of commits that are not ancestors of HEAD
+still waits for the owner to observe it in the reference, and S08's reference behaviour was observed on 2026-12-06.
+The two share files, so S08 runs in wave 7 and S06 in wave 8.
 
 Scope and boundary of each slice live **only** in its task file (`AGENTS.md` §3). S01 holds the store and the control
 every later slice adds its options to, so the waves after it share that file and mostly run one after another; the
