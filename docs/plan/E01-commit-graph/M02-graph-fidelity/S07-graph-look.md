@@ -85,9 +85,19 @@ Recorded by this lane's executor, 2026-12-08, on the shared development machine;
 - **The panel at 720 by 420** with `details` open and the panel open: at the head its box is x 234.22, y 39, width 329.81,
   height 299 (the *minimum size* case of `graph-look-labels.spec.ts` prints and asserts it inside the window with no
   sideways scroll, and that *Reset Colours*, reached by Tab from *Use Mailmap*, lies inside the panel's client area with
-  `scrollWidth <= clientWidth`). S05's executor measured the same box at Base as left 234.2, right 564.0, top 39, bottom
-  338; **this lane did not re-measure Base**, so the claim that the width is unchanged rests on S05's measurement, which
-  matches the head to the figures given.
+  `scrollWidth <= clientWidth`). **Measured at Base and at the head by the same script** (second session, 2026-12-09:
+  `git archive` of `ac3cb90` into a scratch copy, built there, the same steps and the same one-case spec run in each tree,
+  window 720 by 420, `details` open, the panel open, *Include Commits Mentioned by Reflogs* focused, read after a second):
+  both trees read left 234.22, right 564.03, top 39, bottom 338, width 329.81, height 299, panel `scrollWidth` 313 and
+  `clientWidth` 313, document `scrollWidth` 704 and `clientWidth` 704 in a window of 704 by 355. The head's width differs
+  from Base's by 0 pixels. S05's executor's figures (left 234.2, right 564.0) agree.
+- **What keeps the panel from widening, measured** (same script, the head's build with one rule changed, then restored):
+  with `width: 100%` removed from `.graph-options__select--wide` the panel's box is unchanged and each new list is 297
+  pixels wide (`scrollWidth` 295), so the *minimum size* case stays green. A list that spans the panel's row over the `1fr`
+  track adds nothing to the width of the panel's shrink-to-fit grid (an inference from CSS grid sizing, not read from the
+  specification here), and the browser stretches it to the area; the rule is a guard, not what holds the width today.
+  With `width: 700px` in its place the panel is 733 pixels wide with its left edge at -168.97, and the *minimum size* case
+  goes red at its `expect.poll(inside).toBe(true)` (line 348: `Expected: true, Received: false`).
 - **The Graph column on `chaos`**: 320 px under *Normal*, 480 px (the cap) under *Branches (aligned to the graph) & Tags
   (on the right)*, read from `--graph-width` by the *chaos* case.
 - **The Description column at a 720-pixel window under the aligned value on `chaos`: 16 px** (the *chaos* case's last
