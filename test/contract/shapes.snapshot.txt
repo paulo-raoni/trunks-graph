@@ -131,6 +131,8 @@ value DEFAULT_FILE_ENCODING: "utf-8" | "windows-1252" | "windows-1250" | "window
 
 value DEFAULT_GRAPH_OPTIONS: GraphOptions
 
+value DEFAULT_LANE_COLOURS: readonly string[]
+
 type DateFormat = "date" | "date-time" | "iso-date-time" | "iso-date" | "relative"
 
 type DateType = "author" | "commit"
@@ -301,6 +303,8 @@ interface FolderRow {
     readonly label: string
 }
 
+value GRAPH_STYLES: readonly GraphStyle[]
+
 interface GitGraphicalBridge {
     readonly applicationInfo: () => Promise<ApplicationInfoResponse>
     readonly cancelOpen: () => Promise<CancelOpenResponse>
@@ -327,6 +331,9 @@ interface GraphOptions {
     readonly branchLabels: "combined" | "separate"
     readonly dateFormat: "date" | "date-time" | "iso-date-time" | "iso-date" | "relative"
     readonly dateType: "author" | "commit"
+    readonly graphStyle: "rounded" | "angular"
+    readonly labelAlignment: "normal" | "branches-left-tags-right" | "branches-graph-tags-right"
+    readonly laneColours: readonly string[]
     readonly showRemoteHeads: boolean
 }
 
@@ -340,6 +347,8 @@ interface GraphPage {
     readonly workingTree: WorkingTree
 }
 
+type GraphStyle = "rounded" | "angular"
+
 value HASH_BYTE_LENGTH: 20
 
 interface KeepDetailsLayoutRequest {
@@ -348,6 +357,12 @@ interface KeepDetailsLayoutRequest {
 }
 
 type KeepDetailsLayoutResponse = import("./result").Failure | import("./result").Success<import("./details-layout").DetailsLayout>
+
+value LABEL_ALIGNMENTS: readonly LabelAlignment[]
+
+type LabelAlignment = "normal" | "branches-left-tags-right" | "branches-graph-tags-right"
+
+type LabelPlace = "graph" | "description" | "right"
 
 interface LayoutRows {
     readonly colourIndex: Uint8Array<ArrayBufferLike>
@@ -549,6 +564,8 @@ value keptGraphOptions: (value: unknown) => GraphOptions | null
 
 value keptSelection: (value: unknown) => BranchSelection | null
 
+value labelPlace: (kind: RefKind, alignment: LabelAlignment) => LabelPlace
+
 value letterOf: (status: FileStatus) => string
 
 value liesInside: (top: string, candidate: string) => boolean
@@ -576,6 +593,8 @@ value refFlagsOf: (refs: Refs, ref: number) => number
 value refKindOf: (refs: Refs, ref: number) => RefKind
 
 value refNameOf: (refs: Refs, ref: number) => string
+
+value rightmostLane: (rows: LayoutRows, row: number) => number
 
 value rowAfterMove: (page: GraphPage, row: number, move: RowMove) => number
 

@@ -242,6 +242,43 @@ body {
   white-space: nowrap;
 }
 
+/*
+ * The controls of how the graph looks (E01-M02-S07). Each new list and its label
+ * span the panel's row, the list under its label and as wide as the panel the
+ * other controls make; the colour squares are small, fixed and wrap, so neither
+ * can widen the panel.
+ */
+.graph-options__panel > .graph-options__label--wide,
+.graph-options__panel > .graph-options__select--wide,
+.graph-options__panel > .graph-options__colours {
+  grid-column: 1 / -1;
+}
+
+.graph-options__select--wide {
+  width: 100%;
+  min-width: 0;
+}
+
+.graph-options__colours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.graph-options__colours > .graph-options__label {
+  width: 100%;
+}
+
+.graph-options__colour {
+  width: 24px;
+  height: 20px;
+  padding: 0;
+}
+
+.graph-options__reset {
+  width: 100%;
+}
+
 /* A choice not kept: in the column's flow, so it covers nothing. */
 .notices {
   flex: none;
@@ -483,6 +520,53 @@ body {
   display: flex;
   flex: none;
   gap: 4px;
+}
+
+/*
+ * The two label holders of E01-M02-S07. An empty one takes no room: a laid-out
+ * empty span in the flex row would still take its 5px gap from the subject.
+ * The graph holder sits over the Graph column at the row's left edge, past the
+ * lanes of its row, and is cut at the column's edge; the right-hand one is pushed
+ * to the end of the Description cell, after the subject, which shortens first.
+ */
+.row__graph-labels {
+  position: absolute;
+  top: 0;
+  left: var(--labels-left, 0);
+  display: flex;
+  width: calc(var(--graph-width, 100px) - var(--labels-left, 0px));
+  height: var(--row-height);
+  align-items: center;
+  overflow: hidden;
+  gap: 4px;
+}
+
+.row__refs-right {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+  gap: 4px;
+}
+
+.row__graph-labels:empty,
+.row__refs-right:empty {
+  display: none;
+}
+
+/* Where the aligned width measures the labels: laid out, not seen, out of the flow. */
+.graph__measure {
+  position: absolute;
+  top: 0;
+  left: -100000px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.graph__measure .row__graph-labels {
+  position: static;
+  width: max-content;
+  height: auto;
+  overflow: visible;
 }
 
 .row--uncommitted .row__subject {

@@ -130,6 +130,7 @@
       "src/contracts/file-diff.ts",
       "src/contracts/file-encoding.ts",
       "src/contracts/file-tree.ts",
+      "src/contracts/graph-look.ts",
       "src/contracts/graph-options.ts",
       "src/contracts/ipc.ts",
       "src/contracts/kept-selection.ts",
@@ -139,6 +140,7 @@
       "src/contracts/result.ts",
       "src/contracts/row-moves.ts",
       "src/contracts/shown-references.ts",
+      "src/ui/aligned-labels.ts",
       "src/ui/branch-control.ts",
       "src/ui/commit-walk.ts",
       "src/ui/details-area.ts",
@@ -157,6 +159,7 @@
       "src/ui/graph-table.ts",
       "src/ui/inbox-icon.ts",
       "src/ui/keys.ts",
+      "src/ui/look-controls.ts",
       "src/ui/opening.ts",
       "src/ui/palette.ts",
       "src/ui/pixel-ratio.ts",
@@ -168,6 +171,7 @@
       "src/ui/shell.ts",
       "src/ui/shown-references.ts",
       "src/ui/status-text.ts",
+      "src/ui/table-build.ts",
       "src/ui/theme-choice.ts"
     ]
   }

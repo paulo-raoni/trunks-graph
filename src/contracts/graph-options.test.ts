@@ -1,10 +1,34 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_GRAPH_OPTIONS, keptGraphOptions } from './index';
+import { DEFAULT_GRAPH_OPTIONS, DEFAULT_LANE_COLOURS, keptGraphOptions } from './index';
 
 const DATE_TYPES = ['author', 'commit'];
 const DATE_FORMATS = ['date-time', 'date', 'iso-date-time', 'iso-date', 'relative'];
 const BRANCH_LABELS = ['combined', 'separate'];
+const LOOK = {
+  graphStyle: 'rounded',
+  labelAlignment: 'normal',
+  laneColours: [
+    '#3d7fd6',
+    '#d9534f',
+    '#3fa34d',
+    '#a86fd0',
+    '#e08b2f',
+    '#2aa9a0',
+    '#c2569a',
+    '#8a8f3a',
+  ],
+};
+const COLOURS = [
+  '#000000',
+  '#111111',
+  '#222222',
+  '#333333',
+  '#444444',
+  '#555555',
+  '#666666',
+  '#abcdef',
+];
 
 describe('the defaults', () => {
   it('are the author date, as date and time, local and remote branches combined, remote HEADs shown', () => {
@@ -13,6 +37,7 @@ describe('the defaults', () => {
       dateFormat: 'date-time',
       branchLabels: 'combined',
       showRemoteHeads: true,
+      ...LOOK,
     });
   });
 
@@ -28,6 +53,7 @@ describe('keptGraphOptions', () => {
       dateFormat: 'date',
       branchLabels: 'combined',
       showRemoteHeads: true,
+      ...LOOK,
     });
   });
 
@@ -37,6 +63,7 @@ describe('keptGraphOptions', () => {
       dateFormat,
       branchLabels: 'combined',
       showRemoteHeads: true,
+      ...LOOK,
     });
   });
 });
@@ -48,6 +75,7 @@ describe('keptGraphOptions, with branch labels', () => {
       dateFormat: 'date',
       branchLabels,
       showRemoteHeads: true,
+      ...LOOK,
     });
   });
 
@@ -64,30 +92,36 @@ describe('keptGraphOptions, with branch labels', () => {
       dateFormat: 'iso-date',
       branchLabels: 'separate',
       showRemoteHeads: true,
+      ...LOOK,
     });
     expect(answer).not.toHaveProperty('extra');
     expect(answer).not.toBe(given);
     expect(keptGraphOptions(DEFAULT_GRAPH_OPTIONS)).toEqual(DEFAULT_GRAPH_OPTIONS);
   });
+});
 
+describe('keptGraphOptions, with an absent field', () => {
   it('reads a field that is absent as its default and keeps the other', () => {
     expect(keptGraphOptions({ dateType: 'commit' })).toEqual({
       dateType: 'commit',
       dateFormat: 'date-time',
       branchLabels: 'combined',
       showRemoteHeads: true,
+      ...LOOK,
     });
     expect(keptGraphOptions({ dateFormat: 'relative' })).toEqual({
       dateType: 'author',
       dateFormat: 'relative',
       branchLabels: 'combined',
       showRemoteHeads: true,
+      ...LOOK,
     });
     expect(keptGraphOptions({ branchLabels: 'separate' })).toEqual({
       dateType: 'author',
       dateFormat: 'date-time',
       branchLabels: 'separate',
       showRemoteHeads: true,
+      ...LOOK,
     });
     expect(keptGraphOptions({})).toEqual(DEFAULT_GRAPH_OPTIONS);
   });
@@ -98,6 +132,7 @@ describe('keptGraphOptions, with remote HEADs', () => {
     expect(keptGraphOptions({ showRemoteHeads })).toEqual({
       ...DEFAULT_GRAPH_OPTIONS,
       showRemoteHeads,
+      ...LOOK,
     });
   });
 
@@ -106,6 +141,7 @@ describe('keptGraphOptions, with remote HEADs', () => {
       ...DEFAULT_GRAPH_OPTIONS,
       dateType: 'commit',
       showRemoteHeads: true,
+      ...LOOK,
     });
   });
 
@@ -122,6 +158,7 @@ describe('keptGraphOptions, with remote HEADs', () => {
       dateFormat: 'relative',
       branchLabels: 'separate',
       showRemoteHeads: false,
+      ...LOOK,
     });
   });
 });
@@ -168,5 +205,71 @@ describe('keptGraphOptions, refusing', () => {
     ['an empty array', []],
   ])('refuses %s', (_name, value) => {
     expect(keptGraphOptions(value)).toBeNull();
+  });
+});
+
+describe('keptGraphOptions, with how the graph looks', () => {
+  it.each(['rounded', 'angular'])('keeps the graph style %s', (graphStyle) => {
+    expect(keptGraphOptions({ graphStyle })).toEqual({ ...DEFAULT_GRAPH_OPTIONS, graphStyle });
+  });
+
+  it.each(['normal', 'branches-left-tags-right', 'branches-graph-tags-right'])(
+    'keeps the label alignment %s',
+    (labelAlignment) => {
+      expect(keptGraphOptions({ labelAlignment })).toEqual({
+        ...DEFAULT_GRAPH_OPTIONS,
+        labelAlignment,
+      });
+    },
+  );
+
+  it('keeps eight colours, as a new list, and every other field beside them', () => {
+    const answer = keptGraphOptions({ dateType: 'commit', laneColours: COLOURS });
+    expect(answer).toEqual({ ...DEFAULT_GRAPH_OPTIONS, dateType: 'commit', laneColours: COLOURS });
+    expect(answer?.laneColours).not.toBe(COLOURS);
+  });
+
+  it('reads the three fields that are absent as their defaults', () => {
+    expect(keptGraphOptions({ dateType: 'commit' })).toEqual({
+      ...LOOK,
+      dateType: 'commit',
+      dateFormat: 'date-time',
+      branchLabels: 'combined',
+      showRemoteHeads: true,
+    });
+  });
+});
+
+describe('the default lane colours', () => {
+  it('are the eight, frozen, as the default record holds them', () => {
+    expect(DEFAULT_LANE_COLOURS).toEqual(LOOK.laneColours);
+    expect(Object.isFrozen(DEFAULT_LANE_COLOURS)).toBe(true);
+    expect(DEFAULT_GRAPH_OPTIONS.laneColours).toBe(DEFAULT_LANE_COLOURS);
+  });
+});
+
+describe('keptGraphOptions, refusing a look', () => {
+  it.each([
+    ['a graph style that is not one of the two', { graphStyle: 'round' }],
+    ['a graph style of the wrong type', { graphStyle: 1 }],
+    ['a null graph style', { graphStyle: null }],
+    ['a label alignment that is not one of the three', { labelAlignment: 'left' }],
+    ['a label alignment of the wrong type', { labelAlignment: true }],
+    ['a null label alignment', { labelAlignment: null }],
+    ['seven colours', { laneColours: COLOURS.slice(0, 7) }],
+    ['nine colours', { laneColours: [...COLOURS, '#000000'] }],
+    ['an upper-case digit', { laneColours: [...COLOURS.slice(0, 7), '#ABCDEF'] }],
+    ['a three-digit colour', { laneColours: [...COLOURS.slice(0, 7), '#abc'] }],
+    ['a colour name', { laneColours: [...COLOURS.slice(0, 7), 'red'] }],
+    ['a colour that is not a string', { laneColours: [...COLOURS.slice(0, 7), 7] }],
+    ['a colour with a seventh digit', { laneColours: [...COLOURS.slice(0, 7), '#aabbcc0'] }],
+    ['a colour with an eighth digit', { laneColours: [...COLOURS.slice(0, 7), '#aabbccdd'] }],
+    ['a colour with text before it', { laneColours: [...COLOURS.slice(0, 7), 'x#aabbcc'] }],
+    ['colours that are not a list', { laneColours: '#3d7fd6' }],
+    ['null colours', { laneColours: null }],
+    ['an object for colours', { laneColours: { length: 8 } }],
+    ['good options beside a bad look', { dateType: 'commit', graphStyle: 'x' }],
+  ])('refuses a record with %s', (_name, record) => {
+    expect(keptGraphOptions(record)).toBeNull();
   });
 });

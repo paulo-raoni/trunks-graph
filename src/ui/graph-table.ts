@@ -24,7 +24,6 @@ import { watchPixelRatio } from './pixel-ratio';
 import {
   drawnRowCount,
   firstDrawnRow,
-  graphColumnWidth,
   rowInSlot,
   rowOffsetY,
   rowPoolSize,
@@ -32,10 +31,14 @@ import {
 } from './geometry';
 import type { ActionListener } from './file-pane';
 import type { OptionGroup } from './file-menu';
+import { graphLeft, graphWidthOf } from './aligned-labels';
 import { paintGraph, resizeCanvas } from './graph-canvas';
+import { DEFAULT_LOOK, lookOf } from './palette';
+import type { GraphLook } from './palette';
 import { createRowElement, writeRow } from './row-element';
 import type { RowElement } from './row-element';
 import { listenKeys } from './keys';
+import { buildEmptyState, buildHead, element } from './table-build';
 import { rowViewAt } from './row-model';
 
 export type { DetailsListener } from './details-panel';
@@ -81,12 +84,6 @@ export type { DiffListener } from './diff-body';
  * only place the two halves are tied together.
  */
 
-/** The product's display name, as the window shows it. */
-const APPLICATION_NAME = 'Trunks Graph';
-
-/** What the window says when it has nothing to draw. */
-const EMPTY_STATE_MESSAGE = 'No repository is open.';
-
 /** What the control below the last row says. */
 const LOAD_MORE_LABEL = 'Load More Commits';
 
@@ -98,9 +95,6 @@ const LOAD_MORE_LABEL = 'Load More Commits';
  * the foot of the table, not the top of the window.
  */
 const LOADING_LABEL = 'Loading…';
-
-/** The five column headings, left to right. */
-const HEADINGS = ['Graph', 'Description', 'Date', 'Author', 'Commit'];
 
 /**
  * What this module hands S06.
@@ -195,42 +189,8 @@ interface TableState extends PanelState {
   listener: (() => void) | null;
   /** The graph options in force, which decide each row's date. */
   options: GraphOptions;
-}
-
-function element<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-): HTMLElementTagNameMap[K] {
-  const made = document.createElement(tag);
-  made.className = className;
-  return made;
-}
-
-/**
- * The empty state, unchanged from the window S01 landed.
- *
- * Built from elements and `textContent` for the same reason every row is: no
- * path in the renderer may interpret data as markup.
- */
-function buildEmptyState(): HTMLElement {
-  const container = element('section', 'empty-state');
-  const title = element('h1', 'empty-state__title');
-  title.textContent = APPLICATION_NAME;
-  const message = element('p', 'empty-state__message');
-  message.textContent = EMPTY_STATE_MESSAGE;
-  container.append(title, message);
-  return container;
-}
-
-/** The column headings, sharing the rows' grid so that the two line up exactly. */
-function buildHead(): HTMLElement {
-  const head = element('div', 'graph__head');
-  for (const heading of HEADINGS) {
-    const cell = element('div', 'row__cell');
-    cell.textContent = heading;
-    head.append(cell);
-  }
-  return head;
+  /** What the options say about the drawing, prepared when they change (E01-M02-S07). */
+  look: GraphLook;
 }
 
 /**
@@ -333,7 +293,8 @@ function writeRows(state: TableState, page: GraphPage, first: number, count: num
     made.root.hidden = row < 0;
     if (row >= 0) {
       const view = rowViewAt(page, row, state.options, now);
-      writeRow(made, view, rowOffsetY(row, gapRow(state), state.height));
+      const top = rowOffsetY(row, gapRow(state), state.height);
+      writeRow(made, view, top, state.look, graphLeft(page.layout, row, state.look));
       made.root.classList.toggle('row--open', row === state.open);
     }
   }
@@ -360,7 +321,7 @@ function paint(parts: TableParts, state: TableState): void {
   const count = drawnRowCount(first, height, rowCount);
   writeRows(state, page, first, count);
   resizeCanvas(parts.canvas, Math.round(width * ratio), Math.round(height * ratio));
-  paintGraph(parts.context, page, first, count, scrollTop, ratio, open, state.height);
+  paintGraph(parts.context, page, first, count, scrollTop, ratio, open, state.height, state.look);
 }
 
 /**
@@ -378,16 +339,28 @@ function clicked(parts: TableParts, state: TableState, event: MouseEvent): void 
   if (slot >= 0) toggleDetails(parts, state, entryAt(state.slotRows, slot));
 }
 
+/** Size the graph column for `page` under the options and the look in force. */
+function writeGraphWidth(parts: TableParts, state: TableState, page: GraphPage): void {
+  const width = graphWidthOf(page, state.options, state.look, parts.view);
+  parts.view.style.setProperty('--graph-width', `${String(width)}px`);
+}
+
+/** Take new options: prepare their look, size the column again, and write every row again. */
+function setOptions(parts: TableParts, state: TableState, options: GraphOptions): void {
+  state.options = options;
+  state.look = lookOf(options);
+  if (state.page !== null) writeGraphWidth(parts, state, state.page);
+  state.forget();
+  state.schedule();
+}
+
 /** Show a page: size the spacer and the graph column, then ask for a frame. */
 function showPage(parts: TableParts, state: TableState, page: GraphPage): void {
   state.page = page;
   keepDetails(parts, state, page);
   parts.empty.hidden = true;
   parts.view.hidden = false;
-  parts.view.style.setProperty(
-    '--graph-width',
-    `${String(graphColumnWidth(page.layout.maxLane))}px`,
-  );
+  writeGraphWidth(parts, state, page);
   parts.more.hidden = !page.hasMore;
   placeArea(parts, state);
 }
@@ -457,9 +430,7 @@ function viewOf(parts: TableParts, state: TableState): GraphTableView {
       parts.area.pane.addOptions(group);
     },
     setGraphOptions: (options: GraphOptions): void => {
-      state.options = options;
-      state.forget();
-      state.schedule();
+      setOptions(parts, state, options);
     },
   };
 }
@@ -474,6 +445,7 @@ export function mountGraphTable(root: HTMLElement): GraphTableView {
     frame: null,
     listener: null,
     options: DEFAULT_GRAPH_OPTIONS,
+    look: DEFAULT_LOOK,
     schedule: () => undefined,
     forget: () => {
       forgetRows(state);

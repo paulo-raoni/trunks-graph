@@ -299,27 +299,50 @@ function reachesBottom(rows: LayoutRows, row: number, segment: number): boolean 
 /**
  * The second half of an S-curve, from the boundary above `top` to the centre of
  * the row at `top`: it starts half-way between `other` and `x` and ends vertical
- * in `x`'s lane.
+ * in `x`'s lane. When `angular` its two control points are its two ends, so the
+ * piece is the straight line between them (E01-M02-S07).
  */
-function upperHalf(into: number[], x: number, other: number, top: number): void {
-  into[0] = (x + other) / 2;
+function upperHalf(into: number[], x: number, other: number, top: number, angular: boolean): void {
+  const start = (x + other) / 2;
+  const end = top + HALF_ROW;
+  into[0] = start;
   into[1] = top;
-  piece(into, 2, (3 * x + other) / 4, top + HALF_ROW / 4, x, top + HALF_ROW / 2, x, top + HALF_ROW);
+  if (angular) {
+    piece(into, 2, start, top, x, end, x, end);
+  } else {
+    piece(into, 2, (3 * x + other) / 4, top + HALF_ROW / 4, x, top + HALF_ROW / 2, x, end);
+  }
 }
 
-/** The first half of an S-curve, from the centre of the row at `top` to its foot. */
-function lowerHalf(into: number[], at: number, x: number, other: number, top: number): void {
+/**
+ * The first half of an S-curve, from the centre of the row at `top` to its foot,
+ * a straight line instead when `angular`, written as {@link upperHalf} does.
+ */
+function lowerHalf(
+  into: number[],
+  at: number,
+  x: number,
+  other: number,
+  top: number,
+  angular: boolean,
+): void {
   const bottom = top + ROW_HEIGHT;
-  piece(
-    into,
-    at,
-    x,
-    top + HALF_ROW + HALF_ROW / 2,
-    (3 * x + other) / 4,
-    bottom - HALF_ROW / 4,
-    (x + other) / 2,
-    bottom,
-  );
+  const middle = top + HALF_ROW;
+  const foot = (x + other) / 2;
+  if (angular) {
+    piece(into, at, x, middle, foot, bottom, foot, bottom);
+  } else {
+    piece(
+      into,
+      at,
+      x,
+      middle + HALF_ROW / 2,
+      (3 * x + other) / 4,
+      bottom - HALF_ROW / 4,
+      foot,
+      bottom,
+    );
+  }
 }
 
 /**
@@ -362,6 +385,11 @@ function lowerHalf(into: number[], at: number, x: number, other: number, top: nu
  * (the line *leaves* a dot above the area) in every other case. This is the
  * second of the two places the guarantee of that slice hangs on. Without an open
  * area `side` is {@link GAP_NONE} and nothing here differs from S15.
+ *
+ * **Angular (E01-M02-S07).** With `angular` the same two ends are joined by one
+ * straight line instead: each half's control points lie on its chord, so the two
+ * halves, painted by two rows, are one diagonal through the same boundary point
+ * as the curve. Called without it, every number written is what S15 wrote.
  */
 export function segmentLines(
   into: number[],
@@ -370,6 +398,7 @@ export function segmentLines(
   segment: number,
   rowTop: number,
   side = GAP_NONE,
+  angular = false,
 ): number {
   const x = laneCentreX(centreLane(rows, segment, entryAt(rows.laneIndex, row)));
   into[0] = x;
@@ -381,7 +410,7 @@ export function segmentLines(
     if (side === GAP_ABOVE && laneCentreX(fromLane) !== other) {
       other = x;
     }
-    upperHalf(into, x, other, rowTop);
+    upperHalf(into, x, other, rowTop, angular);
     halves = 1;
   }
   if (reachesBottom(rows, row, segment)) {
@@ -390,7 +419,7 @@ export function segmentLines(
     if (side === GAP_BELOW && laneCentreX(toLane) === x) {
       other = x;
     }
-    lowerHalf(into, 2 + 6 * halves, x, other, rowTop);
+    lowerHalf(into, 2 + 6 * halves, x, other, rowTop, angular);
     halves += 1;
   }
   return halves;
@@ -425,6 +454,7 @@ export function gapLines(
   segment: number,
   gapTop: number,
   gap = DETAILS_HEIGHT,
+  angular = false,
 ): number {
   if (!reachesBottom(rows, row, segment)) {
     return 0;
@@ -438,9 +468,9 @@ export function gapLines(
     into[0] = x;
     into[1] = gapTop;
     piece(into, 2, x, meet, x, meet, x, meet);
-    lowerHalf(into, 8, x, other, bottom - ROW_HEIGHT);
+    lowerHalf(into, 8, x, other, bottom - ROW_HEIGHT, angular);
   } else {
-    upperHalf(into, other, x, gapTop);
+    upperHalf(into, other, x, gapTop, angular);
     piece(into, 8, other, bottom, other, bottom, other, bottom);
   }
   return 2;

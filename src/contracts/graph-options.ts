@@ -15,11 +15,16 @@
  *
  * 1. a field in {@link GraphOptions}: for a list option a union of its values,
  *    with the list of those values beside it (as {@link DATE_FORMATS}); for an
- *    on/off option a `boolean`;
+ *    on/off option a `boolean`; for an option whose value is a list of strings
+ *    (the lane colours) a `readonly string[]`;
  * 2. its default in {@link DEFAULT_GRAPH_OPTIONS};
- * 3. its check in `checkedOptions`, the function {@link keptGraphOptions} hands
- *    its fields to: one destructured name with its default, and one test in the
- *    refusal, `isOneOf` for a list option and `isBoolean` for an on/off one.
+ * 3. its check, in a function {@link keptGraphOptions} hands the fields to: one
+ *    destructured name with its default, and one test in the refusal, `isOneOf`
+ *    for a list option, `isBoolean` for an on/off one and `isColourList` for the
+ *    colours. `checkedOptions` holds the first slices' fields and `checkedLook`
+ *    the three of how the graph looks (E01-M02-S07); a function holds only as
+ *    many checks as eslint's complexity limit allows, so an option that would
+ *    pass it goes in a further function that `checkedOptions` calls.
  *
  * A record kept before the field existed holds no such field, and **a field that
  * is absent reads as its default**, so the record stays valid and keeps its other
@@ -38,6 +43,12 @@ export type DateFormat = 'date-time' | 'date' | 'iso-date-time' | 'iso-date' | '
 /** Whether a local branch and its remote-tracking branches on one commit are one label or several. */
 export type BranchLabels = 'combined' | 'separate';
 
+/** How a change of lane is drawn: as a curve, or as a straight diagonal. */
+export type GraphStyle = 'rounded' | 'angular';
+
+/** Where a reference label sits: with the subject, tags at the right, or branches in the graph. */
+export type LabelAlignment = 'normal' | 'branches-left-tags-right' | 'branches-graph-tags-right';
+
 /** The values of {@link GraphOptions.dateType}, the default first. */
 export const DATE_TYPES: readonly DateType[] = ['author', 'commit'];
 
@@ -53,6 +64,28 @@ export const DATE_FORMATS: readonly DateFormat[] = [
 /** The values of {@link GraphOptions.branchLabels}, the default first. */
 export const BRANCH_LABELS: readonly BranchLabels[] = ['combined', 'separate'];
 
+/** The values of {@link GraphOptions.graphStyle}, the default first. */
+export const GRAPH_STYLES: readonly GraphStyle[] = ['rounded', 'angular'];
+
+/** The values of {@link GraphOptions.labelAlignment}, the default first. */
+export const LABEL_ALIGNMENTS: readonly LabelAlignment[] = [
+  'normal',
+  'branches-left-tags-right',
+  'branches-graph-tags-right',
+];
+
+/** The eight lane colours a person who never chose has, as `#rrggbb`, in lane order. */
+export const DEFAULT_LANE_COLOURS: readonly string[] = /* @__PURE__ */ Object.freeze([
+  '#3d7fd6',
+  '#d9534f',
+  '#3fa34d',
+  '#a86fd0',
+  '#e08b2f',
+  '#2aa9a0',
+  '#c2569a',
+  '#8a8f3a',
+]);
+
 /** The options of the graph: the application's, kept across restarts. */
 export interface GraphOptions {
   readonly dateType: DateType;
@@ -60,6 +93,12 @@ export interface GraphOptions {
   readonly branchLabels: BranchLabels;
   /** Whether a remote's symbolic HEAD (`origin/HEAD`) has a label. */
   readonly showRemoteHeads: boolean;
+  /** How a change of lane is drawn. */
+  readonly graphStyle: GraphStyle;
+  /** Where the reference labels sit. */
+  readonly labelAlignment: LabelAlignment;
+  /** Exactly eight `#rrggbb` colours in lower case, one per lane colour. */
+  readonly laneColours: readonly string[];
 }
 
 /**
@@ -71,6 +110,9 @@ export const DEFAULT_GRAPH_OPTIONS: GraphOptions = /* @__PURE__ */ Object.freeze
   dateFormat: 'date-time',
   branchLabels: 'combined',
   showRemoteHeads: true,
+  graphStyle: 'rounded',
+  labelAlignment: 'normal',
+  laneColours: DEFAULT_LANE_COLOURS,
 });
 
 function isOneOf<T extends string>(values: readonly T[], value: unknown): value is T {
@@ -79,6 +121,17 @@ function isOneOf<T extends string>(values: readonly T[], value: unknown): value 
 
 function isBoolean(value: unknown): value is boolean {
   return typeof value === 'boolean';
+}
+
+/** One colour as a colour control reports it: `#`, then six lower-case hex digits. */
+const COLOUR_PATTERN = /^#[0-9a-f]{6}$/;
+
+function isColourList(value: unknown): value is readonly string[] {
+  return (
+    Array.isArray(value) &&
+    value.length === DEFAULT_LANE_COLOURS.length &&
+    value.every((entry) => typeof entry === 'string' && COLOUR_PATTERN.test(entry))
+  );
 }
 
 /**
@@ -97,8 +150,28 @@ export function keptGraphOptions(value: unknown): GraphOptions | null {
   return checkedOptions(value);
 }
 
+/** The three fields of how the graph looks, each absent one at its default, or `null` when one present is not of its kind. */
+function checkedLook(
+  fields: Partial<Record<string, unknown>>,
+): Pick<GraphOptions, 'graphStyle' | 'labelAlignment' | 'laneColours'> | null {
+  const {
+    graphStyle = DEFAULT_GRAPH_OPTIONS.graphStyle,
+    labelAlignment = DEFAULT_GRAPH_OPTIONS.labelAlignment,
+    laneColours = DEFAULT_GRAPH_OPTIONS.laneColours,
+  } = fields;
+  if (
+    !isOneOf(GRAPH_STYLES, graphStyle) ||
+    !isOneOf(LABEL_ALIGNMENTS, labelAlignment) ||
+    !isColourList(laneColours)
+  ) {
+    return null;
+  }
+  return { graphStyle, labelAlignment, laneColours: [...laneColours] };
+}
+
 /** The options `fields` holds, each absent one at its default, or `null` when one present is not of its kind. */
 function checkedOptions(fields: Partial<Record<string, unknown>>): GraphOptions | null {
+  const look = checkedLook(fields);
   const {
     dateType = DEFAULT_GRAPH_OPTIONS.dateType,
     dateFormat = DEFAULT_GRAPH_OPTIONS.dateFormat,
@@ -106,6 +179,7 @@ function checkedOptions(fields: Partial<Record<string, unknown>>): GraphOptions 
     showRemoteHeads = DEFAULT_GRAPH_OPTIONS.showRemoteHeads,
   } = fields;
   if (
+    look === null ||
     !isOneOf(DATE_TYPES, dateType) ||
     !isOneOf(DATE_FORMATS, dateFormat) ||
     !isOneOf(BRANCH_LABELS, branchLabels) ||
@@ -113,5 +187,5 @@ function checkedOptions(fields: Partial<Record<string, unknown>>): GraphOptions 
   ) {
     return null;
   }
-  return { dateType, dateFormat, branchLabels, showRemoteHeads };
+  return { dateType, dateFormat, branchLabels, showRemoteHeads, ...look };
 }

@@ -1,7 +1,9 @@
-import { RefKind } from '../contracts/index';
+import { labelPlace, RefKind } from '../contracts/index';
+import type { LabelPlace } from '../contracts/index';
 
 import { inboxIcon } from './inbox-icon';
-import { laneColour } from './palette';
+import { DEFAULT_LOOK, laneColour } from './palette';
+import type { GraphLook } from './palette';
 import { branchIcon, tagIcon } from './ref-icons';
 import type { RowLabel, RowView } from './row-model';
 
@@ -45,6 +47,10 @@ const LABEL_ICON: Readonly<Record<RefKind, () => SVGSVGElement>> = {
 export interface RowElement {
   readonly root: HTMLElement;
   readonly labels: HTMLElement;
+  /** The labels placed in the Graph column, empty unless the alignment puts them there (E01-M02-S07). */
+  readonly graphLabels: HTMLElement;
+  /** The labels placed at the right of the Description column, empty under `normal`. */
+  readonly rightLabels: HTMLElement;
   readonly headMark: HTMLElement;
   readonly subject: HTMLElement;
   readonly date: HTMLElement;
@@ -69,13 +75,17 @@ export function createRowElement(): RowElement {
   labels.className = 'row__refs';
   const subject = document.createElement('span');
   subject.className = 'row__subject';
+  const graph = cell('row__graph');
+  const graphLabels = part('row__graph-labels');
+  graph.append(graphLabels);
+  const rightLabels = part('row__refs-right');
   const description = cell('row__cell row__description');
-  description.append(headMark, labels, subject);
+  description.append(headMark, labels, subject, rightLabels);
   const date = cell('row__cell row__date');
   const author = cell('row__cell');
   const hash = cell('row__cell row__hash');
-  root.append(cell('row__graph'), description, date, author, hash);
-  return { root, labels, headMark, subject, date, author, hash };
+  root.append(graph, description, date, author, hash);
+  return { root, labels, graphLabels, rightLabels, headMark, subject, date, author, hash };
 }
 
 /** A new empty `span` of class `className`. */
@@ -112,19 +122,50 @@ function labelElement(label: RowLabel, colour: string): HTMLElement {
 }
 
 /**
+ * The labels of `view`, built, by the place `look`'s alignment gives each: the
+ * one function the row write and the Graph column's width both build labels with
+ * (E01-M02-S07), so what is measured is what is placed.
+ */
+export function placedLabels(
+  view: RowView,
+  look: GraphLook,
+): Readonly<Record<LabelPlace, HTMLElement[]>> {
+  const colour = laneColour(view.colourIndex, look.colours);
+  const placed: Record<LabelPlace, HTMLElement[]> = { graph: [], description: [], right: [] };
+  for (const label of view.labels) {
+    placed[labelPlace(label.kind, look.alignment)].push(labelElement(label, colour));
+  }
+  return placed;
+}
+
+/**
  * Put `view` into `element` and move it to `top`, measured inside the spacer.
  *
  * The move is a `transform` rather than a `top`, so the browser reuses the
  * layer it already has instead of laying the row out again
  * (`docs/ADR-0002-architecture-and-performance.md` decision 5).
+ *
+ * `look` says which colours and which alignment are in force, and `graphLeft`
+ * is the left edge, in the Graph column, of the labels it places there; without
+ * them the row is written as the defaults write it.
  */
-export function writeRow(element: RowElement, view: RowView, top: number): void {
-  const colour = laneColour(view.colourIndex);
+export function writeRow(
+  element: RowElement,
+  view: RowView,
+  top: number,
+  look = DEFAULT_LOOK,
+  graphLeft = 0,
+): void {
+  const colour = laneColour(view.colourIndex, look.colours);
+  const placed = placedLabels(view, look);
   element.root.style.transform = `translateY(${String(top)}px)`;
   element.root.classList.toggle('row--uncommitted', view.isUncommitted);
   element.headMark.hidden = !view.isHead;
   element.headMark.style.setProperty('--ref-colour', colour);
-  element.labels.replaceChildren(...view.labels.map((label) => labelElement(label, colour)));
+  element.labels.replaceChildren(...placed.description);
+  element.graphLabels.replaceChildren(...placed.graph);
+  element.graphLabels.style.setProperty('--labels-left', `${String(graphLeft)}px`);
+  element.rightLabels.replaceChildren(...placed.right);
   element.subject.textContent = view.description;
   element.date.textContent = view.date;
   element.author.textContent = view.author;
