@@ -104,7 +104,10 @@ audit files; merge, push or tag; touch any remote or the hosted repository's set
   differ, to repair a message a gate refuses, saying so in the handoff and to the next reviewer. (Owner's ruling,
   2026-10-27: review round 04 of E03-M01 found a 101-character body line in an orchestrator commit, and no other
   role may change a commit on `dev`.)
-- **Push `dev`, `main` or a tag only when the owner explicitly asks for it in the current session.** Without
+- **Push `dev` after every commit or merge it makes there**, once `npm run gates:commits` passes on it. (Owner's
+  ruling, 2026-12-09: holding `dev` back until asked came from the owner's private repositories, where continuous
+  integration is paid by the minute. This repository is public, and `dev` had stayed on one machine for days.)
+- **Push `main` or a tag only when the owner explicitly asks for it in the current session.** Without
   asking, it pushes a `review/e<ee>-m<mm>-<nn>` branch at a reviewed commit, so continuous integration runs on it,
   and deletes from `origin` the lane and review branches of work that is merged or reviewed (owner's ruling,
   2026-11-30).
@@ -299,7 +302,7 @@ contributions: a fork, a branch in it cut from `dev`, and a pull request against
   contributor's commits.
 - The orchestrator merges it into `dev` with `git merge --no-ff`, only when no milestone is in flight, or inside the
   milestone in flight when the owner adds it to that milestone, because `dev` is promoted whole (§3). It reaches the
-  hosted `dev` with the next push the owner asks for.
+  hosted `dev` with the push that follows the merge (§2).
 
 ### Worktree rules
 
@@ -486,8 +489,8 @@ The merge subject is in lower case because §9's commit gate refuses an upper-ca
 `subject-case`): E01-M01's promotion used `E01-M01 First graph` and that commit, `f1e3db7`, fails the gate whenever
 a range includes it (measured by E03-M01-S03, 2026-10-24). Amended 2026-10-24.
 
-Then delete the sequence files from the root. Push `main`, `dev` and the tag **only when the owner explicitly
-asks for it in the current session**.
+Then delete the sequence files from the root. Push `main` and the tag **only when the owner explicitly
+asks for it in the current session**, and `dev` as §2 says.
 
 ### Documentation between milestones
 
@@ -510,7 +513,7 @@ git switch dev
 git merge --ff-only main
 ```
 
-No tag is created or moved. Push only when the owner explicitly asks for it in the current session.
+No tag is created or moved. Push `main` only when the owner explicitly asks for it in the current session.
 
 ### Tag format
 
