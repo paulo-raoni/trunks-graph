@@ -21,17 +21,21 @@
  * 3. its check, in a function {@link keptGraphOptions} hands the fields to: one
  *    destructured name with its default, and one test in the refusal, `isOneOf`
  *    for a list option, `isBoolean` for an on/off one and `isColourList` for the
- *    colours. `checkedOptions` holds the first slices' fields and `checkedLook`
- *    the three of how the graph looks (E01-M02-S07); a function holds only as
- *    many checks as eslint's complexity limit allows, so an option that would
- *    pass it goes in a further function that `checkedOptions` calls.
+ *    colours. `checkedOptions` holds the first slices' fields, `checkedLook` the
+ *    three of how the graph looks (E01-M02-S07) and `checkedMuting` the three of
+ *    the uncommitted row and the muted rows (E01-M02-S06), which `checkedDrawing`
+ *    joins to the look's; a function holds only as many checks as eslint's
+ *    complexity limit allows, so an option that would pass it goes in a further
+ *    function that `checkedOptions` or `checkedDrawing` calls.
  *
  * A record kept before the field existed holds no such field, and **a field that
  * is absent reads as its default**, so the record stays valid and keeps its other
  * fields. A field that is present and not of its kind refuses the whole record.
- * Outside this ring, a list option gains one entry in the window's list of option
- * descriptions (`src/ui/graph-options.ts`), and an on/off option gets a checkbox
- * from that module's checkbox builder.
+ * Outside this ring, a list option usually gains one entry in the window's list of
+ * option descriptions (`src/ui/graph-options.ts`), and an on/off option a checkbox
+ * from that module's checkbox builder; a list or a checkbox may instead live in a
+ * controls module the panel appends (`src/ui/look-controls.ts`,
+ * `src/ui/muting-controls.ts`).
  */
 
 /** Which of a commit's two dates the Date column shows. */
@@ -48,6 +52,9 @@ export type GraphStyle = 'rounded' | 'angular';
 
 /** Where a reference label sits: with the subject, tags at the right, or branches in the graph. */
 export type LabelAlignment = 'normal' | 'branches-left-tags-right' | 'branches-graph-tags-right';
+
+/** How the uncommitted row and HEAD's vertex are drawn: see {@link GraphOptions.uncommittedChanges}. */
+export type UncommittedDrawing = 'uncommitted-row' | 'checked-out-commit';
 
 /** The values of {@link GraphOptions.dateType}, the default first. */
 export const DATE_TYPES: readonly DateType[] = ['author', 'commit'];
@@ -72,6 +79,12 @@ export const LABEL_ALIGNMENTS: readonly LabelAlignment[] = [
   'normal',
   'branches-left-tags-right',
   'branches-graph-tags-right',
+];
+
+/** The values of {@link GraphOptions.uncommittedChanges}, the default first. */
+export const UNCOMMITTED_DRAWINGS: readonly UncommittedDrawing[] = [
+  'uncommitted-row',
+  'checked-out-commit',
 ];
 
 /** The eight lane colours a person who never chose has, as `#rrggbb`, in lane order. */
@@ -99,6 +112,15 @@ export interface GraphOptions {
   readonly labelAlignment: LabelAlignment;
   /** Exactly eight `#rrggbb` colours in lower case, one per lane colour. */
   readonly laneColours: readonly string[];
+  /**
+   * Which vertex is a ring: the uncommitted row's (`uncommitted-row`), or HEAD's, the
+   * uncommitted row's being a small filled dot and its line dotted (`checked-out-commit`).
+   */
+  readonly uncommittedChanges: UncommittedDrawing;
+  /** Whether a merge commit's text is drawn muted. */
+  readonly muteMergeCommits: boolean;
+  /** Whether the text of a commit that HEAD does not reach is drawn muted, where the page can prove it. */
+  readonly muteNotAncestorsOfHead: boolean;
 }
 
 /**
@@ -113,6 +135,9 @@ export const DEFAULT_GRAPH_OPTIONS: GraphOptions = /* @__PURE__ */ Object.freeze
   graphStyle: 'rounded',
   labelAlignment: 'normal',
   laneColours: DEFAULT_LANE_COLOURS,
+  uncommittedChanges: 'uncommitted-row',
+  muteMergeCommits: true,
+  muteNotAncestorsOfHead: false,
 });
 
 function isOneOf<T extends string>(values: readonly T[], value: unknown): value is T {
@@ -169,9 +194,45 @@ function checkedLook(
   return { graphStyle, labelAlignment, laneColours: [...laneColours] };
 }
 
+/** The three fields of the uncommitted row and of muting, each absent one at its default, or `null` when one present is not of its kind. */
+function checkedMuting(
+  fields: Partial<Record<string, unknown>>,
+): Pick<GraphOptions, 'uncommittedChanges' | 'muteMergeCommits' | 'muteNotAncestorsOfHead'> | null {
+  const {
+    uncommittedChanges = DEFAULT_GRAPH_OPTIONS.uncommittedChanges,
+    muteMergeCommits = DEFAULT_GRAPH_OPTIONS.muteMergeCommits,
+    muteNotAncestorsOfHead = DEFAULT_GRAPH_OPTIONS.muteNotAncestorsOfHead,
+  } = fields;
+  if (
+    !isOneOf(UNCOMMITTED_DRAWINGS, uncommittedChanges) ||
+    !isBoolean(muteMergeCommits) ||
+    !isBoolean(muteNotAncestorsOfHead)
+  ) {
+    return null;
+  }
+  return { uncommittedChanges, muteMergeCommits, muteNotAncestorsOfHead };
+}
+
+/** The six fields of how the graph is drawn, the look's three and the muting's three, or `null`. */
+function checkedDrawing(
+  fields: Partial<Record<string, unknown>>,
+): Pick<
+  GraphOptions,
+  | 'graphStyle'
+  | 'labelAlignment'
+  | 'laneColours'
+  | 'uncommittedChanges'
+  | 'muteMergeCommits'
+  | 'muteNotAncestorsOfHead'
+> | null {
+  const look = checkedLook(fields);
+  const muting = checkedMuting(fields);
+  return look === null || muting === null ? null : { ...look, ...muting };
+}
+
 /** The options `fields` holds, each absent one at its default, or `null` when one present is not of its kind. */
 function checkedOptions(fields: Partial<Record<string, unknown>>): GraphOptions | null {
-  const look = checkedLook(fields);
+  const look = checkedDrawing(fields);
   const {
     dateType = DEFAULT_GRAPH_OPTIONS.dateType,
     dateFormat = DEFAULT_GRAPH_OPTIONS.dateFormat,

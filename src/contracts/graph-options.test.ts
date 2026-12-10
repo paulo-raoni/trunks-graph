@@ -5,7 +5,11 @@ import { DEFAULT_GRAPH_OPTIONS, DEFAULT_LANE_COLOURS, keptGraphOptions } from '.
 const DATE_TYPES = ['author', 'commit'];
 const DATE_FORMATS = ['date-time', 'date', 'iso-date-time', 'iso-date', 'relative'];
 const BRANCH_LABELS = ['combined', 'separate'];
+/** The defaults of every field after the first four: the look's and the uncommitted row's and muting's. */
 const LOOK = {
+  uncommittedChanges: 'uncommitted-row',
+  muteMergeCommits: true,
+  muteNotAncestorsOfHead: false,
   graphStyle: 'rounded',
   labelAlignment: 'normal',
   laneColours: [
@@ -273,6 +277,46 @@ describe('keptGraphOptions, refusing a look', () => {
     ['null colours', { laneColours: null }],
     ['an object for colours', { laneColours: { length: 8 } }],
     ['good options beside a bad look', { dateType: 'commit', graphStyle: 'x' }],
+  ])('refuses a record with %s', (_name, record) => {
+    expect(keptGraphOptions(record)).toBeNull();
+  });
+});
+
+describe('keptGraphOptions, with the uncommitted row and muting', () => {
+  it.each([
+    ['uncommittedChanges', 'uncommitted-row'],
+    ['uncommittedChanges', 'checked-out-commit'],
+    ['muteMergeCommits', true],
+    ['muteMergeCommits', false],
+    ['muteNotAncestorsOfHead', true],
+    ['muteNotAncestorsOfHead', false],
+  ])('keeps %s as %j, and the other two as they are', (field, value) => {
+    expect(keptGraphOptions({ [field]: value })).toEqual({
+      ...DEFAULT_GRAPH_OPTIONS,
+      [field]: value,
+    });
+    const record = { ...DEFAULT_GRAPH_OPTIONS, dateType: 'commit', graphStyle: 'angular' };
+    expect(keptGraphOptions({ ...record, [field]: value })).toEqual({ ...record, [field]: value });
+  });
+
+  it('reads a record kept before the three existed with their defaults, keeping its other fields', () => {
+    const before = { dateType: 'commit', graphStyle: 'angular', laneColours: COLOURS };
+    expect(keptGraphOptions(before)).toEqual({ ...DEFAULT_GRAPH_OPTIONS, ...before });
+  });
+});
+
+describe('keptGraphOptions, refusing the uncommitted row and muting', () => {
+  it.each([
+    ['a drawing that is not one of the two', { uncommittedChanges: 'open-circle' }],
+    ['a drawing of the wrong type', { uncommittedChanges: true }],
+    ['a null drawing', { uncommittedChanges: null }],
+    ['merge muting as the string true', { muteMergeCommits: 'true' }],
+    ['null merge muting', { muteMergeCommits: null }],
+    ['non-ancestor muting as the string false', { muteNotAncestorsOfHead: 'false' }],
+    ['non-ancestor muting as zero', { muteNotAncestorsOfHead: 0 }],
+    ['null non-ancestor muting', { muteNotAncestorsOfHead: null }],
+    ['good options beside a bad drawing', { dateType: 'commit', uncommittedChanges: 'x' }],
+    ['a good look beside bad merge muting', { graphStyle: 'angular', muteMergeCommits: [] }],
   ])('refuses a record with %s', (_name, record) => {
     expect(keptGraphOptions(record)).toBeNull();
   });
