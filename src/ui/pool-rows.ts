@@ -1,4 +1,5 @@
 import { entryAt } from '../contracts/column-read';
+import { isMutedRow } from '../contracts/index';
 import type { GraphOptions, GraphPage } from '../contracts/index';
 
 import { gapRow } from './details-panel';
@@ -25,6 +26,11 @@ export interface PoolState extends Pick<PanelState, 'open' | 'place' | 'diffShow
   options: GraphOptions;
   /** What the options say about the drawing, prepared when they change (E01-M02-S07). */
   look: GraphLook;
+  /**
+   * The commits HEAD reaches, when *Mute Non-Ancestors of HEAD* is on and the page can
+   * prove them, or `null` (E01-M02-S06). Made again when a page is shown or the options change.
+   */
+  ancestors: Uint8Array | null;
   /** The layout row whose vertex the pointer is on, or `-1` (E01-M02-S08). */
   hovered: number;
 }
@@ -93,7 +99,9 @@ export function writeRows(state: PoolState, page: GraphPage, first: number, coun
     if (row >= 0) {
       const view = rowViewAt(page, row, state.options, now);
       const top = rowOffsetY(row, gapRow(state), state.height);
-      writeRow(made, view, top, state.look, graphLeft(page.layout, row, state.look));
+      const left = graphLeft(page.layout, row, state.look);
+      const muted = isMutedRow(page, row, state.options.muteMergeCommits, state.ancestors);
+      writeRow(made, view, top, state.look, left, muted);
       made.root.classList.toggle('row--open', row === state.open);
       made.root.classList.toggle('row--hovered', row === state.hovered);
     }

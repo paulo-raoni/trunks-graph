@@ -1,5 +1,5 @@
 import { entryAt } from '../contracts/column-read';
-import { DEFAULT_GRAPH_OPTIONS } from '../contracts/index';
+import { ancestorsOfHead, DEFAULT_GRAPH_OPTIONS } from '../contracts/index';
 import type { GraphOptions, GraphPage } from '../contracts/index';
 
 import { createDetailsArea } from './details-area';
@@ -278,12 +278,21 @@ function writeGraphWidth(parts: TableParts, state: TableState, page: GraphPage):
   parts.view.style.setProperty('--graph-width', `${String(width)}px`);
 }
 
+/** Find the commits HEAD reaches, for muting the others, which `ancestorsOfHead` says when it can. */
+function markAncestors(state: TableState, page: GraphPage): void {
+  const { muteNotAncestorsOfHead } = state.options;
+  state.ancestors = ancestorsOfHead(page, muteNotAncestorsOfHead, state.firstParentOnly);
+}
+
 /** Take new options: prepare their look, size the column again, and write every row again. */
 function setOptions(parts: TableParts, state: TableState, options: GraphOptions): void {
   setHovered(parts, state, -1);
   state.options = options;
   state.look = lookOf(options);
-  if (state.page !== null) writeGraphWidth(parts, state, state.page);
+  if (state.page !== null) {
+    writeGraphWidth(parts, state, state.page);
+    markAncestors(state, state.page);
+  }
   state.forget();
   state.schedule();
 }
@@ -292,6 +301,7 @@ function setOptions(parts: TableParts, state: TableState, options: GraphOptions)
 function showPage(parts: TableParts, state: TableState, page: GraphPage): void {
   setHovered(parts, state, -1);
   state.page = page;
+  markAncestors(state, page);
   keepDetails(parts, state, page);
   parts.empty.hidden = true;
   parts.view.hidden = false;
@@ -383,6 +393,7 @@ export function mountGraphTable(root: HTMLElement): GraphTableView {
     listener: null,
     options: DEFAULT_GRAPH_OPTIONS,
     look: DEFAULT_LOOK,
+    ancestors: null,
     hovered: -1,
     firstParentOnly: false,
     schedule: () => undefined,

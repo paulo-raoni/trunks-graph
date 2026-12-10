@@ -262,8 +262,8 @@ test('the panel is reached and both options are changed from the keyboard alone'
     await page.keyboard.press('Tab');
     await expect(remotes(page)).toBeFocused();
     await expect(button(page)).toHaveAttribute('aria-expanded', 'true');
-    // Tab on through the nineteen controls after it to Theme: the focus leaving the control closes the panel.
-    await tabTo(page, page.getByRole('combobox', { name: 'Theme' }), 20);
+    // Tab on through the twenty-two controls after it to Theme: the focus leaving the control closes the panel.
+    await tabTo(page, page.getByRole('combobox', { name: 'Theme' }), 23);
     await expect(page.getByRole('combobox', { name: 'Theme' })).toBeFocused();
     await expect(button(page)).toHaveAttribute('aria-expanded', 'false');
   });

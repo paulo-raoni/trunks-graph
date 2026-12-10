@@ -19,6 +19,7 @@
   --surface: light-dark(#ffffff, #1f1f1f);
   --text-primary: light-dark(#1f1f1f, #e8e8e8);
   --text-secondary: light-dark(#5c5c5c, #a0a0a0);
+  --text-muted: light-dark(#a0a0a0, #6b6b6b);
   --line: light-dark(#e2e2e2, #333333);
   --raised: light-dark(#f3f3f3, #262626);
   --open-row: light-dark(#e8eef7, #2d3340);
@@ -578,6 +579,13 @@ body {
 .row__hash {
   color: var(--text-secondary);
   font-family: monospace;
+}
+
+.row--muted .row__subject,
+.row--muted .row__date,
+.row--muted .row__author,
+.row--muted .row__hash {
+  color: var(--text-muted);
 }
 
 /*
