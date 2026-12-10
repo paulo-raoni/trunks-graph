@@ -334,7 +334,10 @@ interface GraphOptions {
     readonly graphStyle: "rounded" | "angular"
     readonly labelAlignment: "normal" | "branches-left-tags-right" | "branches-graph-tags-right"
     readonly laneColours: readonly string[]
+    readonly muteMergeCommits: boolean
+    readonly muteNotAncestorsOfHead: boolean
     readonly showRemoteHeads: boolean
+    readonly uncommittedChanges: "uncommitted-row" | "checked-out-commit"
 }
 
 type GraphOptionsResponse = import("./result").Failure | import("./result").Success<import("./graph-options").GraphOptions>
@@ -498,11 +501,15 @@ interface TooltipSize {
 
 value UNCOMMITTED_COLOUR: 255
 
+value UNCOMMITTED_DRAWINGS: readonly UncommittedDrawing[]
+
 value UNKNOWN_INDEX: 4294967295
 
 interface UncommittedDetails {
     readonly files: readonly ChangedFile[]
 }
+
+type UncommittedDrawing = "uncommitted-row" | "checked-out-commit"
 
 interface UnkeptChoice {
     readonly file: string
@@ -529,6 +536,8 @@ interface WorkingTree {
 value absolutePathIn: (top: string, relative: string, separator: "/" | "\\") => string | null
 
 value actionsOf: (status: FileStatus) => readonly FileAction[]
+
+value ancestorsOfHead: (page: GraphPage, muteNotAncestorsOfHead: boolean, onlyFollowFirstParent: boolean) => Uint8Array | null
 
 value authorOf: (columns: CommitColumns, row: number) => Person
 
@@ -572,11 +581,15 @@ value fileRowsOf: (files: readonly ChangedFile[], options: FileViewOptions) => r
 
 value fileViewsOf: (target: DetailsTarget, file: Pick<FileRow, "status">) => readonly FileCompare[]
 
+value headAncestorMarks: (commits: CommitColumns, head: number) => Uint8Array
+
 value heightRoom: (place: DetailsPlace, available: number, row: number) => number
 
 value hexHashOf: (columns: CommitColumns, row: number) => string
 
 value isChecked: (menu: BranchMenu, name: string) => boolean
+
+value isMutedRow: (page: GraphPage, row: number, muteMergeCommits: boolean, ancestors: Uint8Array | null) => boolean
 
 value isObjectName: (text: unknown) => boolean
 

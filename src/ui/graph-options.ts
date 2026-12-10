@@ -4,6 +4,7 @@ import type { BranchLabels, DateFormat, DateType, GraphOptions, Result } from '.
 import type { OptionGroup } from './file-menu';
 import type { GraphTableView } from './graph-table';
 import { mountLookControls } from './look-controls';
+import { mountMutingControls } from './muting-controls';
 
 /**
  * The bar's Graph Options control (E01-M02-S01): a button that opens a panel of
@@ -250,7 +251,8 @@ export function mountGraphOptions(
       state.listener(options);
     },
   );
-  panel.append(...extras, heads.label, ...trailing, ...look.elements);
+  const muting = mountMutingControls(state);
+  panel.append(...extras, heads.label, ...trailing, ...look.elements, ...muting.elements);
   root.append(button, panel);
   wire(root, button, panel);
   return {
@@ -261,6 +263,7 @@ export function mountGraphOptions(
       heads.input.checked = options[heads.field];
       heads.input.disabled = false;
       look.show(options);
+      muting.show(options);
     },
     onChoose: (listener: (options: GraphOptions) => void): void => {
       state.listener = listener;

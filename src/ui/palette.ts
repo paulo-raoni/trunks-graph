@@ -76,6 +76,11 @@ export interface GraphLook {
   readonly angular: boolean;
   /** Where the reference labels sit. */
   readonly alignment: LabelAlignment;
+  /**
+   * Whether the uncommitted row is drawn as a small filled dot with a dotted line and
+   * HEAD's vertex as a ring (E01-M02-S06), and not the other way round.
+   */
+  readonly uncommittedAtHead: boolean;
 }
 
 /** The look of the defaults: this project's eight colours, curves, labels before the subject. */
@@ -87,6 +92,7 @@ export function lookOf(options: GraphOptions): GraphLook {
     colours: options.laneColours.join(''),
     angular: options.graphStyle === 'angular',
     alignment: options.labelAlignment,
+    uncommittedAtHead: options.uncommittedChanges === 'checked-out-commit',
   };
 }
 

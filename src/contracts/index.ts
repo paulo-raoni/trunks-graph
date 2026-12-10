@@ -221,6 +221,7 @@ export {
   GRAPH_STYLES,
   keptGraphOptions,
   LABEL_ALIGNMENTS,
+  UNCOMMITTED_DRAWINGS,
 } from './graph-options';
 export type {
   BranchLabels,
@@ -229,7 +230,11 @@ export type {
   GraphOptions,
   GraphStyle,
   LabelAlignment,
+  UncommittedDrawing,
 } from './graph-options';
+
+/** Which rows are drawn with muted text, and the commits HEAD reaches (E01-M02-S06). */
+export { ancestorsOfHead, headAncestorMarks, isMutedRow } from './muted-rows';
 
 /** Where a reference label sits, and how far right a row's lines reach (E01-M02-S07). */
 export { labelPlace, rightmostLane } from './graph-look';

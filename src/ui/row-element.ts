@@ -82,7 +82,7 @@ export function createRowElement(): RowElement {
   const description = cell('row__cell row__description');
   description.append(headMark, labels, subject, rightLabels);
   const date = cell('row__cell row__date');
-  const author = cell('row__cell');
+  const author = cell('row__cell row__author');
   const hash = cell('row__cell row__hash');
   root.append(graph, description, date, author, hash);
   return { root, labels, graphLabels, rightLabels, headMark, subject, date, author, hash };
@@ -147,7 +147,8 @@ export function placedLabels(
  *
  * `look` says which colours and which alignment are in force, and `graphLeft`
  * is the left edge, in the Graph column, of the labels it places there; without
- * them the row is written as the defaults write it.
+ * them the row is written as the defaults write it. `muted` puts the row's text in the
+ * muted grey (E01-M02-S06); its labels and its graph are not touched.
  */
 export function writeRow(
   element: RowElement,
@@ -155,11 +156,13 @@ export function writeRow(
   top: number,
   look = DEFAULT_LOOK,
   graphLeft = 0,
+  muted = false,
 ): void {
   const colour = laneColour(view.colourIndex, look.colours);
   const placed = placedLabels(view, look);
   element.root.style.transform = `translateY(${String(top)}px)`;
   element.root.classList.toggle('row--uncommitted', view.isUncommitted);
+  element.root.classList.toggle('row--muted', muted);
   element.headMark.hidden = !view.isHead;
   element.headMark.style.setProperty('--ref-colour', colour);
   element.labels.replaceChildren(...placed.description);

@@ -91,6 +91,36 @@ export const VERTEX_RADIUS = 3.5;
 export const HOVERED_VERTEX_RADIUS = 5;
 
 /**
+ * Radius of HEAD's ring under the *Open Circle at the Checked Out Commit* drawing
+ * (E01-M02-S06), a pixel larger than a dot, as the reference extension draws it a little
+ * larger ("a little larger" was not measured there). It is not the ring this project
+ * once drew around HEAD's filled dot under every drawing, which the owner removed
+ * (E01-M02-S02); this one replaces HEAD's dot under the second drawing alone.
+ */
+export const CHECKED_OUT_RING_RADIUS = VERTEX_RADIUS + 1;
+
+/**
+ * The line dash of the uncommitted row's line under that drawing: a zero-length dash
+ * every 4 pixels, which the round line cap makes a dot of the line's width. The period
+ * divides the row's height (24) and half of it, so the dots of one row's piece of the
+ * line continue the dots of the row above's.
+ */
+export const UNCOMMITTED_DOTS: readonly number[] = [0, 4];
+
+/**
+ * Where in {@link UNCOMMITTED_DOTS} each dotted stroke starts: a constant, so that the
+ * dots are fixed to the stroke's start, which is a point fixed to its row (a through
+ * line at the row's top, the uncommitted row's own piece at its centre, the arrival half
+ * at HEAD's row top) and moves with the scroll exactly as the row does. 3.5 of a period
+ * of 4 puts the first dot half a pixel after the start, so at a device pixel ratio of 1 and
+ * a row top on a whole pixel each dot's centre is the middle of a pixel row. Measured in
+ * this lane on the `stashes` fixture, in the pixel columns either side of lane 0: a dot
+ * centred on the boundary of two pixel rows (phase 0) reads at an alpha of 109 or 110 in each
+ * of its four pixels, and at phase 3.5 at 181 in two of them, with 19 in the rows beside.
+ */
+export const UNCOMMITTED_DOTS_PHASE = 3.5;
+
+/**
  * Radius of the filled disc at the centre of a stash's ring: a third of the
  * ring's width across, as the reference extension was seen to draw it
  * (E04-M01-S14). The ring itself is drawn at {@link VERTEX_RADIUS}.
