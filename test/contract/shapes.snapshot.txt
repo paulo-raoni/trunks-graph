@@ -80,6 +80,8 @@ interface ChosenFolder {
     readonly path: string
 }
 
+type ColumnWidths = { readonly graph: number; readonly description: number; readonly date: number; readonly author: number; readonly commit: number; }
+
 interface CombinedLabel {
     readonly checkedOut: boolean
     readonly kind: 0 | 1 | 2 | 3 | 4
@@ -328,10 +330,17 @@ interface GitGraphicalBridge {
 }
 
 interface GraphOptions {
+    readonly authorColumn: boolean
+    readonly authorWidth: number
     readonly branchLabels: "combined" | "separate"
+    readonly commitColumn: boolean
+    readonly commitWidth: number
+    readonly dateColumn: boolean
     readonly dateFormat: "date" | "date-time" | "iso-date-time" | "iso-date" | "relative"
     readonly dateType: "author" | "commit"
+    readonly dateWidth: number
     readonly graphStyle: "rounded" | "angular"
+    readonly graphWidth: number | null
     readonly labelAlignment: "normal" | "branches-left-tags-right" | "branches-graph-tags-right"
     readonly laneColours: readonly string[]
     readonly muteMergeCommits: boolean
@@ -385,13 +394,21 @@ interface LoadMoreCommitsRequest {
 
 type LoadMoreCommitsResponse = import("./result").Failure | import("./result").Success<import("./graph-page").GraphPage>
 
+value MAX_COLUMN_WIDTH: 600
+
 value MAX_DIVIDER: 0.8
 
 value MAX_KEPT_HEIGHT: 4096
 
+value MIN_COLUMN_WIDTH: 40
+
+value MIN_DESCRIPTION_WIDTH: 160
+
 value MIN_DETAILS_HEIGHT: 120
 
 value MIN_DIVIDER: 0.2
+
+value MIN_GRAPH_COLUMN_WIDTH: 64
 
 value NO_MOVE: -1
 
@@ -445,7 +462,7 @@ interface Refs {
 
 type Result<TValue> = import("./result").Failure | import("./result").Success<TValue>
 
-type RowFlag = 1 | 2 | 4 | 8 | 16 | 32 | 64
+type RowFlag = 1 | 2 | 4 | 64 | 8 | 16 | 32
 value RowFlag: { readonly Merge: 1; readonly Stash: 2; readonly Head: 4; readonly Uncommitted: 8; readonly ClipAboveVertex: 16; readonly ClipBelowVertex: 32; readonly UncommittedAbove: 64; }
 
 type RowMove = "up" | "down" | "child" | "parent" | "other-child" | "other-parent"
@@ -569,6 +586,10 @@ value draggedDivider: (pointer: number, left: number, width: number) => number
 
 value draggedHeight: (wanted: number, room: number) => number
 
+value draggedWidth: (start: number, delta: number, floor: number, ceiling: number) => number
+
+value drawnWidths: (available: number, graph: number, options: GraphOptions) => ColumnWidths
+
 value fileActionRequestOf: (value: unknown) => FileActionRequest | null
 
 value fileDiffRequestFor: (target: DetailsTarget, file: Pick<FileRow, "path" | "oldPath" | "status">, compare: FileCompare, encoding: FileEncoding) => FileDiffRequest
@@ -594,6 +615,8 @@ value isMutedRow: (page: GraphPage, row: number, muteMergeCommits: boolean, ance
 value isObjectName: (text: unknown) => boolean
 
 value isRelativeFilePath: (path: unknown) => path is string
+
+value isWidth: (value: unknown, floor: number) => value is number
 
 value keptDetailsLayout: (value: unknown) => DetailsLayout | null
 

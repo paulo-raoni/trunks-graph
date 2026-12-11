@@ -219,8 +219,12 @@ export {
   DEFAULT_GRAPH_OPTIONS,
   DEFAULT_LANE_COLOURS,
   GRAPH_STYLES,
+  isWidth,
   keptGraphOptions,
   LABEL_ALIGNMENTS,
+  MAX_COLUMN_WIDTH,
+  MIN_COLUMN_WIDTH,
+  MIN_GRAPH_COLUMN_WIDTH,
   UNCOMMITTED_DRAWINGS,
 } from './graph-options';
 export type {
@@ -235,6 +239,10 @@ export type {
 
 /** Which rows are drawn with muted text, and the commits HEAD reaches (E01-M02-S06). */
 export { ancestorsOfHead, headAncestorMarks, isMutedRow } from './muted-rows';
+
+/** What width each column is drawn at, and how far a drag takes one (E01-M02-S09). */
+export { draggedWidth, drawnWidths, MIN_DESCRIPTION_WIDTH } from './column-widths';
+export type { ColumnWidths } from './column-widths';
 
 /** Where a reference label sits, and how far right a row's lines reach (E01-M02-S07). */
 export { labelPlace, rightmostLane } from './graph-look';
