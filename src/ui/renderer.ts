@@ -346,6 +346,8 @@ function connectBranches(shell: Shell, view: GraphTableView, session: Session): 
   shell.commitWalk.onChange((change) => {
     choose(shell, view, session, session.menu, session.shown, { ...session.walk, ...change });
   });
+  view.onChooseOptions(shell.graphOptions.choose);
+  view.addHeaderOptions(shell.commitWalk.orderGroup);
 }
 
 /**
