@@ -146,13 +146,13 @@ async function checkedInside(page: Page): Promise<{ client: number; head: number
     return { left: scroll.getBoundingClientRect().left, width: scroll.clientWidth };
   })()`);
   const { head } = await boxes(page);
+  expect(head[1]?.[1]).toBeGreaterThanOrEqual(MIN_DESCRIPTION_WIDTH);
   let previousRight = client.left;
   for (const [left, width] of head) {
     expect(left).toBeGreaterThanOrEqual(previousRight - 0.01);
     previousRight = left + width;
   }
   expect(previousRight).toBeLessThanOrEqual(client.left + client.width + 0.01);
-  expect(head[1]?.[1]).toBeGreaterThanOrEqual(MIN_DESCRIPTION_WIDTH);
   return { client: client.width, head: head.map(([, width]) => width) };
 }
 

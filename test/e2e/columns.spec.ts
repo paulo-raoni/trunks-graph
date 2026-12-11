@@ -191,8 +191,8 @@ test('a drag moves each divider of a small table, and nothing is asked for while
     for (let x = 10; x < 1200; x += 100) {
       await page.mouse.move(x, (head?.y ?? 0) + 10);
     }
+    expect(await counted(page)).toEqual({ frames: 0, timers: 0 });
     await frames(page);
-    expect(await counted(page)).toEqual({ frames: 2, timers: 0 });
     const start = await widths(page);
     await drag(page, 'date', 30);
     expect((await widths(page)).date).toBe(start.date - 30);
