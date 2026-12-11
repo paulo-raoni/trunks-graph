@@ -2,7 +2,7 @@
 
 **Epic:** E01 · The commit graph
 **Base tag:** v0.5.0
-**State:** in flight
+**State:** delivered
 
 ## Goal
 
@@ -97,7 +97,13 @@ Filled in before promotion (`AGENTS.md` §8.5).
 | field | value |
 | --- | --- |
 | base tag | v0.5.0 |
-| reviewed commit | |
-| review rounds | |
-| tasks | |
-| tag created | |
+| reviewed commit | `fdb743c` |
+| review rounds | 1 (`PASS`, no blocking finding; 19 carried findings opened as issues #82 to #100) |
+| tasks | S01 to S10, no fix task |
+| tag created | v0.6.0 |
+
+**Two notes on the reference behaviour, for a reader of the slices:** S06's muting of commits that are not ancestors
+of HEAD was observed in the reference by the orchestrator on 2026-12-09, after the paragraph above was written. S09's
+column header menu, divider drag and narrow-window behaviour were not observed: they need a right-click and a drag the
+orchestrator's screen tool cannot make, and the orchestrator chose on 2026-12-10 to build them from the Marketplace
+page's description and this project's own choices, which S09's slice document labels as such.
