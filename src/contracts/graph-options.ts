@@ -185,10 +185,7 @@ function isBoolean(value: unknown): value is boolean {
 /** Whether `value` is a whole number from `floor` to {@link MAX_COLUMN_WIDTH}. */
 export function isWidth(value: unknown, floor: number): value is number {
   return (
-    typeof value === 'number' &&
-    Number.isInteger(value) &&
-    value >= floor &&
-    value <= MAX_COLUMN_WIDTH
+    Number.isInteger(value) && (value as number) >= floor && (value as number) <= MAX_COLUMN_WIDTH
   );
 }
 

@@ -45,10 +45,7 @@ export function drawnWidths(available: number, graph: number, options: GraphOpti
     commit: options.commitColumn ? options.commitWidth : 0,
   };
   const wantedSum = wanted.date + wanted.author + wanted.commit;
-  if (graph + wantedSum + MIN_DESCRIPTION_WIDTH <= available) {
-    return { graph, description: available - graph - wantedSum, ...wanted };
-  }
-  const factor = Math.max(0, (available - graph - MIN_DESCRIPTION_WIDTH) / wantedSum);
+  const factor = Math.min(1, Math.max(0, (available - graph - MIN_DESCRIPTION_WIDTH) / wantedSum));
   const given = (width: number): number =>
     width === 0 ? 0 : Math.max(MIN_COLUMN_WIDTH, Math.floor(width * factor));
   const text = {

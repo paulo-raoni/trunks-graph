@@ -44,6 +44,7 @@ async function onChaos(
   await withOwnProfile({ open: fixture('chaos', 'chaos', 3000) }, async (application) => {
     const page = await application.firstWindow();
     await expect(page.locator(ROWS).first()).toBeVisible({ timeout: 120_000 });
+    await setWindow(application, page, 1280, 800);
     await frames(page);
     await body(application, page);
   });
