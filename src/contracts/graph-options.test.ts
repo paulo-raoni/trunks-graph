@@ -12,6 +12,8 @@ const LOOK = {
   muteNotAncestorsOfHead: false,
   graphStyle: 'rounded',
   labelAlignment: 'normal',
+  ...{ dateColumn: true, authorColumn: true, commitColumn: true, dateWidth: 132, authorWidth: 148 },
+  ...{ commitWidth: 84, graphWidth: null },
   laneColours: [
     '#3d7fd6',
     '#d9534f',
@@ -24,14 +26,8 @@ const LOOK = {
   ],
 };
 const COLOURS = [
-  '#000000',
-  '#111111',
-  '#222222',
-  '#333333',
-  '#444444',
-  '#555555',
-  '#666666',
-  '#abcdef',
+  ...['#000000', '#111111', '#222222', '#333333'],
+  ...['#444444', '#555555', '#666666', '#abcdef'],
 ];
 
 describe('the defaults', () => {

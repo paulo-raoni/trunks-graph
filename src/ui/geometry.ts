@@ -240,9 +240,10 @@ export function laneCentreX(lane: number): number {
 /**
  * How wide the graph column is drawn for a page this many lanes wide.
  *
- * Columns have fixed widths in this slice (E01-M02 owns resizing), so this is
- * settled once per page rather than per frame, and it is the one number about
- * the column that the page gets to decide. It is clamped at both ends: a
+ * This is the width the page wants, settled once per page rather than per frame,
+ * and it is the one number about the column that the page gets to decide. A
+ * width a person dragged the column to (E01-M02-S09) replaces it, and a narrow
+ * window may draw the column narrower (`drawnWidths`). It is clamped at both ends: a
  * one-lane repository still gets a column wide enough to read, and a graph wider
  * than twenty lanes stops widening and has its right-hand lanes clipped by the
  * canvas rather than squeezing every text column off the window.

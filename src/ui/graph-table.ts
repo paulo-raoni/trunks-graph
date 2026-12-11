@@ -23,14 +23,16 @@ import { listenDiff } from './diff-open';
 import { watchPixelRatio } from './pixel-ratio';
 import { drawnRowCount, firstDrawnRow, rowPoolSize, ROW_HEIGHT } from './geometry';
 import type { ActionListener } from './file-pane';
-import type { OptionGroup } from './file-menu';
+import type { FileMenu, OptionGroup } from './file-menu';
 import { graphWidthOf } from './aligned-labels';
 import { paintGraph, paintHoveredVertex, resizeCanvas } from './graph-canvas';
 import { DEFAULT_LOOK, lookOf } from './palette';
 import { forgetRows, resizePool, writeRows } from './pool-rows';
 import type { PoolState } from './pool-rows';
 import { listenKeys } from './keys';
-import { buildEmptyState, buildHead, element } from './table-build';
+import { buildEmptyState, element } from './table-build';
+import { buildHead, createHeadMenu, listenHead, watchWidth, writeColumns } from './column-header';
+import type { ColumnState } from './column-header';
 import { createTooltip, listenHover, setHovered, tooltipControlsOf } from './vertex-tooltip';
 
 export type { DetailsListener } from './details-panel';
@@ -162,6 +164,14 @@ export interface GraphTableView extends ControlsView {
    * (E01-M02-S08). Called before the page it is about, and starting `false`.
    */
   readonly setFirstParentOnly: (only: boolean) => void;
+  /**
+   * Register what the head reports with when a person shows or hides a column or drags a
+   * divider (E01-M02-S09): the whole options record, as the panel's choice reports it. With
+   * none registered a choice does nothing.
+   */
+  readonly onChooseOptions: (listener: (options: GraphOptions) => void) => void;
+  /** Add an option and its values to the head's menu, after the three columns. */
+  readonly addHeaderOptions: (group: OptionGroup) => void;
 }
 
 /** The elements the view is made of, found once so that no frame looks them up. */
@@ -169,6 +179,8 @@ interface TableParts {
   readonly empty: HTMLElement;
   readonly view: HTMLElement;
   readonly scroll: HTMLElement;
+  readonly head: HTMLElement;
+  readonly headMenu: FileMenu;
   readonly spacer: HTMLElement;
   readonly more: HTMLButtonElement;
   readonly canvas: HTMLCanvasElement;
@@ -179,7 +191,7 @@ interface TableParts {
 }
 
 /** Everything that changes: the details area's state, and the pool and the frame. */
-interface TableState extends PanelState, PoolState {
+interface TableState extends PanelState, PoolState, ColumnState {
   /** The animation frame already requested, or `null`. */
   frame: number | null;
   listener: (() => void) | null;
@@ -213,12 +225,14 @@ function buildParts(root: HTMLElement): TableParts {
   const area = createDetailsArea();
   const diff = createDiffView();
   const tooltip = createTooltip();
+  const head = buildHead();
+  const headMenu = createHeadMenu();
   more.type = 'button';
   more.textContent = LOAD_MORE_LABEL;
   more.hidden = true;
   spacer.append(area.root);
-  scroll.append(buildHead(), spacer, more);
-  view.append(scroll, diff.root, canvas, tooltip, area.menu);
+  scroll.append(head, spacer, more);
+  view.append(scroll, diff.root, canvas, tooltip, area.menu, headMenu.root);
   view.hidden = true;
   view.style.setProperty('--row-height', `${String(ROW_HEIGHT)}px`);
   root.replaceChildren(empty, view);
@@ -226,7 +240,20 @@ function buildParts(root: HTMLElement): TableParts {
   if (context === null) {
     throw new Error('This window has no 2D canvas context, so the graph cannot be drawn.');
   }
-  return { empty, view, scroll, spacer, more, canvas, context, tooltip, area, diff };
+  return {
+    empty,
+    view,
+    scroll,
+    head,
+    headMenu,
+    spacer,
+    more,
+    canvas,
+    context,
+    tooltip,
+    area,
+    diff,
+  };
 }
 
 /** One frame: read every measurement, then write the rows and the canvas. */
@@ -272,10 +299,10 @@ function clicked(parts: TableParts, state: TableState, event: MouseEvent): void 
   if (slot >= 0) toggleDetails(parts, state, entryAt(state.slotRows, slot));
 }
 
-/** Size the graph column for `page` under the options and the look in force. */
+/** Size the columns for `page` under the options and the look in force. */
 function writeGraphWidth(parts: TableParts, state: TableState, page: GraphPage): void {
-  const width = graphWidthOf(page, state.options, state.look, parts.view);
-  parts.view.style.setProperty('--graph-width', `${String(width)}px`);
+  state.wantedGraph = graphWidthOf(page, state.options, state.look, parts.view);
+  writeColumns(parts.view, state);
 }
 
 /** Find the commits HEAD reaches, for muting the others, which `ancestorsOfHead` says when it can. */
@@ -324,8 +351,21 @@ function listen(parts: TableParts, state: TableState): void {
   listenDiff(parts, state);
   listenControls(parts, state);
   listenHover(parts, state);
-  new ResizeObserver(state.schedule).observe(parts.view);
+  listenHead(parts, state);
+  watchWidth(parts, state);
   watchPixelRatio(state.schedule);
+}
+
+/** The two members of the view that wire the column head (E01-M02-S09). */
+function headerOf(state: TableState): Pick<GraphTableView, 'onChooseOptions' | 'addHeaderOptions'> {
+  return {
+    onChooseOptions: (listener: (options: GraphOptions) => void): void => {
+      state.chosen = listener;
+    },
+    addHeaderOptions: (group: OptionGroup): void => {
+      state.headerGroups.push(group);
+    },
+  };
 }
 
 /** What the view hands its caller, over the parts and the state. */
@@ -379,6 +419,7 @@ function viewOf(parts: TableParts, state: TableState): GraphTableView {
       setOptions(parts, state, options);
     },
     ...tooltipControlsOf(state),
+    ...headerOf(state),
   };
 }
 
@@ -396,6 +437,10 @@ export function mountGraphTable(root: HTMLElement): GraphTableView {
     ancestors: null,
     hovered: -1,
     firstParentOnly: false,
+    available: 0,
+    wantedGraph: 0,
+    chosen: null,
+    headerGroups: [],
     schedule: () => undefined,
     forget: () => {
       forgetRows(state);

@@ -46,6 +46,11 @@ export interface GraphOptionsControl {
   readonly root: HTMLElement;
   /** Show `options` in the lists, and make them usable. */
   readonly show: (options: GraphOptions) => void;
+  /**
+   * Take `options` as a choice made outside the panel (the column header's, E01-M02-S09):
+   * show them in the panel's controls and report them as a choice in the panel is.
+   */
+  readonly choose: (options: GraphOptions) => void;
   /** Register what is called with the options after a person chose a value. */
   readonly onChoose: (listener: (options: GraphOptions) => void) => void;
 }
@@ -216,6 +221,16 @@ function wire(root: HTMLElement, button: HTMLButtonElement, panel: HTMLElement):
   );
 }
 
+/** The button that opens the panel, naming the panel it controls. */
+function buttonOf(): HTMLButtonElement {
+  const button = element('button', 'bar__button graph-options__button');
+  button.type = 'button';
+  button.textContent = BUTTON_LABEL;
+  button.setAttribute('aria-expanded', 'false');
+  button.setAttribute('aria-controls', PANEL_ID);
+  return button;
+}
+
 /**
  * Build the control: the button, and the panel closed under it, its lists disabled until shown.
  * `extras` are controls that belong to the graph but not to its options record, such as the
@@ -232,11 +247,7 @@ export function mountGraphOptions(
     listener: () => undefined,
   };
   const root = element('div', 'graph-options');
-  const button = element('button', 'bar__button graph-options__button');
-  button.type = 'button';
-  button.textContent = BUTTON_LABEL;
-  button.setAttribute('aria-expanded', 'false');
-  button.setAttribute('aria-controls', PANEL_ID);
+  const button = buttonOf();
   const panel = element('div', 'graph-options__panel');
   panel.id = PANEL_ID;
   panel.hidden = true;
@@ -255,15 +266,20 @@ export function mountGraphOptions(
   panel.append(...extras, heads.label, ...trailing, ...look.elements, ...muting.elements);
   root.append(button, panel);
   wire(root, button, panel);
+  const show = (options: GraphOptions): void => {
+    state.options = options;
+    showRows(rows);
+    heads.input.checked = options[heads.field];
+    heads.input.disabled = false;
+    look.show(options);
+    muting.show(options);
+  };
   return {
     root,
-    show: (options: GraphOptions): void => {
-      state.options = options;
-      showRows(rows);
-      heads.input.checked = options[heads.field];
-      heads.input.disabled = false;
-      look.show(options);
-      muting.show(options);
+    show,
+    choose: (options: GraphOptions): void => {
+      show(options);
+      state.listener(options);
     },
     onChoose: (listener: (options: GraphOptions) => void): void => {
       state.listener = listener;

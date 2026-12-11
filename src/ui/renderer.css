@@ -488,8 +488,63 @@ body {
 .row {
   display: grid;
   height: var(--row-height);
-  grid-template-columns: var(--graph-width, 100px) minmax(0, 1fr) 132px 148px 84px;
+  grid-template-columns:
+    var(--graph-width, 100px) minmax(0, 1fr) var(--date-width, 132px) var(--author-width, 148px)
+    var(--commit-width, 84px);
   align-items: center;
+}
+
+/*
+ * A hidden column (E01-M02-S09) keeps its cells in every row and in the head, drawn
+ * at width 0: the track is 0 wide, and the padding and the text go, so that no cell
+ * is left spilling over its neighbour.
+ */
+.graph--no-date .row__date,
+.graph--no-date .graph__heading--date,
+.graph--no-author .row__author,
+.graph--no-author .graph__heading--author,
+.graph--no-commit .row__hash,
+.graph--no-commit .graph__heading--commit {
+  padding: 0;
+  visibility: hidden;
+}
+
+/*
+ * The dividers of the head: 6px wide, centred on the boundary they move, over the
+ * variables the grid reads. A hidden column has none. They carry no z-index, so the
+ * head's own stacking context keeps them under the details area and its diff.
+ */
+.graph__divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.graph__divider--graph {
+  left: calc(var(--graph-width, 100px) - 3px);
+}
+
+.graph__divider--date {
+  right: calc(
+    var(--date-width, 132px) + var(--author-width, 148px) + var(--commit-width, 84px) - 3px
+  );
+}
+
+.graph__divider--author {
+  right: calc(var(--author-width, 148px) + var(--commit-width, 84px) - 3px);
+}
+
+.graph__divider--commit {
+  right: calc(var(--commit-width, 84px) - 3px);
+}
+
+.graph--no-date .graph__divider--date,
+.graph--no-author .graph__divider--author,
+.graph--no-commit .graph__divider--commit {
+  display: none;
 }
 
 .row {
@@ -1165,6 +1220,17 @@ body {
 }
 
 .files__menu {
+  position: fixed;
+  z-index: 10;
+  min-width: 160px;
+  padding: 4px 0;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  box-shadow: 0 2px 8px light-dark(#0003, #0009);
+  font-size: 12px;
+}
+
+.graph__menu {
   position: fixed;
   z-index: 10;
   min-width: 160px;
