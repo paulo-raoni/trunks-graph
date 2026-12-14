@@ -98,8 +98,17 @@ Filled in before promotion (`AGENTS.md` §8.5).
 | --- | --- |
 | base tag | v0.5.0 |
 | reviewed commit | `fdb743c` |
-| review rounds | 1 (`PASS`, no blocking finding; 19 carried findings opened as issues #82 to #100) |
-| tasks | S01 to S10, no fix task |
+| review rounds | 2: round 01 `PASS` (19 carried findings, issues #82 to #100); round 02 `FAIL` on the final run |
+| tasks | S01 to S10; FIX-01 written and dropped by the owner's decision of 2026-12-12 (below) |
+
+**The final run and the owner's decision.** The final run of `1504de6`, which differs from the reviewed commit only in
+this file, read red in one paired memory verdict: the utility process after ten completed opens, against `v0.5.0`.
+Review round 02 classed it as a flapping gate and wrote FIX-01 to replace the figure. FIX-01's executor then resampled
+146 earlier readings and found the unchanged gate reads red on two identical trees in 0.02 to 0.43 % of jobs (its
+measurement, not repeated by the orchestrator), so the red more likely reflects the milestone's product, whose utility
+process settles about 3 to 4 MiB higher (issue #101). Told that the repair would take about fifteen hours of
+continuous integration, the owner chose on 2026-12-12 to drop FIX-01, carry the rise as issue #101, run the final
+check again unchanged, and promote if it reads green. This departs from `AGENTS.md` §8 item 4 for this milestone only.
 | tag created | v0.6.0 |
 
 **Two notes on the reference behaviour, for a reader of the slices:** S06's muting of commits that are not ancestors
