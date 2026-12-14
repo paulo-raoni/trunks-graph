@@ -1,9 +1,12 @@
-import { entryAt } from '../contracts/column-read';
 import { ancestorsOfHead, DEFAULT_GRAPH_OPTIONS } from '../contracts/index';
 import type { GraphOptions, GraphPage } from '../contracts/index';
 
+import { createContextMenu } from './context-menu';
+import type { ContextMenu } from './context-menu';
 import { createDetailsArea } from './details-area';
 import type { DetailsArea } from './details-area';
+import { contextOf, initialContext, listenRows } from './graph-context';
+import type { ContextState, ContextView } from './graph-context';
 import { controlsOf, listenControls } from './details-controls';
 import type { ControlsView } from './details-controls';
 import {
@@ -100,7 +103,7 @@ const LOADING_LABEL = 'Loading…';
  * what it draws. The details of a row are the same: the view says what it wants
  * read and is handed the reply.
  */
-export interface GraphTableView extends ControlsView {
+export interface GraphTableView extends ControlsView, ContextView {
   /**
    * Draw this page, replacing whatever is on screen, at the scroll offset the
    * table already has: a grown or re-read page of the same repository. Open
@@ -181,6 +184,7 @@ interface TableParts {
   readonly scroll: HTMLElement;
   readonly head: HTMLElement;
   readonly headMenu: FileMenu;
+  readonly contextMenu: ContextMenu;
   readonly spacer: HTMLElement;
   readonly more: HTMLButtonElement;
   readonly canvas: HTMLCanvasElement;
@@ -191,7 +195,7 @@ interface TableParts {
 }
 
 /** Everything that changes: the details area's state, and the pool and the frame. */
-interface TableState extends PanelState, PoolState, ColumnState {
+interface TableState extends PanelState, PoolState, ColumnState, Pick<ContextState, 'context'> {
   /** The animation frame already requested, or `null`. */
   frame: number | null;
   listener: (() => void) | null;
@@ -227,12 +231,13 @@ function buildParts(root: HTMLElement): TableParts {
   const tooltip = createTooltip();
   const head = buildHead();
   const headMenu = createHeadMenu();
+  const contextMenu = createContextMenu();
   more.type = 'button';
   more.textContent = LOAD_MORE_LABEL;
   more.hidden = true;
   spacer.append(area.root);
   scroll.append(head, spacer, more);
-  view.append(scroll, diff.root, canvas, tooltip, area.menu, headMenu.root);
+  view.append(scroll, diff.root, canvas, tooltip, area.menu, headMenu.root, contextMenu.root);
   view.hidden = true;
   view.style.setProperty('--row-height', `${String(ROW_HEIGHT)}px`);
   root.replaceChildren(empty, view);
@@ -246,6 +251,7 @@ function buildParts(root: HTMLElement): TableParts {
     scroll,
     head,
     headMenu,
+    contextMenu,
     spacer,
     more,
     canvas,
@@ -282,21 +288,6 @@ function paint(parts: TableParts, state: TableState): void {
     const { hovered, height: gap, look } = state;
     paintHoveredVertex(parts.context, page, hovered, scrollTop, ratio, open, gap, look);
   }
-}
-
-/**
- * A click on the table: on a row, outside a reference label and outside the
- * area, toggles that row's details. A label does nothing (item 8 of the slice),
- * and what is inside the area does its own work (the close control, a parent link).
- */
-function clicked(parts: TableParts, state: TableState, event: MouseEvent): void {
-  const target = event.target;
-  if (!(target instanceof Element) || target.closest('.ref, .details') !== null) {
-    return;
-  }
-  const row = target.closest('.row');
-  const slot = state.pool.findIndex((made) => made.root === row);
-  if (slot >= 0) toggleDetails(parts, state, entryAt(state.slotRows, slot));
 }
 
 /** Size the columns for `page` under the options and the look in force. */
@@ -341,12 +332,10 @@ function showPage(parts: TableParts, state: TableState, page: GraphPage): void {
 function listen(parts: TableParts, state: TableState): void {
   parts.scroll.addEventListener('scroll', state.schedule, { passive: true });
   parts.more.addEventListener('click', () => state.listener?.());
-  parts.spacer.addEventListener('click', (event) => {
-    clicked(parts, state, event);
-  });
   parts.area.close.addEventListener('click', () => {
     closeDetails(parts, state);
   });
+  listenRows(parts, state);
   listenKeys(parts, state);
   listenDiff(parts, state);
   listenControls(parts, state);
@@ -364,6 +353,23 @@ function headerOf(state: TableState): Pick<GraphTableView, 'onChooseOptions' | '
     },
     addHeaderOptions: (group: OptionGroup): void => {
       state.headerGroups.push(group);
+    },
+  };
+}
+
+/** The three members of the view that wire the files pane and the diff view (E04-M01-S10, E04-M02-S05). */
+function filesOf(
+  parts: TableParts,
+): Pick<GraphTableView, 'onFileAction' | 'onFileDiff' | 'addFileOptions'> {
+  return {
+    onFileAction: (listener: ActionListener): void => {
+      parts.area.pane.on.action = listener;
+    },
+    onFileDiff: (listener: DiffListener): void => {
+      parts.diff.on.diff = listener;
+    },
+    addFileOptions: (group: OptionGroup): void => {
+      parts.area.pane.addOptions(group);
     },
   };
 }
@@ -405,21 +411,14 @@ function viewOf(parts: TableParts, state: TableState): GraphTableView {
         askDetails(parts, state, true);
       }
     },
-    onFileAction: (listener: ActionListener): void => {
-      parts.area.pane.on.action = listener;
-    },
-    onFileDiff: (listener: DiffListener): void => {
-      parts.diff.on.diff = listener;
-    },
+    ...filesOf(parts),
     ...controlsOf(parts, state),
-    addFileOptions: (group: OptionGroup): void => {
-      parts.area.pane.addOptions(group);
-    },
     setGraphOptions: (options: GraphOptions): void => {
       setOptions(parts, state, options);
     },
     ...tooltipControlsOf(state),
     ...headerOf(state),
+    ...contextOf(state),
   };
 }
 
@@ -441,6 +440,7 @@ export function mountGraphTable(root: HTMLElement): GraphTableView {
     wantedGraph: 0,
     chosen: null,
     headerGroups: [],
+    context: initialContext(),
     schedule: () => undefined,
     forget: () => {
       forgetRows(state);

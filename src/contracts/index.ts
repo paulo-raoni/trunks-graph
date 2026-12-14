@@ -80,6 +80,23 @@ export {
 export type { BranchEntry, BranchMenu } from './branch-menu';
 
 /**
+ * The context menus of the graph (E05-M01-S01): what a right-click names, which entries
+ * its menu lists, what each copy puts on the clipboard, and the check a request to write
+ * the clipboard passes in the main process.
+ */
+export { copiedTextOf, entryText, menuGroupsOf, menuTargetAt, referenceOf } from './context-menus';
+export type {
+  MenuAction,
+  MenuGroups,
+  MenuItem,
+  MenuPage,
+  MenuTarget,
+  PointedLabel,
+} from './context-menus';
+export { copyTextRequestOf } from './clipboard-text';
+export type { CopiedText, CopyTextRequest, CopyTextResponse } from './clipboard-text';
+
+/**
  * Which row a key goes to when the details of a row are open (E04-M01-S11).
  */
 export { NO_MOVE, rowAfterMove } from './row-moves';

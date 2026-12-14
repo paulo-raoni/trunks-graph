@@ -34,6 +34,25 @@ const LABEL_CLASS: Readonly<Record<RefKind, string>> = {
   [RefKind.Stash]: 'ref ref--stash',
 };
 
+/** Every kind of label. */
+const LABEL_KINDS: readonly RefKind[] = [
+  RefKind.LocalHead,
+  RefKind.RemoteBranch,
+  RefKind.Tag,
+  RefKind.RemoteSymbolicHead,
+  RefKind.Stash,
+];
+
+/**
+ * The kind of label `element` is, read back from the classes `labelElement` gave it, or
+ * `null` when it is not a label. Called on a right-click only (E05-M01-S01), so no row
+ * write pays for it: the element carries nothing but what it already has.
+ */
+export function labelKindOf(element: Element): RefKind | null {
+  const selector = (kind: RefKind): string => `.${LABEL_CLASS[kind].replaceAll(' ', '.')}`;
+  return LABEL_KINDS.find((kind) => element.matches(selector(kind))) ?? null;
+}
+
 /** The icon on a label's square, by kind: a stash's tray, a tag's tag, a branch's branch. */
 const LABEL_ICON: Readonly<Record<RefKind, () => SVGSVGElement>> = {
   [RefKind.LocalHead]: branchIcon,

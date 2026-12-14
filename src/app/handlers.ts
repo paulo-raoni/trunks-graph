@@ -1,8 +1,9 @@
-import { app, dialog, ipcMain } from 'electron';
+import { app, clipboard, dialog, ipcMain } from 'electron';
 import type { BrowserWindow } from 'electron';
 
 import {
   CHANNELS,
+  copyTextRequestOf,
   directoryDiffRequestOf,
   FailureKind,
   fileDiffRequestOf,
@@ -17,6 +18,7 @@ import type {
   ChooseThemeRequest,
   ChooseThemeResponse,
   CommitDetails,
+  CopyTextResponse,
   DetailsOptionsResponse,
   DetailsRequest,
   DetailsResponse,
@@ -52,7 +54,7 @@ import type { ThemeStore } from './theme';
  * Every channel of `src/contracts/ipc.ts`, answered.
  *
  * This is the whole of what the main process does with a repository: it
- * forwards. Seven of the sixteen channels it answers are a message to the utility
+ * forwards. Seven of the nineteen channels it answers are a message to the utility
  * process and its answer handed back unchanged, a commit's details among them, a
  * file's diff once its request is checked (`fileDiffRequestOf`, E04-M02-S04), and
  * the opening of a commit's changes in the diff tool configured for git once its
@@ -61,12 +63,15 @@ import type { ThemeStore } from './theme';
  * asked there (`registerOpenHandlers`, E07-M01-S06); another, the
  * file action, is such a message and then a write to the clipboard or a call to
  * the file manager, which only this process may make (`fileAction` below); one is a
+ * write to the clipboard of a text the window chose, once the request is checked
+ * (`copyTextRequestOf`, `copyText` below, E05-M01-S01); one is a
  * folder dialog, which only a process that owns a window can show; one is a
  * string read off the command line at startup; two read and set the colour
  * scheme, which is the application's and not a repository's (`./theme.ts`); and
  * three read and keep the Commit Details View's options, the application's, and
  * each repository's layout, which the open's reply carries (`./details-store.ts`,
- * E04-M01-S12). A
+ * E04-M01-S12; two more read and keep the options of the graph, which
+ * `registerGraphOptionsHandlers` registers, E01-M02-S01). A
  * request for details is forwarded unchecked, because the reader checks it
  * (`detailsTargetOf` of `src/contracts/commit-details.ts`). No git process is
  * started here, nothing is parsed here, and nothing here waits on anything but
@@ -167,6 +172,23 @@ async function applicationInfo(context: HandlerContext): Promise<ApplicationInfo
       git: described.ok ? described.value.version : null,
     },
   };
+}
+
+/** What a request to write the clipboard is told when it is not one. */
+const NOT_A_TEXT = 'The request holds no text to put on the clipboard.';
+
+/**
+ * Put the text the window asked for on the clipboard (E05-M01-S01), checked first, because it
+ * came from the page: a request that is not one is refused here and writes nothing. Which text
+ * it is, is the window's (`copiedTextOf` of `src/contracts/context-menus.ts`).
+ */
+async function copyText(value: unknown): Promise<CopyTextResponse> {
+  const request = copyTextRequestOf(value);
+  if (request === null) {
+    return { ok: false, kind: FailureKind.BadRequest, message: NOT_A_TEXT };
+  }
+  await clipboard.writeText(request.text);
+  return { ok: true, value: { text: request.text } };
 }
 
 /** What a request to open a commit's changes in the diff tool is told when it is not one. */
@@ -367,6 +389,11 @@ export function registerHandlers(context: HandlerContext): void {
 
   ipcMain.handle(CHANNELS.applicationInfo, (): Promise<ApplicationInfoResponse> =>
     applicationInfo(context),
+  );
+
+  ipcMain.handle(
+    CHANNELS.copyText,
+    (_event: unknown, request: unknown): Promise<CopyTextResponse> => copyText(request),
   );
 
   ipcMain.handle(CHANNELS.themeChoice, (): ThemeChoiceResponse => {

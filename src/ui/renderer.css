@@ -1272,3 +1272,42 @@ body {
   width: 8px;
   flex: none;
 }
+
+/* The context menu of the graph's right-click (E05-M01-S01): the files menu's look, from the same tokens. */
+.context-menu {
+  position: fixed;
+  z-index: 10;
+  min-width: 160px;
+  padding: 4px 0;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  box-shadow: 0 2px 8px light-dark(#0003, #0009);
+  font-size: 12px;
+}
+
+.context-menu__item {
+  display: block;
+  width: 100%;
+  padding: 3px 12px;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.context-menu__item:hover,
+.context-menu__item:focus {
+  background: var(--open-row);
+}
+
+.context-menu__item:focus {
+  outline: 1px solid var(--text-secondary);
+  outline-offset: -1px;
+}
+
+.context-menu__divider {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--line);
+}
