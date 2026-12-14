@@ -322,6 +322,13 @@ describe('the output', () => {
     expect(refusalOf(detailsOf(whole.slice(0, whole.length - 1))).kind).toBe(FailureKind.GitFailed);
   });
 
+  it('reads a last field that arrives without its NUL, as the record it completes', () => {
+    const signature = '-----BEGIN PGP SIGNATURE-----\n-----END PGP SIGNATURE-----\n';
+    const whole = recordOf('refs/tags/v1.0', { contents: `subject\n${signature}`, signature });
+    const details = valueOf(detailsOf(whole.slice(0, whole.length - 1)));
+    expect(details.message).toBe('subject');
+  });
+
   it('reads a record that is the first of the output with no line feed before it', () => {
     expect(valueOf(detailsOf(`${recordOf('refs/tags/v1.0')}\n`)).name).toBe('v1.0');
   });
