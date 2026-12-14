@@ -6,8 +6,8 @@
 
 ## Goal
 
-A right-click on a commit, a branch, a remote branch, a tag, a stash or the uncommitted changes row opens that
-thing's menu, as in the reference extension, and the actions in it that change nothing in the repository work:
+A right-click on a commit, a branch, a remote branch, a tag or a stash opens that thing's menu, as in the reference
+extension (the uncommitted changes row gets its menu in E05-M03, since every action on it writes), and the actions in it that change nothing in the repository work:
 copying a commit's hash and subject, a branch's, tag's or stash's name and a stash's hash; reading an annotated
 tag's details in a dialog; and saving a tar or zip archive of a branch or a tag. The menus and dialogs are the frame
 every later action of E05 is added to. The milestone is promoted as **v0.7.0**.
@@ -49,7 +49,7 @@ boundary):
 
 | ID | title | wave | outcome |
 | --- | --- | --- | --- |
-| S01 | the context menus and copy actions | 1 | A right-click on each of the six targets opens its menu as the reference shows it, closed by the next interaction, with dividers and ellipses; its copy entries put the hash, subject or name on the clipboard, and a branch's menu can select it in the Branches dropdown. |
+| S01 | the context menus and copy actions | 1 | A right-click on each of the five targets opens its menu as the reference shows it, closed by the next interaction, with dividers and ellipses; its copy entries put the hash, subject or name on the clipboard, and a branch's menu can select it in the Branches dropdown. |
 | S02 | reading a tag and writing an archive | 1 | The git adapter reads an annotated tag's name, tagger, email, date, message and object and commit hashes, and writes a tar or zip archive of a reference to a chosen file, with git's error when it fails. |
 | S03 | dialogs and the annotated tag's details | 2 | Dialogs in the application's theme, closed by Escape, show git's errors and an annotated tag's details, opened from the tag's menu. |
 | S04 | archives | 3 | A branch's or tag's menu saves a tar or zip archive where the person chooses; the running action is named while it runs, and a failure shows git's error. |
