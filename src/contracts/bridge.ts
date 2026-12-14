@@ -1,3 +1,4 @@
+import type { CopyTextRequest, CopyTextResponse } from './clipboard-text';
 import type { DetailsRequest, DetailsResponse } from './commit-details';
 import type { DetailsOptions } from './details-layout';
 import type { DirectoryDiffRequest, DirectoryDiffResponse } from './directory-diff';
@@ -83,6 +84,11 @@ export interface GitGraphicalBridge {
    * is checked once, in the main process, before anything of it reaches git.
    */
   readonly directoryDiff: (request: DirectoryDiffRequest) => Promise<DirectoryDiffResponse>;
+  /**
+   * Put a text on the clipboard, which only the main process may write (E05-M01-S01). The
+   * request is checked once, in the main process, before anything of it reaches the clipboard.
+   */
+  readonly copyText: (request: CopyTextRequest) => Promise<CopyTextResponse>;
   /** Report the application's own versions. */
   readonly applicationInfo: () => Promise<ApplicationInfoResponse>;
   /** Report the colour scheme in force. */

@@ -8,6 +8,8 @@ import type {
   ChooseFolderResponse,
   ChooseThemeRequest,
   ChooseThemeResponse,
+  CopyTextRequest,
+  CopyTextResponse,
   DetailsOptions,
   DetailsOptionsResponse,
   DetailsRequest,
@@ -67,6 +69,8 @@ const bridge: GitGraphicalBridge = {
     request<FileDiffResponse>(CHANNELS.fileDiff, diffRequest),
   directoryDiff: (directoryRequest: DirectoryDiffRequest): Promise<DirectoryDiffResponse> =>
     request<DirectoryDiffResponse>(CHANNELS.directoryDiff, directoryRequest),
+  copyText: (copyRequest: CopyTextRequest): Promise<CopyTextResponse> =>
+    request<CopyTextResponse>(CHANNELS.copyText, copyRequest),
   applicationInfo: (): Promise<ApplicationInfoResponse> =>
     request<ApplicationInfoResponse>(CHANNELS.applicationInfo),
   themeChoice: (): Promise<ThemeChoiceResponse> =>
