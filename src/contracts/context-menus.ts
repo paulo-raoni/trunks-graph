@@ -136,8 +136,10 @@ export function menuGroupsOf(
       return [[entryOf('copy-commit-hash'), entryOf('copy-commit-subject')]];
     case 'branch':
     case 'remote-branch': {
-      const text = isChecked(branchReference(target)) ? UNSELECT_TEXT : TEXTS['select-branch'];
-      return [[entryOf('select-branch', text)], [entryOf('copy-branch-name')]];
+      const select = isChecked(branchReference(target))
+        ? entryOf('select-branch', UNSELECT_TEXT)
+        : entryOf('select-branch');
+      return [[select], [entryOf('copy-branch-name')]];
     }
     case 'tag':
       return [[entryOf('copy-tag-name')]];
