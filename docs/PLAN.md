@@ -821,6 +821,11 @@ whole sequence (at `55dea37`), listed the 65 still open. Each is an item of the 
 Numbers are E04-M02's own (C-01 and up), not those of the lists above. The review files are deleted at promotion (§4),
 so each line keeps the finding's substance, in the state the latest round that re-read it left it.
 
+**Each item is now an issue on the hosted repository** (`AGENTS.md` §7, owner's ruling of 2026-12-04, and the owner's
+answer of 2026-12-06 to open them): items 1 to 48 are issues #23 to #70, and items 50 to 60 are issues #71 to #81, in
+order. Item 49 has no issue: the amendment of `AGENTS.md` of 2026-12-06 repaired it. The issues are where these
+findings are tracked from now on; this list is kept as the record of what E04-M02's reviews carried.
+
 The first item, before any other:
 
 1. (C-64) Make the poll of `test/e2e/opening-from-path.spec.ts` (`processesNaming('git.exe', slow)`, line 121) print,

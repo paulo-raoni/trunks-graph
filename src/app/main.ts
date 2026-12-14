@@ -2,6 +2,7 @@ import { app, BrowserWindow } from 'electron';
 import { join } from 'node:path';
 
 import { openDetailsStore } from './details-store';
+import { openGraphOptionsStore } from './graph-options-store';
 import { registerHandlers } from './handlers';
 import { createRepositoryClient } from './repository-client';
 import type { RepositoryClient } from './repository-client';
@@ -85,6 +86,7 @@ function start(): void {
     theme,
     selections: openSelectionStore(home),
     details: openDetailsStore(home),
+    graphOptions: openGraphOptionsStore(home),
   });
   openWindow(startupPath);
 

@@ -11,12 +11,22 @@ interface ApplicationInfo {
 
 type ApplicationInfoResponse = import("./result").Failure | import("./result").Success<import("./ipc").ApplicationInfo>
 
+value BRANCH_LABELS: readonly BranchLabels[]
+
 value BRIDGE_GLOBAL_NAME: "gitGraphical"
 
 interface BranchEntry {
     readonly label: string
     readonly name: string
 }
+
+interface BranchLabel {
+    readonly checkedOut: boolean
+    readonly kind: 0 | 1 | 2 | 3 | 4
+    readonly name: string
+}
+
+type BranchLabels = "combined" | "separate"
 
 interface BranchMenu {
     readonly branches: readonly string[]
@@ -26,12 +36,21 @@ interface BranchMenu {
 
 interface BranchSelection {
     readonly branches: readonly string[] | null
+    readonly commitOrder?: "date" | "author-date" | "topo"
+    readonly includeCommitsMentionedByReflogs?: boolean
+    readonly onlyFollowFirstParent?: boolean
+    readonly showCommitsOnlyReferencedByTags?: boolean
     readonly showRemoteBranches: boolean
+    readonly showStashes?: boolean
+    readonly showTags?: boolean
+    readonly useMailmap?: boolean
 }
 
 value CHAIN_SEPARATOR: " / "
 
-value CHANNELS: { readonly startupRepository: "repository:startup"; readonly openRepository: "repository:open"; readonly cancelOpen: "repository:cancel-open"; readonly chooseFolder: "repository:choose-folder"; readonly loadMoreCommits: "repository:load-more-commits"; readonly refresh: "repository:refresh"; readonly commitDetails: "repository:commit-details"; readonly fileAction: "repository:file-action"; readonly fileDiff: "repository:file-diff"; readonly directoryDiff: "repository:directory-diff"; readonly applicationInfo: "application:info"; readonly themeChoice: "theme:choice"; readonly chooseTheme: "theme:choose"; readonly detailsOptions: "details:options"; readonly chooseDetailsOptions: "details:choose-options"; readonly keepDetailsLayout: "details:keep-layout"; readonly unkeptChoice: "application:unkept-choice"; }
+value CHANNELS: { readonly startupRepository: "repository:startup"; readonly openRepository: "repository:open"; readonly cancelOpen: "repository:cancel-open"; readonly chooseFolder: "repository:choose-folder"; readonly loadMoreCommits: "repository:load-more-commits"; readonly refresh: "repository:refresh"; readonly commitDetails: "repository:commit-details"; readonly fileAction: "repository:file-action"; readonly fileDiff: "repository:file-diff"; readonly directoryDiff: "repository:directory-diff"; readonly applicationInfo: "application:info"; readonly themeChoice: "theme:choice"; readonly chooseTheme: "theme:choose"; readonly detailsOptions: "details:options"; readonly chooseDetailsOptions: "details:choose-options"; readonly keepDetailsLayout: "details:keep-layout"; readonly graphOptions: "graph:options"; readonly chooseGraphOptions: "graph:choose-options"; readonly unkeptChoice: "application:unkept-choice"; }
+
+value COMMIT_ORDERS: readonly CommitOrder[]
 
 type CancelOpenResponse = import("./result").Failure | import("./result").Success<import("./ipc").CancelledOpen>
 
@@ -47,7 +66,7 @@ interface ChangedFile {
     readonly status: "added" | "modified" | "deleted" | "renamed" | "copied" | "type-changed" | "untracked"
 }
 
-type ChannelName = "repository:startup" | "repository:open" | "repository:cancel-open" | "repository:choose-folder" | "repository:load-more-commits" | "repository:refresh" | "repository:commit-details" | "repository:file-action" | "repository:file-diff" | "repository:directory-diff" | "application:info" | "theme:choice" | "theme:choose" | "details:options" | "details:choose-options" | "details:keep-layout" | "application:unkept-choice"
+type ChannelName = "repository:startup" | "repository:open" | "repository:cancel-open" | "repository:choose-folder" | "repository:load-more-commits" | "repository:refresh" | "repository:commit-details" | "repository:file-action" | "repository:file-diff" | "repository:directory-diff" | "application:info" | "theme:choice" | "theme:choose" | "details:options" | "details:choose-options" | "details:keep-layout" | "graph:options" | "graph:choose-options" | "application:unkept-choice"
 
 type ChooseFolderResponse = import("./result").Failure | import("./result").Success<import("./ipc").ChosenFolder>
 
@@ -59,6 +78,15 @@ type ChooseThemeResponse = import("./result").Failure | import("./result").Succe
 
 interface ChosenFolder {
     readonly path: string
+}
+
+type ColumnWidths = { readonly graph: number; readonly description: number; readonly date: number; readonly author: number; readonly commit: number; }
+
+interface CombinedLabel {
+    readonly checkedOut: boolean
+    readonly kind: 0 | 1 | 2 | 3 | 4
+    readonly name: string
+    readonly remotes: readonly string[]
 }
 
 interface CommitColumns {
@@ -86,11 +114,30 @@ interface CommitDetails {
     readonly parents: readonly string[]
 }
 
+type CommitOrder = "date" | "author-date" | "topo"
+
+interface CommitWalk {
+    readonly commitOrder: "date" | "author-date" | "topo"
+    readonly includeCommitsMentionedByReflogs: boolean
+    readonly onlyFollowFirstParent: boolean
+    readonly useMailmap: boolean
+}
+
+value DEFAULT_COMMIT_WALK: CommitWalk
+
 value DEFAULT_DETAILS_LAYOUT: DetailsLayout
 
 value DEFAULT_DETAILS_OPTIONS: DetailsOptions
 
 value DEFAULT_FILE_ENCODING: "utf-8" | "windows-1252" | "windows-1250" | "windows-1251" | "shift_jis" | "gb18030" | "big5" | "euc-kr"
+
+value DEFAULT_GRAPH_OPTIONS: GraphOptions
+
+value DEFAULT_LANE_COLOURS: readonly string[]
+
+type DateFormat = "date" | "date-time" | "iso-date-time" | "iso-date" | "relative"
+
+type DateType = "author" | "commit"
 
 interface DetailsLayout {
     readonly divider: number
@@ -258,17 +305,21 @@ interface FolderRow {
     readonly label: string
 }
 
+value GRAPH_STYLES: readonly GraphStyle[]
+
 interface GitGraphicalBridge {
     readonly applicationInfo: () => Promise<ApplicationInfoResponse>
     readonly cancelOpen: () => Promise<CancelOpenResponse>
     readonly chooseDetailsOptions: (request: DetailsOptions) => Promise<DetailsOptionsResponse>
     readonly chooseFolder: () => Promise<ChooseFolderResponse>
+    readonly chooseGraphOptions: (request: GraphOptions) => Promise<GraphOptionsResponse>
     readonly chooseTheme: (request: ChooseThemeRequest) => Promise<ChooseThemeResponse>
     readonly commitDetails: (request: DetailsRequest) => Promise<DetailsResponse>
     readonly detailsOptions: () => Promise<DetailsOptionsResponse>
     readonly directoryDiff: (request: DirectoryDiffRequest) => Promise<DirectoryDiffResponse>
     readonly fileAction: (request: FileActionRequest) => Promise<FileActionResponse>
     readonly fileDiff: (request: FileDiffRequest) => Promise<FileDiffResponse>
+    readonly graphOptions: () => Promise<GraphOptionsResponse>
     readonly keepDetailsLayout: (request: KeepDetailsLayoutRequest) => Promise<KeepDetailsLayoutResponse>
     readonly loadMoreCommits: (request: LoadMoreCommitsRequest) => Promise<LoadMoreCommitsResponse>
     readonly openRepository: (request: OpenRepositoryRequest) => Promise<OpenRepositoryResponse>
@@ -278,6 +329,28 @@ interface GitGraphicalBridge {
     readonly unkeptChoice: (listener: (unkept: UnkeptChoice) => void) => void
 }
 
+interface GraphOptions {
+    readonly authorColumn: boolean
+    readonly authorWidth: number
+    readonly branchLabels: "combined" | "separate"
+    readonly commitColumn: boolean
+    readonly commitWidth: number
+    readonly dateColumn: boolean
+    readonly dateFormat: "date" | "date-time" | "iso-date-time" | "iso-date" | "relative"
+    readonly dateType: "author" | "commit"
+    readonly dateWidth: number
+    readonly graphStyle: "rounded" | "angular"
+    readonly graphWidth: number | null
+    readonly labelAlignment: "normal" | "branches-left-tags-right" | "branches-graph-tags-right"
+    readonly laneColours: readonly string[]
+    readonly muteMergeCommits: boolean
+    readonly muteNotAncestorsOfHead: boolean
+    readonly showRemoteHeads: boolean
+    readonly uncommittedChanges: "uncommitted-row" | "checked-out-commit"
+}
+
+type GraphOptionsResponse = import("./result").Failure | import("./result").Success<import("./graph-options").GraphOptions>
+
 interface GraphPage {
     readonly commits: CommitColumns
     readonly hasMore: boolean
@@ -285,6 +358,8 @@ interface GraphPage {
     readonly refs: Refs
     readonly workingTree: WorkingTree
 }
+
+type GraphStyle = "rounded" | "angular"
 
 value HASH_BYTE_LENGTH: 20
 
@@ -294,6 +369,12 @@ interface KeepDetailsLayoutRequest {
 }
 
 type KeepDetailsLayoutResponse = import("./result").Failure | import("./result").Success<import("./details-layout").DetailsLayout>
+
+value LABEL_ALIGNMENTS: readonly LabelAlignment[]
+
+type LabelAlignment = "normal" | "branches-left-tags-right" | "branches-graph-tags-right"
+
+type LabelPlace = "graph" | "description" | "right"
 
 interface LayoutRows {
     readonly colourIndex: Uint8Array<ArrayBufferLike>
@@ -313,13 +394,21 @@ interface LoadMoreCommitsRequest {
 
 type LoadMoreCommitsResponse = import("./result").Failure | import("./result").Success<import("./graph-page").GraphPage>
 
+value MAX_COLUMN_WIDTH: 600
+
 value MAX_DIVIDER: 0.8
 
 value MAX_KEPT_HEIGHT: 4096
 
+value MIN_COLUMN_WIDTH: 40
+
+value MIN_DESCRIPTION_WIDTH: 160
+
 value MIN_DETAILS_HEIGHT: 120
 
 value MIN_DIVIDER: 0.2
+
+value MIN_GRAPH_COLUMN_WIDTH: 64
 
 value NO_MOVE: -1
 
@@ -353,7 +442,7 @@ interface PersonTable {
 type RefFlag = 1 | 2 | 4
 value RefFlag: { readonly CheckedOut: 1; readonly AnnotatedTag: 2; readonly DetachedHead: 4; }
 
-type RefKind = 0 | 1 | 2 | 4 | 3
+type RefKind = 0 | 1 | 2 | 3 | 4
 value RefKind: { readonly LocalHead: 0; readonly RemoteBranch: 1; readonly Tag: 2; readonly RemoteSymbolicHead: 3; readonly Stash: 4; }
 
 interface RefreshRequest {
@@ -373,7 +462,7 @@ interface Refs {
 
 type Result<TValue> = import("./result").Failure | import("./result").Success<TValue>
 
-type RowFlag = 1 | 2 | 4 | 8 | 16 | 32 | 64
+type RowFlag = 1 | 2 | 4 | 64 | 8 | 16 | 32
 value RowFlag: { readonly Merge: 1; readonly Stash: 2; readonly Head: 4; readonly Uncommitted: 8; readonly ClipAboveVertex: 16; readonly ClipBelowVertex: 32; readonly UncommittedAbove: 64; }
 
 type RowMove = "up" | "down" | "child" | "parent" | "other-child" | "other-parent"
@@ -381,6 +470,13 @@ type RowMove = "up" | "down" | "child" | "parent" | "other-child" | "other-paren
 value SHOW_ALL: BranchMenu
 
 value SHOW_ALL_LABEL: "Show All"
+
+interface ShownReferences {
+    readonly showCommitsOnlyReferencedByTags: boolean
+    readonly showRemoteBranches: boolean
+    readonly showStashes: boolean
+    readonly showTags: boolean
+}
 
 interface StartupRepository {
     readonly path: string | null
@@ -393,6 +489,12 @@ interface Success<TValue> {
     readonly value: TValue
 }
 
+value TOOLTIP_LINE: 8
+
+value TOOLTIP_MARGIN: 8
+
+value TOOLTIP_MAX_WIDTH: 400
+
 type ThemeChoice = "light" | "dark" | "system"
 value ThemeChoice: { readonly Light: "light"; readonly Dark: "dark"; readonly System: "system"; }
 
@@ -402,7 +504,21 @@ interface ThemeSetting {
     readonly choice: "light" | "dark" | "system"
 }
 
+interface TooltipPlace {
+    readonly left: number
+    readonly lineTop: number
+    readonly maxHeight: number
+    readonly top: number
+}
+
+interface TooltipSize {
+    readonly height: number
+    readonly width: number
+}
+
 value UNCOMMITTED_COLOUR: 255
+
+value UNCOMMITTED_DRAWINGS: readonly UncommittedDrawing[]
 
 value UNKNOWN_INDEX: 4294967295
 
@@ -410,9 +526,19 @@ interface UncommittedDetails {
     readonly files: readonly ChangedFile[]
 }
 
+type UncommittedDrawing = "uncommitted-row" | "checked-out-commit"
+
 interface UnkeptChoice {
     readonly file: string
     readonly what: string
+}
+
+interface VertexTooltip {
+    readonly abbreviatedHash: string
+    readonly branches: readonly CombinedLabel[]
+    readonly inHead: boolean | null
+    readonly stashes: readonly string[]
+    readonly tags: readonly string[]
 }
 
 interface WorkingTree {
@@ -428,15 +554,23 @@ value absolutePathIn: (top: string, relative: string, separator: "/" | "\\") => 
 
 value actionsOf: (status: FileStatus) => readonly FileAction[]
 
+value ancestorsOfHead: (page: GraphPage, muteNotAncestorsOfHead: boolean, onlyFollowFirstParent: boolean) => Uint8Array | null
+
 value authorOf: (columns: CommitColumns, row: number) => Person
 
 value boxText: (menu: BranchMenu, entries: readonly BranchEntry[]) => string
 
 value branchEntries: (refs: Refs, showRemoteBranches: boolean) => BranchEntry[]
 
+value combineLabels: (labels: readonly BranchLabel[], knownRemotes: readonly string[]) => readonly CombinedLabel[]
+
 value commitCount: (columns: CommitColumns) => number
 
+value commitWalk: (selection: BranchSelection | undefined) => CommitWalk
+
 value committerOf: (columns: CommitColumns, row: number) => Person
+
+value dateText: (seconds: number, offsetMinutes: number, format: DateFormat, now: number) => string
 
 value detailsTargetOf: (value: unknown) => DetailsTarget | null
 
@@ -452,6 +586,10 @@ value draggedDivider: (pointer: number, left: number, width: number) => number
 
 value draggedHeight: (wanted: number, room: number) => number
 
+value draggedWidth: (start: number, delta: number, floor: number, ceiling: number) => number
+
+value drawnWidths: (available: number, graph: number, options: GraphOptions) => ColumnWidths
+
 value fileActionRequestOf: (value: unknown) => FileActionRequest | null
 
 value fileDiffRequestFor: (target: DetailsTarget, file: Pick<FileRow, "path" | "oldPath" | "status">, compare: FileCompare, encoding: FileEncoding) => FileDiffRequest
@@ -464,21 +602,31 @@ value fileRowsOf: (files: readonly ChangedFile[], options: FileViewOptions) => r
 
 value fileViewsOf: (target: DetailsTarget, file: Pick<FileRow, "status">) => readonly FileCompare[]
 
+value headAncestorMarks: (commits: CommitColumns, head: number) => Uint8Array
+
 value heightRoom: (place: DetailsPlace, available: number, row: number) => number
 
 value hexHashOf: (columns: CommitColumns, row: number) => string
 
 value isChecked: (menu: BranchMenu, name: string) => boolean
 
+value isMutedRow: (page: GraphPage, row: number, muteMergeCommits: boolean, ancestors: Uint8Array | null) => boolean
+
 value isObjectName: (text: unknown) => boolean
 
 value isRelativeFilePath: (path: unknown) => path is string
+
+value isWidth: (value: unknown, floor: number) => value is number
 
 value keptDetailsLayout: (value: unknown) => DetailsLayout | null
 
 value keptDetailsOptions: (value: unknown) => DetailsOptions | null
 
+value keptGraphOptions: (value: unknown) => GraphOptions | null
+
 value keptSelection: (value: unknown) => BranchSelection | null
+
+value labelPlace: (kind: RefKind, alignment: LabelAlignment) => LabelPlace
 
 value letterOf: (status: FileStatus) => string
 
@@ -490,11 +638,15 @@ value menuOf: (selection: BranchSelection) => BranchMenu
 
 value openingSelection: (kept: BranchSelection | null, showRemoteBranches: boolean | undefined) => BranchSelection
 
+value orderOption: (order: CommitOrder) => string
+
 value parentsOf: (columns: CommitColumns, row: number) => Uint32Array
 
 value placeInForce: (chosen: DetailsPlace, diffShown: boolean) => DetailsPlace
 
 value pressShowAll: (menu: BranchMenu, clicks: number, entries: readonly BranchEntry[]) => BranchMenu
+
+value reachingMarks: (commits: CommitColumns, commit: number) => Uint8Array
 
 value refCommitOf: (refs: Refs, ref: number) => number
 
@@ -506,15 +658,19 @@ value refKindOf: (refs: Refs, ref: number) => RefKind
 
 value refNameOf: (refs: Refs, ref: number) => string
 
+value rightmostLane: (rows: LayoutRows, row: number) => number
+
 value rowAfterMove: (page: GraphPage, row: number, move: RowMove) => number
 
 value sameEntries: (a: readonly BranchEntry[], b: readonly BranchEntry[]) => boolean
 
 value sameSelection: (a: BranchSelection, b: BranchSelection) => boolean
 
-value selectionOf: (menu: BranchMenu, showRemoteBranches: boolean) => BranchSelection
+value selectionOf: (menu: BranchMenu, shown: ShownReferences, walk?: CommitWalk) => BranchSelection
 
 value showingRemotes: (menu: BranchMenu, show: boolean) => BranchMenu
+
+value shownReferences: (selection: BranchSelection) => ShownReferences
 
 value subjectOf: (columns: CommitColumns, row: number) => string
 
@@ -524,4 +680,16 @@ value toggleBranch: (menu: BranchMenu, name: string) => BranchMenu
 
 value toneOf: (status: FileStatus) => FileTone
 
+value tooltipMaxWidth: (x: number, radius: number, viewWidth: number) => number
+
+value tooltipPlace: (x: number, y: number, radius: number, box: TooltipSize, view: TooltipSize) => TooltipPlace
+
+value trackingRemote: (localName: string, remoteName: string) => string | null
+
 value unkeptChoiceOf: (value: unknown) => UnkeptChoice | null
+
+value vertexTooltipOf: (page: GraphPage, commit: number, options: Pick<GraphOptions, "branchLabels" | "showRemoteHeads"> & Pick<CommitWalk, "onlyFollowFirstParent">) => VertexTooltip
+
+value walkFields: (walk: CommitWalk) => Partial<BranchSelection>
+
+value walksTags: (selection: BranchSelection) => boolean

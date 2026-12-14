@@ -45,9 +45,10 @@ describe('the fixture repositories', () => {
     expect(generated).toEqual(expected);
   });
 
-  it('include every shape wave three, E03-M01-S09, E04-M01-S14 and E07-M01-S03 need', () => {
+  it('include every shape wave three, E03-M01-S09, E04-M01-S14, E07-M01-S03 and E01-M02-S10 need', () => {
     expect(Object.keys(generated).sort()).toEqual([
       'branch-and-merge',
+      'chaos',
       'crossing-curve',
       'detached-head',
       'details',

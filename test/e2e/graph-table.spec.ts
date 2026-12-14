@@ -2,8 +2,10 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 import { entryAt } from '../../src/contracts/column-read';
+import { RefFlag } from '../../src/contracts/refs';
 import { HASH_BYTE_LENGTH, RefKind, RowFlag, UNKNOWN_INDEX } from '../../src/contracts/index';
 import type { CommitColumns, GraphPage, LayoutRows, Refs } from '../../src/contracts/index';
+import { DEFAULT_GRAPH_OPTIONS } from '../../src/contracts/graph-options';
 import { createLayoutState, layoutPage } from '../../src/core/layout/index';
 import { OVERSCAN_ROWS, visibleRowCount } from '../../src/ui/geometry';
 import { rowViewAt } from '../../src/ui/row-model';
@@ -33,6 +35,9 @@ const PEOPLE = {
   names: ['Ada Lovelace', 'Grace Hopper'],
   emails: ['ada@example.invalid', 'grace@example.invalid'],
 };
+
+/** The options and the current time the row model is handed: only `relative` reads the time. */
+const AS_DEFAULT = [DEFAULT_GRAPH_OPTIONS, 1700000000] as const;
 
 const VERBS = ['add', 'fix', 'refactor', 'document', 'measure'];
 
@@ -64,11 +69,8 @@ function fixtureCommits(count: number, hasMore: boolean): CommitColumns {
   for (let row = 0; row < count; row += 1) {
     parentOffsets[row] = parents.length;
     const first = row + (row % 12 === 6 && row + 4 < count ? 4 : 1);
-    if (first < count) {
-      parents.push(first);
-    } else if (hasMore) {
-      parents.push(UNKNOWN_INDEX);
-    }
+    if (first < count) parents.push(first);
+    else if (hasMore) parents.push(UNKNOWN_INDEX);
     if (row % 12 === 0 && row + 3 < count) parents.push(row + 3);
     subjects += `${VERBS[row % VERBS.length] ?? 'add'} the widget in row ${String(row)}`;
     subjectOffsets[row + 1] = subjects.length;
@@ -92,7 +94,7 @@ function fixtureCommits(count: number, hasMore: boolean): CommitColumns {
   };
 }
 
-/** Four references, one of them a kind the description column must not show. */
+/** Four references, one of them a remote's symbolic HEAD, which gets a label of its own. */
 function fixtureRefs(): Refs {
   const { LocalHead, RemoteBranch, Tag, RemoteSymbolicHead } = RefKind;
   const names = ['main', 'origin/main', 'v1.4.0', 'origin/HEAD'];
@@ -104,7 +106,7 @@ function fixtureRefs(): Refs {
     commitIndex: Uint32Array.of(0, 0, 2, 0),
     nameOffsets,
     names: names.join(''),
-    flags: new Uint8Array(names.length),
+    flags: Uint8Array.of(RefFlag.CheckedOut, 0, 0, 0),
   };
 }
 
@@ -290,34 +292,47 @@ async function withWindow(body: (page: Page) => Promise<void>): Promise<void> {
 
 test('a row shows its own commit, in the author’s own time zone', () => {
   const page = fixturePage(24, true, true);
-  const view = rowViewAt(page, 4);
+  const view = rowViewAt(page, 4, ...AS_DEFAULT);
   expect(view.isUncommitted).toBe(false);
   expect(view.description).toBe('document the widget in row 3');
   expect(view.author).toBe('Grace Hopper');
   expect(view.hash).toBe('5d646b72');
-  expect(view.date).toBe('2023-11-14 14:13');
-  expect(rowViewAt(page, 1).date).toBe('2023-11-14 22:13');
+  expect(view.date).toBe('14 Nov 2023 14:13');
+  expect(rowViewAt(page, 1, ...AS_DEFAULT).date).toBe('14 Nov 2023 22:13');
+});
+
+test('the commit date is spelt in the committer’s own offset, not the author’s', () => {
+  // Row 4 is commit 3, whose author offset is -0500 and whose committer offset is +0000,
+  // at the same instant: 19:13 UTC on 14 Nov 2023 reads 14:13 to its author and 19:13 to its committer.
+  const page = fixturePage(24, true, true);
+  const commit = { ...DEFAULT_GRAPH_OPTIONS, dateType: 'commit' } as const;
+  expect(rowViewAt(page, 4, commit, AS_DEFAULT[1]).date).toBe('14 Nov 2023 19:13');
+  expect(rowViewAt(page, 4, { ...commit, dateFormat: 'iso-date-time' }, AS_DEFAULT[1]).date).toBe(
+    '2023-11-14 19:13',
+  );
 });
 
 test('the uncommitted row sits above every commit and counts its own files', () => {
   const page = fixturePage(24, true, true);
-  const view = rowViewAt(page, 0);
+  const view = rowViewAt(page, 0, ...AS_DEFAULT);
   expect(view.isUncommitted).toBe(true);
   expect(view.description).toBe('Uncommitted changes (3)');
   expect(view.hash).toBe('');
   expect(view.labels).toEqual([]);
   const clean = { ...page, workingTree: { ...page.workingTree, hasChanges: false } };
-  expect(rowViewAt(clean, 0).hash).toBe('00070e15');
+  expect(rowViewAt(clean, 0, ...AS_DEFAULT).hash).toBe('00070e15');
 });
 
-test('labels sit on their own commit, in kind order, and only the three kinds', () => {
+test('labels sit on their own commit, in kind order, the remote HEAD included', () => {
   const page = fixturePage(24, false, true);
-  expect(rowViewAt(page, 0).labels).toEqual([
-    { kind: RefKind.LocalHead, name: 'main' },
-    { kind: RefKind.RemoteBranch, name: 'origin/main' },
+  expect(rowViewAt(page, 0, ...AS_DEFAULT).labels).toEqual([
+    { kind: RefKind.LocalHead, name: 'main', checkedOut: true, remotes: ['origin'] },
+    { kind: RefKind.RemoteSymbolicHead, name: 'origin/HEAD', checkedOut: false, remotes: [] },
   ]);
-  expect(rowViewAt(page, 2).labels).toEqual([{ kind: RefKind.Tag, name: 'v1.4.0' }]);
-  expect(rowViewAt(page, 1).labels).toEqual([]);
+  expect(rowViewAt(page, 2, ...AS_DEFAULT).labels).toMatchObject([
+    { kind: RefKind.Tag, name: 'v1.4.0' },
+  ]);
+  expect(rowViewAt(page, 1, ...AS_DEFAULT).labels).toEqual([]);
 });
 
 test('the fixture carries every shape the painter has a case for', () => {
@@ -339,7 +354,7 @@ test('the window draws a page: rows, labels, lines and the Load More control', a
     await expect(page.locator('.graph__head')).toContainText('Description');
     await expect(page.locator('.row').first()).toContainText('Uncommitted changes (3)');
     await expect(page.locator('.row').nth(1)).toContainText('add the widget in row 0');
-    await expect(page.locator('.ref').first()).toHaveText('main');
+    await expect(page.locator('.ref .ref__name').first()).toHaveText('main');
     await expect(page.locator('.ref--tag')).toHaveText('v1.4.0');
     await expect(page.locator('.graph__more')).toBeVisible();
     const drawn = await page.evaluate(readCounters);

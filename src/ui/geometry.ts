@@ -87,6 +87,39 @@ export const GRAPH_PADDING = 12;
 /** Radius of a commit's dot. */
 export const VERTEX_RADIUS = 3.5;
 
+/** Radius of the dot of the vertex the pointer is on, drawn over the normal one (E01-M02-S08). */
+export const HOVERED_VERTEX_RADIUS = 5;
+
+/**
+ * Radius of HEAD's ring under the *Open Circle at the Checked Out Commit* drawing
+ * (E01-M02-S06), a pixel larger than a dot, as the reference extension draws it a little
+ * larger ("a little larger" was not measured there). It is not the ring this project
+ * once drew around HEAD's filled dot under every drawing, which the owner removed
+ * (E01-M02-S02); this one replaces HEAD's dot under the second drawing alone.
+ */
+export const CHECKED_OUT_RING_RADIUS = VERTEX_RADIUS + 1;
+
+/**
+ * The line dash of the uncommitted row's line under that drawing: a zero-length dash
+ * every 4 pixels, which the round line cap makes a dot of the line's width. The period
+ * divides the row's height (24) and half of it, so the dots of one row's piece of the
+ * line continue the dots of the row above's.
+ */
+export const UNCOMMITTED_DOTS: readonly number[] = [0, 4];
+
+/**
+ * Where in {@link UNCOMMITTED_DOTS} each dotted stroke starts: a constant, so that the
+ * dots are fixed to the stroke's start, which is a point fixed to its row (a through
+ * line at the row's top, the uncommitted row's own piece at its centre, the arrival half
+ * at HEAD's row top) and moves with the scroll exactly as the row does. 3.5 of a period
+ * of 4 puts the first dot half a pixel after the start, so at a device pixel ratio of 1 and
+ * a row top on a whole pixel each dot's centre is the middle of a pixel row. Measured in
+ * this lane on the `stashes` fixture, in the pixel columns either side of lane 0: a dot
+ * centred on the boundary of two pixel rows (phase 0) reads at an alpha of 109 or 110 in each
+ * of its four pixels, and at phase 3.5 at 181 in two of them, with 19 in the rows beside.
+ */
+export const UNCOMMITTED_DOTS_PHASE = 3.5;
+
 /**
  * Radius of the filled disc at the centre of a stash's ring: a third of the
  * ring's width across, as the reference extension was seen to draw it
@@ -207,9 +240,10 @@ export function laneCentreX(lane: number): number {
 /**
  * How wide the graph column is drawn for a page this many lanes wide.
  *
- * Columns have fixed widths in this slice (E01-M02 owns resizing), so this is
- * settled once per page rather than per frame, and it is the one number about
- * the column that the page gets to decide. It is clamped at both ends: a
+ * This is the width the page wants, settled once per page rather than per frame,
+ * and it is the one number about the column that the page gets to decide. A
+ * width a person dragged the column to (E01-M02-S09) replaces it, and a narrow
+ * window may draw the column narrower (`drawnWidths`). It is clamped at both ends: a
  * one-lane repository still gets a column wide enough to read, and a graph wider
  * than twenty lanes stops widening and has its right-hand lanes clipped by the
  * canvas rather than squeezing every text column off the window.
@@ -299,27 +333,50 @@ function reachesBottom(rows: LayoutRows, row: number, segment: number): boolean 
 /**
  * The second half of an S-curve, from the boundary above `top` to the centre of
  * the row at `top`: it starts half-way between `other` and `x` and ends vertical
- * in `x`'s lane.
+ * in `x`'s lane. When `angular` its two control points are its two ends, so the
+ * piece is the straight line between them (E01-M02-S07).
  */
-function upperHalf(into: number[], x: number, other: number, top: number): void {
-  into[0] = (x + other) / 2;
+function upperHalf(into: number[], x: number, other: number, top: number, angular: boolean): void {
+  const start = (x + other) / 2;
+  const end = top + HALF_ROW;
+  into[0] = start;
   into[1] = top;
-  piece(into, 2, (3 * x + other) / 4, top + HALF_ROW / 4, x, top + HALF_ROW / 2, x, top + HALF_ROW);
+  if (angular) {
+    piece(into, 2, start, top, x, end, x, end);
+  } else {
+    piece(into, 2, (3 * x + other) / 4, top + HALF_ROW / 4, x, top + HALF_ROW / 2, x, end);
+  }
 }
 
-/** The first half of an S-curve, from the centre of the row at `top` to its foot. */
-function lowerHalf(into: number[], at: number, x: number, other: number, top: number): void {
+/**
+ * The first half of an S-curve, from the centre of the row at `top` to its foot,
+ * a straight line instead when `angular`, written as {@link upperHalf} does.
+ */
+function lowerHalf(
+  into: number[],
+  at: number,
+  x: number,
+  other: number,
+  top: number,
+  angular: boolean,
+): void {
   const bottom = top + ROW_HEIGHT;
-  piece(
-    into,
-    at,
-    x,
-    top + HALF_ROW + HALF_ROW / 2,
-    (3 * x + other) / 4,
-    bottom - HALF_ROW / 4,
-    (x + other) / 2,
-    bottom,
-  );
+  const middle = top + HALF_ROW;
+  const foot = (x + other) / 2;
+  if (angular) {
+    piece(into, at, x, middle, foot, bottom, foot, bottom);
+  } else {
+    piece(
+      into,
+      at,
+      x,
+      middle + HALF_ROW / 2,
+      (3 * x + other) / 4,
+      bottom - HALF_ROW / 4,
+      foot,
+      bottom,
+    );
+  }
 }
 
 /**
@@ -362,6 +419,11 @@ function lowerHalf(into: number[], at: number, x: number, other: number, top: nu
  * (the line *leaves* a dot above the area) in every other case. This is the
  * second of the two places the guarantee of that slice hangs on. Without an open
  * area `side` is {@link GAP_NONE} and nothing here differs from S15.
+ *
+ * **Angular (E01-M02-S07).** With `angular` the same two ends are joined by one
+ * straight line instead: each half's control points lie on its chord, so the two
+ * halves, painted by two rows, are one diagonal through the same boundary point
+ * as the curve. Called without it, every number written is what S15 wrote.
  */
 export function segmentLines(
   into: number[],
@@ -370,6 +432,7 @@ export function segmentLines(
   segment: number,
   rowTop: number,
   side = GAP_NONE,
+  angular = false,
 ): number {
   const x = laneCentreX(centreLane(rows, segment, entryAt(rows.laneIndex, row)));
   into[0] = x;
@@ -381,7 +444,7 @@ export function segmentLines(
     if (side === GAP_ABOVE && laneCentreX(fromLane) !== other) {
       other = x;
     }
-    upperHalf(into, x, other, rowTop);
+    upperHalf(into, x, other, rowTop, angular);
     halves = 1;
   }
   if (reachesBottom(rows, row, segment)) {
@@ -390,7 +453,7 @@ export function segmentLines(
     if (side === GAP_BELOW && laneCentreX(toLane) === x) {
       other = x;
     }
-    lowerHalf(into, 2 + 6 * halves, x, other, rowTop);
+    lowerHalf(into, 2 + 6 * halves, x, other, rowTop, angular);
     halves += 1;
   }
   return halves;
@@ -425,6 +488,7 @@ export function gapLines(
   segment: number,
   gapTop: number,
   gap = DETAILS_HEIGHT,
+  angular = false,
 ): number {
   if (!reachesBottom(rows, row, segment)) {
     return 0;
@@ -438,9 +502,9 @@ export function gapLines(
     into[0] = x;
     into[1] = gapTop;
     piece(into, 2, x, meet, x, meet, x, meet);
-    lowerHalf(into, 8, x, other, bottom - ROW_HEIGHT);
+    lowerHalf(into, 8, x, other, bottom - ROW_HEIGHT, angular);
   } else {
-    upperHalf(into, other, x, gapTop);
+    upperHalf(into, other, x, gapTop, angular);
     piece(into, 8, other, bottom, other, bottom, other, bottom);
   }
   return 2;
@@ -500,10 +564,9 @@ function piece(
  * (`docs/ADR-0002-architecture-and-performance.md` decision 5). Both coordinates
  * are in the canvas's own frame, which is the viewport's.
  *
- * Nothing calls it yet — selection is E03 and tooltips are E01-M02 — and it is
- * here because it is the arithmetic the recycling scheme is judged against from
- * the other direction: a vertex is drawn where this says it is, or one of the two
- * is wrong. With the details of row `open` showing (E04-M01-S09) the point is
+ * The vertex tooltip calls it (E01-M02-S08), and it is the arithmetic the recycling
+ * scheme is judged against from the other direction: a vertex is drawn where this
+ * says it is, or one of the two is wrong. With the details of row `open` showing (E04-M01-S09) the point is
  * placed among the rows as `rowAtOffset` does, so a point inside the area is
  * the open row's and is far from its vertex, and a point under the area is on
  * the row it is drawn on.

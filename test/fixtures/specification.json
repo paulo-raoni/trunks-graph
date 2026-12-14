@@ -8,6 +8,7 @@
   "firstSecond": 1700000000,
   "stepSeconds": 60,
   "zone": "+0000",
+  "seeds": { "chaos": 20261206 },
   "repositories": [
     { "name": "linear", "shape": "linear", "commits": 5 },
     { "name": "branch-and-merge", "shape": "branch-and-merge", "commits": 3 },
@@ -21,7 +22,8 @@
     { "name": "remotes", "shape": "remotes", "commits": 5000 },
     { "name": "details", "shape": "script", "commits": 6 },
     { "name": "crossing-curve", "shape": "script", "commits": 6 },
-    { "name": "moments", "shape": "script", "commits": 3 }
+    { "name": "moments", "shape": "script", "commits": 3 },
+    { "name": "chaos", "shape": "chaos", "commits": 3000 }
   ],
   "scripts": {
     "details": [

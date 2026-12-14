@@ -146,6 +146,7 @@ test('at the window minimum size every control of the bar is whole inside the wi
     '.bar__open',
     '.bar__refresh',
     '.branches__box',
+    '.graph-options__button',
     '.bar__theme-label',
     '.bar__theme',
   ];

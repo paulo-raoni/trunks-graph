@@ -1,6 +1,17 @@
 import { branchEntries, LOCAL_PREFIX, REMOTE_PREFIX } from './branch-menu';
-import type { BranchSelection } from './ipc';
+import { COMMIT_ORDERS } from './commit-walk';
+import type { BranchSelection, CommitOrder } from './ipc';
 import type { Refs } from './refs';
+
+/** The optional switches of a selection, which a kept record holds only when it was given one. */
+const OPTIONAL_FLAGS = [
+  'showTags',
+  'showCommitsOnlyReferencedByTags',
+  'showStashes',
+  'onlyFollowFirstParent',
+  'includeCommitsMentionedByReflogs',
+  'useMailmap',
+] as const;
 
 /**
  * The rules of the branch selection kept per repository: which stored value is a
@@ -32,22 +43,65 @@ function isFullName(name: unknown): boolean {
 }
 
 /**
+ * The optional switches `record` holds, each that is present and a boolean, or
+ * `null` when one is present and is not a boolean. An absent one stays absent.
+ */
+function keptFlags(record: Partial<Record<string, unknown>>): Partial<BranchSelection> | null {
+  const flags: Partial<Record<(typeof OPTIONAL_FLAGS)[number], boolean>> = {};
+  for (const name of OPTIONAL_FLAGS) {
+    const flag = record[name];
+    if (flag === undefined) {
+      continue;
+    }
+    if (typeof flag !== 'boolean') {
+      return null;
+    }
+    flags[name] = flag;
+  }
+  return flags;
+}
+
+/**
+ * The `commitOrder` `record` holds, as the one field of a selection, or no field
+ * when it holds none, or `null` when it holds one the list does not offer.
+ */
+function keptOrder(
+  record: Partial<Record<string, unknown>>,
+): Pick<BranchSelection, 'commitOrder'> | null {
+  const order = record['commitOrder'];
+  if (order === undefined) {
+    return {};
+  }
+  return COMMIT_ORDERS.includes(order as CommitOrder)
+    ? { commitOrder: order as CommitOrder }
+    : null;
+}
+
+/**
  * The selection `value` holds, or `null` when it is not one this application
- * wrote: anything but an object whose `showRemoteBranches` is a boolean and whose
- * `branches` is `null` or a list of distinct full reference names. The answer is
- * a new object holding those two fields alone.
+ * wrote: anything but an object whose `showRemoteBranches` is a boolean, whose
+ * `branches` is `null` or a list of distinct full reference names, whose
+ * `showTags`, `showCommitsOnlyReferencedByTags`, `showStashes`,
+ * `onlyFollowFirstParent`, `includeCommitsMentionedByReflogs` and `useMailmap`, each
+ * that is present, are booleans, and whose `commitOrder`, when present, is one of
+ * `COMMIT_ORDERS`. The answer is a new object holding those fields alone; a field
+ * that is absent stays absent, which reads as its default (`commitWalk` of
+ * `./commit-walk.ts`).
  *
  * It is how a record read from the disk is checked, and how a selection that
  * arrived from the page is checked before it is written: neither is trusted. A
  * list may be empty; {@link survivingSelection} turns it into every branch.
  */
 export function keptSelection(value: unknown): BranchSelection | null {
-  const { branches, showRemoteBranches } = (value ?? {}) as Partial<Record<string, unknown>>;
-  if (typeof showRemoteBranches !== 'boolean') {
+  const record = (value ?? {}) as Partial<Record<string, unknown>>;
+  const { branches, showRemoteBranches } = record;
+  const flags = keptFlags(record);
+  const order = keptOrder(record);
+  if (typeof showRemoteBranches !== 'boolean' || flags === null || order === null) {
     return null;
   }
   if (branches === null) {
-    return { branches, showRemoteBranches };
+    return { branches, showRemoteBranches, ...flags, ...order };
   }
   if (
     !Array.isArray(branches) ||
@@ -56,7 +110,7 @@ export function keptSelection(value: unknown): BranchSelection | null {
   ) {
     return null;
   }
-  return { branches: branches as string[], showRemoteBranches };
+  return { branches: branches as string[], showRemoteBranches, ...flags, ...order };
 }
 
 /**
@@ -83,7 +137,7 @@ export function openingSelection(
  * or renamed since it was kept, a remote branch whose remote is gone, and a
  * remote branch while remote branches are hidden. When none is left, it is every
  * branch, so a stale selection never opens on an empty graph. Whether remote
- * branches are shown is kept as it is.
+ * branches are shown, and every other switch the selection carries, is kept as it is.
  *
  * "Offered" is {@link branchEntries} of the page's references, the very list the
  * control shows, so the control never has a branch checked that its list does not
@@ -98,8 +152,5 @@ export function survivingSelection(selection: BranchSelection, refs: Refs): Bran
     branchEntries(refs, selection.showRemoteBranches).map((entry) => entry.name),
   );
   const branches = selection.branches.filter((name) => offered.has(name));
-  return {
-    branches: branches.length === 0 ? null : branches,
-    showRemoteBranches: selection.showRemoteBranches,
-  };
+  return { ...selection, branches: branches.length === 0 ? null : branches };
 }

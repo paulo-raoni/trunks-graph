@@ -76,6 +76,56 @@ describe('a kept record', () => {
   });
 });
 
+const SWITCHES = ['showTags', 'showCommitsOnlyReferencedByTags', 'showStashes'] as const;
+
+describe('a kept record with the three further switches', () => {
+  it.each(SWITCHES)('keeps %s as true or false, and leaves it absent when it is absent', (name) => {
+    for (const value of [true, false]) {
+      expect(keptSelection({ ...EVERY, [name]: value })).toEqual({ ...EVERY, [name]: value });
+      expect(keptSelection({ ...shown(FEATURE), [name]: value })).toEqual({
+        ...shown(FEATURE),
+        [name]: value,
+      });
+    }
+    expect(Object.keys(keptSelection(EVERY) ?? {})).toEqual(['branches', 'showRemoteBranches']);
+    expect(Object.keys(keptSelection(shown(FEATURE)) ?? {})).toEqual([
+      'branches',
+      'showRemoteBranches',
+    ]);
+  });
+
+  it('keeps all three at once and nothing else', () => {
+    const record = {
+      ...shown(FEATURE),
+      showTags: false,
+      showCommitsOnlyReferencedByTags: true,
+      showStashes: false,
+      written: 'by hand',
+    };
+    expect(keptSelection(record)).toEqual({
+      branches: [FEATURE],
+      showRemoteBranches: true,
+      showTags: false,
+      showCommitsOnlyReferencedByTags: true,
+      showStashes: false,
+    });
+    expect(keptSelection({ ...record, branches: null })).toEqual({
+      branches: null,
+      showRemoteBranches: true,
+      showTags: false,
+      showCommitsOnlyReferencedByTags: true,
+      showStashes: false,
+    });
+  });
+
+  it.each(SWITCHES)('is nothing when %s is present and not a boolean', (name) => {
+    for (const value of [null, 0, 1, 'true', 'false', [], {}]) {
+      expect(keptSelection({ ...EVERY, [name]: value })).toBeNull();
+      expect(keptSelection({ ...shown(FEATURE), [name]: value })).toBeNull();
+    }
+  });
+});
+
 describe('a kept record that is not one this application wrote', () => {
   it('is nothing when it is not an object, or nothing at all', () => {
     for (const value of [null, undefined, 0, 1, true, false, '', 'text', []]) {
@@ -158,6 +208,22 @@ describe('the kept branches a repository still has', () => {
     expect(survivingSelection(shown(MAIN, ...lookalikes), REMOTES)).toEqual(shown(MAIN));
   });
 
+  it('keep every switch the selection carries, whether or not a branch is dropped', () => {
+    const flags = { showTags: false, showCommitsOnlyReferencedByTags: false, showStashes: false };
+    expect(survivingSelection({ ...shown(FEATURE, 'refs/heads/gone'), ...flags }, REMOTES)).toEqual(
+      {
+        ...shown(FEATURE),
+        ...flags,
+      },
+    );
+    expect(survivingSelection({ ...shown('refs/heads/gone'), ...flags }, REMOTES)).toEqual({
+      ...EVERY,
+      ...flags,
+    });
+    const absent = survivingSelection(shown(FEATURE, 'refs/heads/gone'), REMOTES);
+    expect(Object.keys(absent)).toEqual(['branches', 'showRemoteBranches']);
+  });
+
   it('are every branch when none is left, keeping whether remote branches are shown', () => {
     expect(survivingSelection(shown('refs/heads/gone'), REMOTES)).toEqual(EVERY);
     expect(survivingSelection(hidden(ONLY_REMOTE), REMOTES)).toEqual(EVERY_LOCAL);
@@ -183,5 +249,53 @@ describe('the menu an opened selection shows', () => {
       branches: [TOPIC, FEATURE],
       pressedFromEvery: false,
     });
+  });
+});
+
+const WALK_SWITCHES = [
+  'onlyFollowFirstParent',
+  'includeCommitsMentionedByReflogs',
+  'useMailmap',
+] as const;
+
+describe('a kept record with the choices of the walk', () => {
+  it.each(WALK_SWITCHES)('keeps %s as true or false, and leaves it absent', (name) => {
+    for (const value of [true, false]) {
+      expect(keptSelection({ ...EVERY, [name]: value })).toEqual({ ...EVERY, [name]: value });
+    }
+    expect(Object.keys(keptSelection(EVERY) ?? {})).toEqual(['branches', 'showRemoteBranches']);
+  });
+
+  it.each(WALK_SWITCHES)('refuses a record whose %s is not a boolean', (name) => {
+    for (const value of ['true', 1, null]) {
+      expect(keptSelection({ ...EVERY, [name]: value })).toBeNull();
+    }
+  });
+
+  it.each(['date', 'author-date', 'topo'] as const)('keeps the order %s', (order) => {
+    expect(keptSelection({ ...EVERY, commitOrder: order })).toEqual({
+      ...EVERY,
+      commitOrder: order,
+    });
+    expect(keptSelection({ ...shown(FEATURE), commitOrder: order })).toEqual({
+      ...shown(FEATURE),
+      commitOrder: order,
+    });
+  });
+
+  it('refuses a record whose order is not one the list offers', () => {
+    for (const value of ['random', 1, null, 'Topo']) {
+      expect(keptSelection({ ...EVERY, commitOrder: value })).toBeNull();
+    }
+  });
+
+  it('keeps a record of the shape written before these fields as it was', () => {
+    const before = { ...shown(FEATURE), showTags: false };
+    expect(keptSelection(before)).toEqual(before);
+    expect(Object.keys(keptSelection(before) ?? {})).toEqual([
+      'branches',
+      'showRemoteBranches',
+      'showTags',
+    ]);
   });
 });

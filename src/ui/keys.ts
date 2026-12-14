@@ -5,7 +5,8 @@ import { closeDetails, closeDiff, openDetails } from './details-panel';
 import type { PanelParts, PanelState } from './details-panel';
 
 /**
- * The keys of the open details (E04-M01-S11): one `keydown` listener on the
+ * The keys of the open details (E04-M01-S11; the menu of the column headings is a menu like
+ * the files menu for Escape and the arrows, E01-M02-S09): one `keydown` listener on the
  * document, registered once when the view is mounted.
  *
  * It holds no rule. Which row an arrow goes to is `rowAfterMove` of
@@ -59,9 +60,11 @@ function isField(target: EventTarget | null): boolean {
   );
 }
 
-/** Escape: close the topmost thing, the files menu, then the diff view, then the details. */
+/** Escape: close the topmost thing, a menu, then the diff view, then the details. */
 function escape(parts: PanelParts, state: PanelState, event: KeyboardEvent): void {
-  if (parts.area.pane.menuOpen()) {
+  if (parts.headMenu.isOpen()) {
+    parts.headMenu.close();
+  } else if (parts.area.pane.menuOpen()) {
     parts.area.pane.closeMenu();
   } else if (state.diffShown) {
     closeDiff(parts, state);
@@ -73,11 +76,16 @@ function escape(parts: PanelParts, state: PanelState, event: KeyboardEvent): voi
   event.preventDefault();
 }
 
-/** While the files menu is open the arrows move its focus and nothing else. */
+/** While a menu is open the arrows move its focus and nothing else. */
 function inMenu(parts: PanelParts, event: KeyboardEvent): void {
   const plain = !event.ctrlKey && !event.metaKey && !event.shiftKey;
   if (plain && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
-    parts.area.pane.stepMenu(event.key === 'ArrowDown' ? 1 : -1);
+    const delta = event.key === 'ArrowDown' ? 1 : -1;
+    if (parts.headMenu.isOpen()) {
+      parts.headMenu.step(delta);
+    } else {
+      parts.area.pane.stepMenu(delta);
+    }
     event.preventDefault();
   }
 }
@@ -110,7 +118,7 @@ function pressed(parts: PanelParts, state: PanelState, event: KeyboardEvent): vo
     if (!event.ctrlKey && !event.metaKey && !event.shiftKey) {
       escape(parts, state, event);
     }
-  } else if (parts.area.pane.menuOpen()) {
+  } else if (parts.headMenu.isOpen() || parts.area.pane.menuOpen()) {
     inMenu(parts, event);
   } else if (state.open >= 0 && !state.diffShown) {
     move(parts, state, event);

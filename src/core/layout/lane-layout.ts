@@ -64,6 +64,13 @@ import type { SegmentBuffer } from './segment-buffer';
  * whose index is *above* the commit's own would be a line drawn upward, which
  * this vocabulary has no segment for; it is counted for the merge flag and not
  * drawn. See the slice document for the decision and its cost.
+ *
+ * A first-parent view (E01-M02-S05) adds one more rule: a parent entry whose byte
+ * in the `listed` bytes of the page is 0 is not drawn either, and is given no
+ * lane, so a merge whose later parent the view never lists leaves no line open to
+ * the end of the history. The bytes are decided before the first row is laid out
+ * (`src/core/parse/listed-parents.ts`), so the drawing never depends on where a
+ * page ends. Without the bytes every entry is a candidate, as before.
  */
 
 /** The answer of a search for a lane that found none. */
@@ -297,7 +304,10 @@ function claimLane(state: LayoutState): number {
 }
 
 /**
- * Start a line for each of the commit's drawable parents.
+ * Start a line for each of the commit's drawable parents: an entry at or above its
+ * row, and an entry the `listed` bytes say is not drawn, start none. Every entry
+ * is counted in `parentEdges`, the skipped ones too, as the entries above the row
+ * always were.
  *
  * The first continues in the vertex's own lane. When the vertex lane was not
  * already occupied by an arriving line, that continuation is the only thing in
@@ -312,6 +322,7 @@ function openDepartures(
   vertex: number,
   arrived: boolean,
   segments: SegmentBuffer,
+  listed: Uint8Array | undefined,
 ): void {
   const end = entryAt(columns.parentOffsets, row + 1);
   let vertexTaken = false;
@@ -323,7 +334,7 @@ function openDepartures(
     // vocabulary has none. `UNKNOWN_INDEX` needs no test of its own: it is the
     // largest `Uint32` by construction, four billion rows past anything a
     // repository can reach, so it is never at or above a row.
-    if (parent <= row) {
+    if (parent <= row || (listed !== undefined && entryAt(listed, slot) === 0)) {
       continue;
     }
     if (vertexTaken) {
@@ -380,9 +391,10 @@ function layoutRow(
   row: number,
   arrival: number,
   segments: SegmentBuffer,
+  listed: Uint8Array | undefined,
 ): number {
   const vertex = arrival === NO_LANE ? claimLane(state) : arrival;
-  openDepartures(state, columns, row, vertex, arrivesInLane(state, arrival), segments);
+  openDepartures(state, columns, row, vertex, arrivesInLane(state, arrival), segments, listed);
   closeArrivedLanes(state, row);
   return vertex;
 }
@@ -417,6 +429,11 @@ function arrivesInLane(state: LayoutState, arrival: number): boolean {
  * parents, so a commit whose children are all absent from the rows loaded so far
  * cannot acquire one from a page that arrives later, and no row's flags are ever
  * rewritten.
+ *
+ * With the `listed` bytes of a first-parent view, "named this one" means named by
+ * an entry that is drawn: a child whose entry for this commit has byte 0 starts
+ * no line, so it makes no arrival, and a commit only such children name takes a
+ * free lane with `ClipAboveVertex`.
  */
 function arrivalFlags(state: LayoutState, arrival: number): number {
   if (arrivesInLane(state, arrival)) {
@@ -464,12 +481,18 @@ function rowFlags(columns: CommitColumns, row: number): number {
  * ({@link openUncommittedLine}): it then keeps lane 0 for that line down to
  * HEAD's row and sets `RowFlag.UncommittedAbove` there, and on no other row.
  *
+ * `listed`, when given, holds one byte per parent entry of `columns`: 0 for an entry
+ * that is not drawn (a first-parent view's later parent it does not list), 1 for
+ * every other. Absent, every entry is a candidate and the layout is what it was
+ * before the view existed.
+ *
  * @throws RangeError when the page does not continue the state
  */
 export function layoutPage(
   state: LayoutState,
   columns: CommitColumns,
   rowsAlreadyLaidOut: number,
+  listed?: Uint8Array,
 ): LayoutRows {
   checkPageContinues(state, columns, rowsAlreadyLaidOut);
   resolveLanesAwaitingUnloaded(state, columns);
@@ -483,7 +506,7 @@ export function layoutPage(
   for (let row = rowsAlreadyLaidOut; row < columns.count; row += 1) {
     const at = row - rowsAlreadyLaidOut;
     const arrival = crossOpenLanes(state, row, segments);
-    const lane = layoutRow(state, columns, row, arrival, segments);
+    const lane = layoutRow(state, columns, row, arrival, segments, listed);
     laneIndex[at] = lane;
     colourIndex[at] = colourOfLane(lane);
     flags[at] = rowFlags(columns, row) | arrivalFlags(state, arrival);

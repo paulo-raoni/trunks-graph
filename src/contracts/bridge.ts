@@ -3,11 +3,13 @@ import type { DetailsOptions } from './details-layout';
 import type { DirectoryDiffRequest, DirectoryDiffResponse } from './directory-diff';
 import type { FileActionRequest, FileActionResponse } from './file-action';
 import type { FileDiffRequest, FileDiffResponse } from './file-diff';
+import type { GraphOptions } from './graph-options';
 import type {
   ApplicationInfoResponse,
   CancelOpenResponse,
   ChooseFolderResponse,
   DetailsOptionsResponse,
+  GraphOptionsResponse,
   KeepDetailsLayoutRequest,
   KeepDetailsLayoutResponse,
   LoadMoreCommitsRequest,
@@ -95,6 +97,10 @@ export interface GitGraphicalBridge {
   readonly keepDetailsLayout: (
     request: KeepDetailsLayoutRequest,
   ) => Promise<KeepDetailsLayoutResponse>;
+  /** Report the options of the graph in force (E01-M02-S01). */
+  readonly graphOptions: () => Promise<GraphOptionsResponse>;
+  /** Apply options of the graph and keep them for the next start. */
+  readonly chooseGraphOptions: (request: GraphOptions) => Promise<GraphOptionsResponse>;
   /**
    * Call `listener` each time the main process says a choice could not be kept
    * for the next start. It is handed the two strings of the message, checked,

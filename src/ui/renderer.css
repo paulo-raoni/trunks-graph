@@ -19,9 +19,11 @@
   --surface: light-dark(#ffffff, #1f1f1f);
   --text-primary: light-dark(#1f1f1f, #e8e8e8);
   --text-secondary: light-dark(#5c5c5c, #a0a0a0);
+  --text-muted: light-dark(#a0a0a0, #6b6b6b);
   --line: light-dark(#e2e2e2, #333333);
   --raised: light-dark(#f3f3f3, #262626);
   --open-row: light-dark(#e8eef7, #2d3340);
+  --hover-row: light-dark(#ebebeb, #2c2c2c);
   --added: light-dark(#1a7f37, #56d364);
   --deleted: light-dark(#cf222e, #ff7b72);
   --tool-active: light-dark(#ffffff, #3a3a3a);
@@ -121,7 +123,8 @@ body {
 }
 
 .bar__theme,
-.branches__box {
+.branches__box,
+.graph-options__select {
   flex: none;
   padding: 3px 4px;
   border: 1px solid var(--line);
@@ -195,6 +198,87 @@ body {
 .branches__option[aria-selected='true']::before {
   margin-left: -14px;
   content: '✓ ' / '';
+}
+
+/*
+ * The Graph Options control (E01-M02-S01): the button, and under it a panel of
+ * labelled lists, one per option, which `src/ui/graph-options.ts` builds. The panel
+ * hangs from the button's right edge so that it stays inside the window wherever the
+ * bar puts the button, and sits over the table like the Branches list.
+ */
+.graph-options {
+  position: relative;
+  flex: none;
+}
+
+.graph-options__panel {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  right: 0;
+  display: grid;
+  min-width: 220px;
+
+  /* Keeps the panel's bottom inside the window and scrolls its own content when the
+     controls do not fit: the bar puts the panel 39px down at the window's minimum
+     size, and the 17px left over is the slack the measurement of E01-M02-S05 allows. */
+  max-height: calc(100vh - 56px);
+  margin-top: 4px;
+  padding: 8px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  gap: 6px 8px;
+  grid-template-columns: auto 1fr;
+}
+
+.graph-options__panel > .bar__label {
+  grid-column: 1 / -1;
+  white-space: nowrap;
+}
+
+.graph-options__label {
+  align-self: center;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/*
+ * The controls of how the graph looks (E01-M02-S07). Each new list and its label
+ * span the panel's row, the list under its label and as wide as the panel the
+ * other controls make; the colour squares are small, fixed and wrap, so neither
+ * can widen the panel.
+ */
+.graph-options__panel > .graph-options__label--wide,
+.graph-options__panel > .graph-options__select--wide,
+.graph-options__panel > .graph-options__colours {
+  grid-column: 1 / -1;
+}
+
+.graph-options__select--wide {
+  width: 100%;
+  min-width: 0;
+}
+
+.graph-options__colours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.graph-options__colours > .graph-options__label {
+  width: 100%;
+}
+
+.graph-options__colour {
+  width: 24px;
+  height: 20px;
+  padding: 0;
+}
+
+.graph-options__reset {
+  width: 100%;
 }
 
 /* A choice not kept: in the column's flow, so it covers nothing. */
@@ -404,8 +488,63 @@ body {
 .row {
   display: grid;
   height: var(--row-height);
-  grid-template-columns: var(--graph-width, 100px) minmax(0, 1fr) 132px 148px 84px;
+  grid-template-columns:
+    var(--graph-width, 100px) minmax(0, 1fr) var(--date-width, 132px) var(--author-width, 148px)
+    var(--commit-width, 84px);
   align-items: center;
+}
+
+/*
+ * A hidden column (E01-M02-S09) keeps its cells in every row and in the head, drawn
+ * at width 0: the track is 0 wide, and the padding and the text go, so that no cell
+ * is left spilling over its neighbour.
+ */
+.graph--no-date .row__date,
+.graph--no-date .graph__heading--date,
+.graph--no-author .row__author,
+.graph--no-author .graph__heading--author,
+.graph--no-commit .row__hash,
+.graph--no-commit .graph__heading--commit {
+  padding: 0;
+  visibility: hidden;
+}
+
+/*
+ * The dividers of the head: 6px wide, centred on the boundary they move, over the
+ * variables the grid reads. A hidden column has none. They carry no z-index, so the
+ * head's own stacking context keeps them under the details area and its diff.
+ */
+.graph__divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.graph__divider--graph {
+  left: calc(var(--graph-width, 100px) - 3px);
+}
+
+.graph__divider--date {
+  right: calc(
+    var(--date-width, 132px) + var(--author-width, 148px) + var(--commit-width, 84px) - 3px
+  );
+}
+
+.graph__divider--author {
+  right: calc(var(--author-width, 148px) + var(--commit-width, 84px) - 3px);
+}
+
+.graph__divider--commit {
+  right: calc(var(--commit-width, 84px) - 3px);
+}
+
+.graph--no-date .graph__divider--date,
+.graph--no-author .graph__divider--author,
+.graph--no-commit .graph__divider--commit {
+  display: none;
 }
 
 .row {
@@ -413,6 +552,7 @@ body {
   top: 0;
   right: 0;
   left: 0;
+  cursor: pointer;
 }
 
 .row__cell,
@@ -439,6 +579,53 @@ body {
   gap: 4px;
 }
 
+/*
+ * The two label holders of E01-M02-S07. An empty one takes no room: a laid-out
+ * empty span in the flex row would still take its 5px gap from the subject.
+ * The graph holder sits over the Graph column at the row's left edge, past the
+ * lanes of its row, and is cut at the column's edge; the right-hand one is pushed
+ * to the end of the Description cell, after the subject, which shortens first.
+ */
+.row__graph-labels {
+  position: absolute;
+  top: 0;
+  left: var(--labels-left, 0);
+  display: flex;
+  width: calc(var(--graph-width, 100px) - var(--labels-left, 0px));
+  height: var(--row-height);
+  align-items: center;
+  overflow: hidden;
+  gap: 4px;
+}
+
+.row__refs-right {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+  gap: 4px;
+}
+
+.row__graph-labels:empty,
+.row__refs-right:empty {
+  display: none;
+}
+
+/* Where the aligned width measures the labels: laid out, not seen, out of the flow. */
+.graph__measure {
+  position: absolute;
+  top: 0;
+  left: -100000px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.graph__measure .row__graph-labels {
+  position: static;
+  width: max-content;
+  height: auto;
+  overflow: visible;
+}
+
 .row--uncommitted .row__subject {
   color: var(--text-secondary);
   font-style: italic;
@@ -449,38 +636,52 @@ body {
   font-family: monospace;
 }
 
+.row--muted .row__subject,
+.row--muted .row__date,
+.row--muted .row__author,
+.row--muted .row__hash {
+  color: var(--text-muted);
+}
+
+/*
+ * A label, as the reference extension was seen to draw it (E04-M01-S14,
+ * E01-M02-S03): a square of the lane's colour holding an icon, then the name,
+ * on dark grey inside a thin grey outline, whatever the kind. The grey was seen
+ * in a dark theme only, and is the same in both themes here. The pointer over a
+ * label is the plain arrow, where the row's is a hand (E01-M02-S03).
+ */
 .ref {
-  padding: 0 5px;
-  border: 1px solid var(--ref-colour);
+  display: flex;
+  overflow: hidden;
+  border: 1px solid #6e6e6e;
   border-radius: 3px;
-  color: var(--ref-colour);
+  background: #3c3c3c;
+  color: #e8e8e8;
+  cursor: default;
   font-size: 11px;
   line-height: 15px;
 }
 
-.ref--remote {
-  border-style: dashed;
-}
-
-.ref--tag {
-  border-radius: 9px;
+/* The checked-out branch: its name in bold (E01-M02-S02). */
+.ref--checked-out {
+  font-weight: 700;
 }
 
 /*
- * A stash's label, as the reference extension was seen to draw it (E04-M01-S14):
- * a square of the stash's lane colour holding a white inbox tray, then the name
- * on dark grey inside a thin grey outline. The grey was seen in a dark theme
- * only, and is the same in both themes here.
+ * HEAD's mark: a small hollow circle in the lane's colour, before the row's
+ * labels and outside them (E01-M02-S02).
  */
-.ref--stash {
-  display: flex;
-  overflow: hidden;
-  padding: 0;
-  border-color: #6e6e6e;
-  background: #3c3c3c;
-  color: #e8e8e8;
+.row__head-mark {
+  display: block;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border: 1.5px solid var(--ref-colour);
+  border-radius: 50%;
 }
 
+/* The square of the lane's colour holding the kind's white icon. */
 .ref__icon {
   display: flex;
   width: 15px;
@@ -495,8 +696,24 @@ body {
   height: 11px;
 }
 
-.ref__name {
+.ref__name,
+.ref__remote {
   padding: 0 5px;
+}
+
+/*
+ * A remote combined into a local branch's label: a thin divider, then the
+ * remote's name in italic, in regular weight whether or not the branch is
+ * checked out (E01-M02-S03).
+ */
+.ref__divider {
+  width: 1px;
+  background: #6e6e6e;
+}
+
+.ref__remote {
+  font-style: italic;
+  font-weight: 400;
 }
 
 .graph__canvas {
@@ -516,6 +733,87 @@ body {
 /* The details area (E04-M01-S09). */
 .row--open {
   background: var(--open-row);
+}
+
+/*
+ * The row whose vertex the pointer is on (E01-M02-S08): a background that wins over
+ * the open row's, and the plain arrow where the row's is a hand.
+ */
+.row--hovered {
+  background: var(--hover-row);
+  cursor: default;
+}
+
+/*
+ * The vertex tooltip (E01-M02-S08): a box beside the hovered vertex, bordered in the
+ * lane's colour, which a short line of the same colour joins to the vertex. It takes
+ * no pointer events, and its body is what is cut when the view is too short.
+ */
+.graph__tooltip {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  width: max-content;
+  flex-direction: column;
+  border: 1px solid var(--tooltip-colour, var(--line));
+  border-radius: 4px;
+  background: var(--raised);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 400;
+  pointer-events: none;
+}
+
+.graph__tooltip::before {
+  position: absolute;
+  top: var(--tooltip-line, 0);
+  right: 100%;
+  width: 8px;
+  border-top: 1px solid var(--tooltip-colour, var(--line));
+  content: '';
+}
+
+.tooltip__body {
+  min-height: 0;
+  padding: 6px 8px;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.tooltip__title {
+  font-weight: 700;
+}
+
+.tooltip__line,
+.tooltip__section {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.tooltip__not {
+  font-style: italic;
+  font-weight: 700;
+}
+
+.tooltip__chips {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  gap: 4px;
+}
+
+.tooltip__chip {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.tooltip__remote {
+  font-style: italic;
 }
 
 .details {
@@ -922,6 +1220,17 @@ body {
 }
 
 .files__menu {
+  position: fixed;
+  z-index: 10;
+  min-width: 160px;
+  padding: 4px 0;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  box-shadow: 0 2px 8px light-dark(#0003, #0009);
+  font-size: 12px;
+}
+
+.graph__menu {
   position: fixed;
   z-index: 10;
   min-width: 160px;

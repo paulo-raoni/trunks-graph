@@ -1,5 +1,6 @@
 import { entryAt } from '../contracts/column-read';
-import type { GraphPage } from '../contracts/index';
+import { ancestorsOfHead, DEFAULT_GRAPH_OPTIONS } from '../contracts/index';
+import type { GraphOptions, GraphPage } from '../contracts/index';
 
 import { createDetailsArea } from './details-area';
 import type { DetailsArea } from './details-area';
@@ -20,22 +21,19 @@ import { createDiffView } from './diff-body';
 import type { DiffListener, DiffView } from './diff-body';
 import { listenDiff } from './diff-open';
 import { watchPixelRatio } from './pixel-ratio';
-import {
-  drawnRowCount,
-  firstDrawnRow,
-  graphColumnWidth,
-  rowInSlot,
-  rowOffsetY,
-  rowPoolSize,
-  ROW_HEIGHT,
-} from './geometry';
+import { drawnRowCount, firstDrawnRow, rowPoolSize, ROW_HEIGHT } from './geometry';
 import type { ActionListener } from './file-pane';
-import type { OptionGroup } from './file-menu';
-import { paintGraph, resizeCanvas } from './graph-canvas';
-import { createRowElement, writeRow } from './row-element';
-import type { RowElement } from './row-element';
+import type { FileMenu, OptionGroup } from './file-menu';
+import { graphWidthOf } from './aligned-labels';
+import { paintGraph, paintHoveredVertex, resizeCanvas } from './graph-canvas';
+import { DEFAULT_LOOK, lookOf } from './palette';
+import { forgetRows, resizePool, writeRows } from './pool-rows';
+import type { PoolState } from './pool-rows';
 import { listenKeys } from './keys';
-import { rowViewAt } from './row-model';
+import { buildEmptyState, element } from './table-build';
+import { buildHead, createHeadMenu, listenHead, watchWidth, writeColumns } from './column-header';
+import type { ColumnState } from './column-header';
+import { createTooltip, listenHover, setHovered, tooltipControlsOf } from './vertex-tooltip';
 
 export type { DetailsListener } from './details-panel';
 export type { DiffListener } from './diff-body';
@@ -80,12 +78,6 @@ export type { DiffListener } from './diff-body';
  * only place the two halves are tied together.
  */
 
-/** The product's display name, as the window shows it. */
-const APPLICATION_NAME = 'Trunks Graph';
-
-/** What the window says when it has nothing to draw. */
-const EMPTY_STATE_MESSAGE = 'No repository is open.';
-
 /** What the control below the last row says. */
 const LOAD_MORE_LABEL = 'Load More Commits';
 
@@ -97,9 +89,6 @@ const LOAD_MORE_LABEL = 'Load More Commits';
  * the foot of the table, not the top of the window.
  */
 const LOADING_LABEL = 'Loading…';
-
-/** The five column headings, left to right. */
-const HEADINGS = ['Graph', 'Description', 'Date', 'Author', 'Commit'];
 
 /**
  * What this module hands S06.
@@ -163,6 +152,26 @@ export interface GraphTableView extends ControlsView {
   readonly onFileDiff: (listener: DiffListener) => void;
   /** Add an option and its values to the files pane's options menu. */
   readonly addFileOptions: (group: OptionGroup) => void;
+  /**
+   * Apply the options of the graph (E01-M02-S01): every row on screen is written
+   * again in the next frame, from the page already held, with no re-read. The
+   * scroll offset, the selection and the open details area stay as they were.
+   */
+  readonly setGraphOptions: (options: GraphOptions) => void;
+  /**
+   * Say whether the page about to be shown was read following only first parents,
+   * which decides whether the vertex tooltip may say a commit is not in HEAD
+   * (E01-M02-S08). Called before the page it is about, and starting `false`.
+   */
+  readonly setFirstParentOnly: (only: boolean) => void;
+  /**
+   * Register what the head reports with when a person shows or hides a column or drags a
+   * divider (E01-M02-S09): the whole options record, as the panel's choice reports it. With
+   * none registered a choice does nothing.
+   */
+  readonly onChooseOptions: (listener: (options: GraphOptions) => void) => void;
+  /** Add an option and its values to the head's menu, after the three columns. */
+  readonly addHeaderOptions: (group: OptionGroup) => void;
 }
 
 /** The elements the view is made of, found once so that no frame looks them up. */
@@ -170,58 +179,24 @@ interface TableParts {
   readonly empty: HTMLElement;
   readonly view: HTMLElement;
   readonly scroll: HTMLElement;
+  readonly head: HTMLElement;
+  readonly headMenu: FileMenu;
   readonly spacer: HTMLElement;
   readonly more: HTMLButtonElement;
   readonly canvas: HTMLCanvasElement;
   readonly context: CanvasRenderingContext2D;
+  readonly tooltip: HTMLElement;
   readonly area: DetailsArea;
   readonly diff: DiffView;
 }
 
 /** Everything that changes: the details area's state, and the pool and the frame. */
-interface TableState extends PanelState {
-  pool: RowElement[];
-  /** The row each pool slot currently holds, or `-1`. Sized with the pool. */
-  slotRows: Int32Array;
+interface TableState extends PanelState, PoolState, ColumnState {
   /** The animation frame already requested, or `null`. */
   frame: number | null;
   listener: (() => void) | null;
-}
-
-function element<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-): HTMLElementTagNameMap[K] {
-  const made = document.createElement(tag);
-  made.className = className;
-  return made;
-}
-
-/**
- * The empty state, unchanged from the window S01 landed.
- *
- * Built from elements and `textContent` for the same reason every row is: no
- * path in the renderer may interpret data as markup.
- */
-function buildEmptyState(): HTMLElement {
-  const container = element('section', 'empty-state');
-  const title = element('h1', 'empty-state__title');
-  title.textContent = APPLICATION_NAME;
-  const message = element('p', 'empty-state__message');
-  message.textContent = EMPTY_STATE_MESSAGE;
-  container.append(title, message);
-  return container;
-}
-
-/** The column headings, sharing the rows' grid so that the two line up exactly. */
-function buildHead(): HTMLElement {
-  const head = element('div', 'graph__head');
-  for (const heading of HEADINGS) {
-    const cell = element('div', 'row__cell');
-    cell.textContent = heading;
-    head.append(cell);
-  }
-  return head;
+  /** Whether the page drawn follows only first parents (E01-M02-S08). */
+  firstParentOnly: boolean;
 }
 
 /**
@@ -249,12 +224,15 @@ function buildParts(root: HTMLElement): TableParts {
   const canvas = element('canvas', 'graph__canvas');
   const area = createDetailsArea();
   const diff = createDiffView();
+  const tooltip = createTooltip();
+  const head = buildHead();
+  const headMenu = createHeadMenu();
   more.type = 'button';
   more.textContent = LOAD_MORE_LABEL;
   more.hidden = true;
   spacer.append(area.root);
-  scroll.append(buildHead(), spacer, more);
-  view.append(scroll, diff.root, canvas, area.menu);
+  scroll.append(head, spacer, more);
+  view.append(scroll, diff.root, canvas, tooltip, area.menu, headMenu.root);
   view.hidden = true;
   view.style.setProperty('--row-height', `${String(ROW_HEIGHT)}px`);
   root.replaceChildren(empty, view);
@@ -262,72 +240,20 @@ function buildParts(root: HTMLElement): TableParts {
   if (context === null) {
     throw new Error('This window has no 2D canvas context, so the graph cannot be drawn.');
   }
-  return { empty, view, scroll, spacer, more, canvas, context, area, diff };
-}
-
-/**
- * Grow or shrink the pool to `size`.
- *
- * Called when the view is mounted and when a resize changes how many rows fit,
- * and at no other time. Every slot is marked as holding no row, because the
- * modulo assignment in `./geometry` is relative to the pool's length and a
- * different length puts every row in a different slot.
- */
-function resizePool(parts: TableParts, state: TableState, size: number): void {
-  while (state.pool.length > size) {
-    const removed = state.pool.pop();
-    if (removed !== undefined) {
-      removed.root.remove();
-    }
-  }
-  while (state.pool.length < size) {
-    const made = createRowElement();
-    state.pool.push(made);
-    parts.spacer.append(made.root);
-  }
-  state.slotRows = new Int32Array(size);
-  forgetRows(state);
-}
-
-/**
- * Mark every slot as holding no row, and hide what it is showing.
- *
- * **Hiding is half of this and is not tidiness.** `writeRows` leaves a slot
- * alone when the row it should hold is the row it already holds, so recording
- * "no row" without hiding the element leaves it on screen, unwritten, for as
- * long as it stays outside the drawn window. Found by looking at a short page
- * drawn after a long one: rows 20 to 37 of the page before it were still there,
- * with their text, under a graph that had correctly stopped at row 19. Every
- * assertion still passed, because each was about a row that was supposed to be
- * there. `graph-table.spec.ts` now counts the visible rows of a complete page.
- */
-function forgetRows(state: TableState): void {
-  for (const made of state.pool) {
-    made.root.hidden = true;
-  }
-  state.slotRows.fill(-1);
-}
-
-/**
- * Put the right row in every slot, rewriting only the slots whose row changed.
- *
- * A scroll of one row changes one slot, whatever the viewport holds, because
- * `rowInSlot` assigns a row to a slot by its own index and not by its distance
- * from the top of the view.
- */
-function writeRows(state: TableState, page: GraphPage, first: number, count: number): void {
-  for (const [slot, made] of state.pool.entries()) {
-    const row = rowInSlot(slot, first, count, state.pool.length);
-    if (entryAt(state.slotRows, slot) === row) {
-      continue;
-    }
-    state.slotRows[slot] = row;
-    made.root.hidden = row < 0;
-    if (row >= 0) {
-      writeRow(made, rowViewAt(page, row), rowOffsetY(row, gapRow(state), state.height));
-      made.root.classList.toggle('row--open', row === state.open);
-    }
-  }
+  return {
+    empty,
+    view,
+    scroll,
+    head,
+    headMenu,
+    spacer,
+    more,
+    canvas,
+    context,
+    tooltip,
+    area,
+    diff,
+  };
 }
 
 /** One frame: read every measurement, then write the rows and the canvas. */
@@ -351,7 +277,11 @@ function paint(parts: TableParts, state: TableState): void {
   const count = drawnRowCount(first, height, rowCount);
   writeRows(state, page, first, count);
   resizeCanvas(parts.canvas, Math.round(width * ratio), Math.round(height * ratio));
-  paintGraph(parts.context, page, first, count, scrollTop, ratio, open, state.height);
+  paintGraph(parts.context, page, first, count, scrollTop, ratio, open, state.height, state.look);
+  if (state.hovered >= first && state.hovered < first + count) {
+    const { hovered, height: gap, look } = state;
+    paintHoveredVertex(parts.context, page, hovered, scrollTop, ratio, open, gap, look);
+  }
 }
 
 /**
@@ -366,21 +296,43 @@ function clicked(parts: TableParts, state: TableState, event: MouseEvent): void 
   }
   const row = target.closest('.row');
   const slot = state.pool.findIndex((made) => made.root === row);
-  if (slot >= 0) {
-    toggleDetails(parts, state, entryAt(state.slotRows, slot));
+  if (slot >= 0) toggleDetails(parts, state, entryAt(state.slotRows, slot));
+}
+
+/** Size the columns for `page` under the options and the look in force. */
+function writeGraphWidth(parts: TableParts, state: TableState, page: GraphPage): void {
+  state.wantedGraph = graphWidthOf(page, state.options, state.look, parts.view);
+  writeColumns(parts.view, state);
+}
+
+/** Find the commits HEAD reaches, for muting the others, which `ancestorsOfHead` says when it can. */
+function markAncestors(state: TableState, page: GraphPage): void {
+  const { muteNotAncestorsOfHead } = state.options;
+  state.ancestors = ancestorsOfHead(page, muteNotAncestorsOfHead, state.firstParentOnly);
+}
+
+/** Take new options: prepare their look, size the column again, and write every row again. */
+function setOptions(parts: TableParts, state: TableState, options: GraphOptions): void {
+  setHovered(parts, state, -1);
+  state.options = options;
+  state.look = lookOf(options);
+  if (state.page !== null) {
+    writeGraphWidth(parts, state, state.page);
+    markAncestors(state, state.page);
   }
+  state.forget();
+  state.schedule();
 }
 
 /** Show a page: size the spacer and the graph column, then ask for a frame. */
 function showPage(parts: TableParts, state: TableState, page: GraphPage): void {
+  setHovered(parts, state, -1);
   state.page = page;
+  markAncestors(state, page);
   keepDetails(parts, state, page);
   parts.empty.hidden = true;
   parts.view.hidden = false;
-  parts.view.style.setProperty(
-    '--graph-width',
-    `${String(graphColumnWidth(page.layout.maxLane))}px`,
-  );
+  writeGraphWidth(parts, state, page);
   parts.more.hidden = !page.hasMore;
   placeArea(parts, state);
 }
@@ -398,8 +350,22 @@ function listen(parts: TableParts, state: TableState): void {
   listenKeys(parts, state);
   listenDiff(parts, state);
   listenControls(parts, state);
-  new ResizeObserver(state.schedule).observe(parts.view);
+  listenHover(parts, state);
+  listenHead(parts, state);
+  watchWidth(parts, state);
   watchPixelRatio(state.schedule);
+}
+
+/** The two members of the view that wire the column head (E01-M02-S09). */
+function headerOf(state: TableState): Pick<GraphTableView, 'onChooseOptions' | 'addHeaderOptions'> {
+  return {
+    onChooseOptions: (listener: (options: GraphOptions) => void): void => {
+      state.chosen = listener;
+    },
+    addHeaderOptions: (group: OptionGroup): void => {
+      state.headerGroups.push(group);
+    },
+  };
 }
 
 /** What the view hands its caller, over the parts and the state. */
@@ -449,6 +415,11 @@ function viewOf(parts: TableParts, state: TableState): GraphTableView {
     addFileOptions: (group: OptionGroup): void => {
       parts.area.pane.addOptions(group);
     },
+    setGraphOptions: (options: GraphOptions): void => {
+      setOptions(parts, state, options);
+    },
+    ...tooltipControlsOf(state),
+    ...headerOf(state),
   };
 }
 
@@ -461,6 +432,15 @@ export function mountGraphTable(root: HTMLElement): GraphTableView {
     slotRows: new Int32Array(0),
     frame: null,
     listener: null,
+    options: DEFAULT_GRAPH_OPTIONS,
+    look: DEFAULT_LOOK,
+    ancestors: null,
+    hovered: -1,
+    firstParentOnly: false,
+    available: 0,
+    wantedGraph: 0,
+    chosen: null,
+    headerGroups: [],
     schedule: () => undefined,
     forget: () => {
       forgetRows(state);

@@ -96,6 +96,20 @@ export type { RowMove } from './row-moves';
  * gate's scope.
  */
 export { keptSelection, openingSelection, survivingSelection } from './kept-selection';
+export { shownReferences, walksTags } from './shown-references';
+export type { ShownReferences } from './shown-references';
+/**
+ * How the log is walked: the order, first parent only, reflog commits and
+ * `.mailmap`, each resolved from a selection (E01-M02-S05).
+ */
+export {
+  COMMIT_ORDERS,
+  commitWalk,
+  DEFAULT_COMMIT_WALK,
+  orderOption,
+  walkFields,
+} from './commit-walk';
+export type { CommitWalk } from './commit-walk';
 
 /**
  * The details of one commit or of the uncommitted changes, asked for on their
@@ -195,6 +209,52 @@ export {
 } from './details-layout';
 export type { DetailsLayout, DetailsOptions, DetailsPlace } from './details-layout';
 
+/**
+ * The options of the graph kept across restarts, the check a record and a choice
+ * pass, and how the Date column spells a date (E01-M02-S01).
+ */
+export { dateText } from './date-text';
+export {
+  BRANCH_LABELS,
+  DEFAULT_GRAPH_OPTIONS,
+  DEFAULT_LANE_COLOURS,
+  GRAPH_STYLES,
+  isWidth,
+  keptGraphOptions,
+  LABEL_ALIGNMENTS,
+  MAX_COLUMN_WIDTH,
+  MIN_COLUMN_WIDTH,
+  MIN_GRAPH_COLUMN_WIDTH,
+  UNCOMMITTED_DRAWINGS,
+} from './graph-options';
+export type {
+  BranchLabels,
+  DateFormat,
+  DateType,
+  GraphOptions,
+  GraphStyle,
+  LabelAlignment,
+  UncommittedDrawing,
+} from './graph-options';
+
+/** Which rows are drawn with muted text, and the commits HEAD reaches (E01-M02-S06). */
+export { ancestorsOfHead, headAncestorMarks, isMutedRow } from './muted-rows';
+
+/** What width each column is drawn at, and how far a drag takes one (E01-M02-S09). */
+export { draggedWidth, drawnWidths, MIN_DESCRIPTION_WIDTH } from './column-widths';
+export type { ColumnWidths } from './column-widths';
+
+/** Where a reference label sits, and how far right a row's lines reach (E01-M02-S07). */
+export { labelPlace, rightmostLane } from './graph-look';
+export type { LabelPlace } from './graph-look';
+
+/**
+ * Which remote-tracking branches join their local branch's label on one row
+ * (E01-M02-S03).
+ */
+export { combineLabels, trackingRemote } from './branch-labels';
+export type { BranchLabel, CombinedLabel } from './branch-labels';
+
 export { CHANNELS, ThemeChoice } from './ipc';
 export type {
   ApplicationInfo,
@@ -207,7 +267,9 @@ export type {
   ChooseThemeRequest,
   ChooseThemeResponse,
   ChosenFolder,
+  CommitOrder,
   DetailsOptionsResponse,
+  GraphOptionsResponse,
   KeepDetailsLayoutRequest,
   KeepDetailsLayoutResponse,
   LoadMoreCommitsRequest,
@@ -251,3 +313,19 @@ export {
   placeInForce,
 } from './diff-rows';
 export type { DiffRow, DiffRowKind } from './diff-rows';
+
+/**
+ * What hovering a commit's vertex says, which loaded commits reach it, and where the
+ * box saying so goes (E01-M02-S08). Here because each is a decision
+ * `docs/ADR-0002-architecture-and-performance.md` decision 1 keeps out of `src/ui/`.
+ */
+export {
+  reachingMarks,
+  TOOLTIP_LINE,
+  TOOLTIP_MARGIN,
+  TOOLTIP_MAX_WIDTH,
+  tooltipMaxWidth,
+  tooltipPlace,
+  vertexTooltipOf,
+} from './vertex-tooltip';
+export type { TooltipPlace, TooltipSize, VertexTooltip } from './vertex-tooltip';

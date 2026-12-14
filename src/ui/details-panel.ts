@@ -16,7 +16,7 @@ import type {
 import { LOADING_NOTE, writeDetails, writeNote } from './details-area';
 import type { DetailsArea } from './details-area';
 import type { DiffView } from './diff-body';
-import type { Settings } from './file-menu';
+import type { FileMenu, Settings } from './file-menu';
 import { NO_ROW, ROW_HEIGHT } from './geometry';
 import { detailsTargetAt, rowOfTarget } from './row-model';
 
@@ -48,6 +48,8 @@ export interface PanelParts {
   readonly canvas: HTMLCanvasElement;
   readonly area: DetailsArea;
   readonly diff: DiffView;
+  /** The menu of the column headings (E01-M02-S09), which the keys close and step like the files menu. */
+  readonly headMenu: FileMenu;
 }
 
 /** What the details change. */

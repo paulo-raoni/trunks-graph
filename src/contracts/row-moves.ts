@@ -19,8 +19,9 @@ import { UNKNOWN_INDEX } from './indices';
  * the one a person sees as the same line.
  *
  * **Nothing is kept.** The children of a row are found by walking the loaded rows
- * above it, because the log is read in `--date-order`, which git documents as
- * showing no parent before all its children, so a child always sits above. The
+ * above it, because the log is read in an order that git documents as showing no parent
+ * before all its children (`--date-order`, `--author-date-order` or `--topo-order`,
+ * whichever the selection names), so a child always sits above. The
  * walk is at most `row` rows, once per key press and never per frame, and no table
  * of children is built per page, for the reason `src/ui/row-model.ts` gives for
  * keeping nothing per loaded row.

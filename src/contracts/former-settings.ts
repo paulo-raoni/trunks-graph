@@ -11,11 +11,12 @@
  */
 
 /**
- * The four entries the three stores of `src/app/` write into the user-data
- * folder, and the only things a copy carries: the theme file, the branch
- * selections' folder, the details options' file and the details layouts' folder.
- * Everything else in a user-data folder is Chromium's own caches and local
- * storage, which are not settings.
+ * The four entries a start under the former name could have written into the
+ * user-data folder, and the only things a copy carries: the theme file, the
+ * branch selections' folder, the details options' file and the details layouts'
+ * folder. The graph options' file `graph-options` is not one of them, because no
+ * build under that name wrote it (E01-M02-S01). Everything else in a user-data
+ * folder is Chromium's own caches and local storage, which are not settings.
  */
 export const STORE_ENTRIES: readonly string[] = Object.freeze([
   'theme',

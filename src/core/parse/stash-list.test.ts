@@ -97,7 +97,9 @@ function stashes(...entries: readonly (readonly [number, number, number])[]): St
 /** The rows `log` becomes with `list` put in, as the first byte of each row's name. */
 function rowsOf(list: StashList, byDate: boolean, log: readonly AppendedCommit[]): number[] {
   const rows: number[] = [];
-  const sink = interleaveStashes(list, byDate, (row) => rows.push(row.hash[0] ?? -1));
+  const sink = interleaveStashes(list, byDate ? 'commit-time' : 'parent', (row) =>
+    rows.push(row.hash[0] ?? -1),
+  );
   for (const one of log) {
     sink(one);
   }
@@ -213,7 +215,7 @@ describe('addStashReferences', () => {
 describe('interleaveStashes, on every branch', () => {
   it('is the sink itself when there is no stash', () => {
     const sink = (): void => undefined;
-    expect(interleaveStashes(emptyStashList(), true, sink)).toBe(sink);
+    expect(interleaveStashes(emptyStashList(), 'commit-time', sink)).toBe(sink);
   });
 
   it('puts a stash before the first commit older than it', () => {
@@ -235,7 +237,9 @@ describe('interleaveStashes, on every branch', () => {
 
   it('hands on each stash once, with its first parent as its only parent', () => {
     const handed: AppendedCommit[] = [];
-    const sink = interleaveStashes(stashes([0x51, 25, 0x02]), true, (row) => handed.push(row));
+    const sink = interleaveStashes(stashes([0x51, 25, 0x02]), 'commit-time', (row) =>
+      handed.push(row),
+    );
     for (const one of LOG) {
       sink(one);
     }

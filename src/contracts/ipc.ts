@@ -1,4 +1,5 @@
 import type { DetailsLayout, DetailsOptions } from './details-layout';
+import type { GraphOptions } from './graph-options';
 import type { GraphPage } from './graph-page';
 import type { Result } from './result';
 
@@ -44,6 +45,10 @@ export const CHANNELS = /* @__PURE__ */ Object.freeze({
   chooseDetailsOptions: 'details:choose-options',
   /** Keep one repository's layout of the Commit Details View for the next start. */
   keepDetailsLayout: 'details:keep-layout',
+  /** Report the options of the graph in force. Reads no repository. */
+  graphOptions: 'graph:options',
+  /** Apply options of the graph and keep them for the next start. */
+  chooseGraphOptions: 'graph:choose-options',
   /**
    * The one message the main process sends the window unasked: a choice that
    * could not be kept for the next start ({@link UnkeptChoice}).
@@ -81,6 +86,13 @@ export interface StartupRepository {
 export type StartupRepositoryResponse = Result<StartupRepository>;
 
 /**
+ * The order a page is read in: commit date, author date or topological
+ * (E01-M02-S05). It lives here, beside {@link BranchSelection}, so that
+ * `./commit-walk.ts` imports it without a cycle.
+ */
+export type CommitOrder = 'date' | 'author-date' | 'topo';
+
+/**
  * Which branches a page shows, and whether remote-tracking branches are shown at
  * all.
  *
@@ -105,6 +117,21 @@ export type StartupRepositoryResponse = Result<StartupRepository>;
  *   no commit either; it is not a second spelling of every branch.
  * - `showRemoteBranches: false` reads no remote-tracking branch and labels no
  *   commit with one, whatever `branches` names; local branches and tags stay.
+ * - `showTags: false` reads no tag, so no label is a tag's and a commit only a tag
+ *   reaches is not read; `showCommitsOnlyReferencedByTags: false` leaves out such
+ *   a commit and keeps the tags other branches reach; `showStashes: false` reads
+ *   no stash, so there is no stash row, no stash label and no commit only a stash
+ *   reaches. Each of the three that is absent reads as `true`
+ *   (`shownReferences` of `./shown-references.ts`).
+ *
+ * - `commitOrder` is the order of the log: `'date'` (commit date, the default),
+ *   `'author-date'` or `'topo'`; each shows no parent before its children, which
+ *   the layout relies on. `onlyFollowFirstParent` reads and draws only the first
+ *   parent of each merge, drawing a line to a later parent only when that parent is
+ *   listed anyway. `includeCommitsMentionedByReflogs` also reads every commit a
+ *   reflog names, on every branch only. `useMailmap` applies `.mailmap` to the
+ *   names and addresses of rows, stashes and details. Each absent field reads as
+ *   its default (`commitWalk` of `./commit-walk.ts`).
  *
  * Every reference that is read still labels the commits it points at, so a
  * branch that is not selected keeps its label on a commit a selected one reaches.
@@ -114,6 +141,20 @@ export interface BranchSelection {
   readonly branches: readonly string[] | null;
   /** Whether remote-tracking branches are read and labelled. */
   readonly showRemoteBranches: boolean;
+  /** Whether tags are read and labelled; absent reads as `true`. */
+  readonly showTags?: boolean;
+  /** Whether a commit only a tag reaches is read; absent reads as `true`. */
+  readonly showCommitsOnlyReferencedByTags?: boolean;
+  /** Whether stashes are read and shown as rows; absent reads as `true`. */
+  readonly showStashes?: boolean;
+  /** The order the log is read in; absent reads as `'date'`. */
+  readonly commitOrder?: CommitOrder;
+  /** Whether only the first parent of each merge is followed; absent reads as `false`. */
+  readonly onlyFollowFirstParent?: boolean;
+  /** Whether commits only a reflog names are read, on every branch only; absent reads as `false`. */
+  readonly includeCommitsMentionedByReflogs?: boolean;
+  /** Whether `.mailmap` is applied to the names and addresses read; absent reads as `false`. */
+  readonly useMailmap?: boolean;
 }
 
 /**
@@ -309,6 +350,9 @@ export interface KeepDetailsLayoutRequest {
 
 /** The options of the Commit Details View in force. */
 export type DetailsOptionsResponse = Result<DetailsOptions>;
+
+/** The options of the graph in force (E01-M02-S01). */
+export type GraphOptionsResponse = Result<GraphOptions>;
 
 /** The layout kept, or why it was not. */
 export type KeepDetailsLayoutResponse = Result<DetailsLayout>;

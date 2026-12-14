@@ -43,7 +43,9 @@ function stashes(...entries: readonly (readonly [number, number, number])[]): St
 /** The rows `log` becomes with `list` put in, as the first byte of each row's name. */
 function rowsOf(list: StashList, byDate: boolean, log: readonly AppendedCommit[]): number[] {
   const rows: number[] = [];
-  const sink = interleaveStashes(list, byDate, (row) => rows.push(row.hash[0] ?? -1));
+  const sink = interleaveStashes(list, byDate ? 'commit-time' : 'parent', (row) =>
+    rows.push(row.hash[0] ?? -1),
+  );
   for (const one of log) {
     sink(one);
   }
