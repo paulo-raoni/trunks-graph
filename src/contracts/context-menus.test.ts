@@ -149,13 +149,13 @@ const LABEL_CASES: readonly Case[] = [
     label(RefKind.LocalHead, 'feature', 'up/stream'),
     { kind: 'remote-branch', name: 'up/stream/feature' },
   ],
-  ['a tag', CLEAN, 1, label(RefKind.Tag, 'v1'), { kind: 'tag', name: 'v1' }],
+  ['a tag', CLEAN, 1, label(RefKind.Tag, 'v1'), { kind: 'tag', name: 'v1', annotated: false }],
   [
     'a tag on a stash row, which stays a tag',
     CLEAN,
     2,
     label(RefKind.Tag, 'on-the-stash'),
-    { kind: 'tag', name: 'on-the-stash' },
+    { kind: 'tag', name: 'on-the-stash', annotated: false },
   ],
   [
     "a stash's label, by the label's name and the row's commit",
@@ -187,7 +187,7 @@ describe('menuTargetAt', () => {
 
 const BRANCH: MenuTarget = { kind: 'branch', name: 'feature' };
 const REMOTE: MenuTarget = { kind: 'remote-branch', name: 'origin/feature' };
-const TAG: MenuTarget = { kind: 'tag', name: 'v1' };
+const TAG: MenuTarget = { kind: 'tag', name: 'v1', annotated: false };
 const COMMIT: MenuTarget = { kind: 'commit', hash: 'ab'.repeat(20), subject: 'Fix it' };
 const STASH: MenuTarget = { kind: 'stash', name: 'stash@{0}', hash: 'cd'.repeat(20) };
 const UNCOMMITTED: MenuTarget = { kind: 'uncommitted' };
@@ -273,6 +273,7 @@ const ACTIONS: readonly MenuAction[] = [
   'copy-commit-subject',
   'select-branch',
   'copy-branch-name',
+  'view-tag-details',
   'copy-tag-name',
   'copy-stash-name',
   'copy-stash-hash',

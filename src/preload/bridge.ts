@@ -32,6 +32,8 @@ import type {
   RefreshRequest,
   RefreshResponse,
   StartupRepositoryResponse,
+  TagDetailsRequest,
+  TagDetailsResponse,
   ThemeChoiceResponse,
   UnkeptChoice,
 } from '../contracts/index';
@@ -69,6 +71,8 @@ const bridge: GitGraphicalBridge = {
     request<FileDiffResponse>(CHANNELS.fileDiff, diffRequest),
   directoryDiff: (directoryRequest: DirectoryDiffRequest): Promise<DirectoryDiffResponse> =>
     request<DirectoryDiffResponse>(CHANNELS.directoryDiff, directoryRequest),
+  tagDetails: (tagRequest: TagDetailsRequest): Promise<TagDetailsResponse> =>
+    request<TagDetailsResponse>(CHANNELS.tagDetails, tagRequest),
   copyText: (copyRequest: CopyTextRequest): Promise<CopyTextResponse> =>
     request<CopyTextResponse>(CHANNELS.copyText, copyRequest),
   applicationInfo: (): Promise<ApplicationInfoResponse> =>

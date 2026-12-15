@@ -3,6 +3,7 @@ import type {
   DirectoryDiffOpened,
   FileDiff,
   Result,
+  TagDetails,
   UncommittedDetails,
 } from '../contracts/index';
 import type {
@@ -13,6 +14,7 @@ import type {
   ReaderDescription,
   RepositoryPage,
   RepositoryReader,
+  TagDetailsQuery,
 } from '../ports/index';
 import type { FilePlace, FilePlaceQuery } from '../ports/repository-reader';
 
@@ -23,6 +25,7 @@ import { readGitFilePlace } from './git-file-place';
 import { discoverGit } from './git-executable';
 import type { DiscoveryOptions, GitExecutable } from './git-executable';
 import { readGitPage } from './git-page';
+import { readGitTagDetails } from './git-tag-details';
 
 /**
  * The `RepositoryReader` this application actually runs: the git command-line
@@ -91,5 +94,7 @@ export function createGitRepositoryReader(options: GitReaderOptions = {}): Repos
       withGit((git) => readGitFileDiff(git, query)),
     openDirectoryDiff: (query: DirectoryDiffQuery): Promise<Result<DirectoryDiffOpened>> =>
       withGit((git) => readGitDirectoryDiff(git, query)),
+    readTagDetails: (query: TagDetailsQuery): Promise<Result<TagDetails>> =>
+      withGit((git) => readGitTagDetails(git, query)),
   };
 }

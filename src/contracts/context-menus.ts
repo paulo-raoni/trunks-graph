@@ -1,8 +1,8 @@
 import { LOCAL_PREFIX, REMOTE_PREFIX } from './branch-menu';
 import { hexHashOf, subjectOf } from './commit-columns';
 import type { GraphPage } from './graph-page';
-import { refCommitOf, refCount, refKindOf, refNameOf } from './ref-list';
-import { RefKind } from './refs';
+import { refCommitOf, refCount, refFlagsOf, refKindOf, refNameOf } from './ref-list';
+import { RefFlag, RefKind } from './refs';
 
 /**
  * The context menus of the graph (E05-M01-S01): which thing a right-click names,
@@ -39,8 +39,8 @@ export type MenuTarget =
   | { readonly kind: 'branch'; readonly name: string }
   /** A remote branch, by the name its label shows, remote included: `origin/feature`. */
   | { readonly kind: 'remote-branch'; readonly name: string }
-  /** A tag, by the name its label shows. */
-  | { readonly kind: 'tag'; readonly name: string }
+  /** A tag, by the name its label shows, and whether it is an annotated tag, which has details. */
+  | { readonly kind: 'tag'; readonly name: string; readonly annotated: boolean }
   /** A stash, by the name its label shows and the object name of its commit. */
   | { readonly kind: 'stash'; readonly name: string; readonly hash: string }
   /** The uncommitted changes' row, which has no entry yet. */
@@ -55,6 +55,7 @@ export type MenuAction =
   | 'copy-commit-subject'
   | 'select-branch'
   | 'copy-branch-name'
+  | 'view-tag-details'
   | 'copy-tag-name'
   | 'copy-stash-name'
   | 'copy-stash-hash';
@@ -90,6 +91,7 @@ const TEXTS: Readonly<Record<MenuAction, string>> = /* @__PURE__ */ Object.freez
   'copy-commit-subject': 'Copy Commit Subject to Clipboard',
   'select-branch': 'Select in Branches Dropdown',
   'copy-branch-name': 'Copy Branch Name to Clipboard',
+  'view-tag-details': 'View Details',
   'copy-tag-name': 'Copy Tag Name to Clipboard',
   'copy-stash-name': 'Copy Stash Name to Clipboard',
   'copy-stash-hash': 'Copy Stash Hash to Clipboard',
@@ -142,7 +144,12 @@ export function menuGroupsOf(
       return [[select], [entryOf('copy-branch-name')]];
     }
     case 'tag':
-      return [[entryOf('copy-tag-name')]];
+      return target.annotated
+        ? [
+            [entryOf('view-tag-details', TEXTS['view-tag-details'], true)],
+            [entryOf('copy-tag-name')],
+          ]
+        : [[entryOf('copy-tag-name')]];
     case 'stash':
       return [[entryOf('copy-stash-name'), entryOf('copy-stash-hash')]];
     case 'uncommitted':
@@ -158,6 +165,7 @@ const COPIES: Readonly<Record<MenuAction, (target: MenuTarget) => string | null>
     'select-branch': () => null,
     'copy-branch-name': (target) =>
       target.kind === 'branch' || target.kind === 'remote-branch' ? target.name : null,
+    'view-tag-details': () => null,
     'copy-tag-name': (target) => (target.kind === 'tag' ? target.name : null),
     'copy-stash-name': (target) => (target.kind === 'stash' ? target.name : null),
     'copy-stash-hash': (target) => (target.kind === 'stash' ? target.hash : null),
@@ -185,6 +193,21 @@ function stashAt(page: MenuPage, commitRow: number): MenuTarget | null {
   return null;
 }
 
+/** Whether the commit on `commitRow` has a tag of this name that is an annotated tag. */
+function isAnnotatedTag(page: MenuPage, commitRow: number, name: string): boolean {
+  for (let ref = 0; ref < refCount(page.refs); ref += 1) {
+    if (
+      refKindOf(page.refs, ref) === RefKind.Tag &&
+      refCommitOf(page.refs, ref) === commitRow &&
+      refNameOf(page.refs, ref) === name &&
+      (refFlagsOf(page.refs, ref) & RefFlag.AnnotatedTag) !== 0
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** The target a label names: a stash is the one on this row, a branch is local unless a remote's section was pointed at. */
 function labelTarget(page: MenuPage, commitRow: number, label: PointedLabel): MenuTarget {
   if (label.remote !== null) {
@@ -197,7 +220,11 @@ function labelTarget(page: MenuPage, commitRow: number, label: PointedLabel): Me
     case RefKind.RemoteSymbolicHead:
       return { kind: 'remote-branch', name: label.name };
     case RefKind.Tag:
-      return { kind: 'tag', name: label.name };
+      return {
+        kind: 'tag',
+        name: label.name,
+        annotated: isAnnotatedTag(page, commitRow, label.name),
+      };
     case RefKind.Stash:
       return { kind: 'stash', name: label.name, hash: hexHashOf(page.commits, commitRow) };
   }

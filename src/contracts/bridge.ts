@@ -22,6 +22,7 @@ import type {
   StartupRepositoryResponse,
 } from './ipc';
 import type { ChooseThemeRequest, ChooseThemeResponse, ThemeChoiceResponse } from './ipc';
+import type { TagDetailsRequest, TagDetailsResponse } from './tag-details';
 import type { UnkeptChoice } from './ipc';
 
 /** The property the preload attaches the bridge to on the renderer's global. */
@@ -84,6 +85,11 @@ export interface GitGraphicalBridge {
    * is checked once, in the main process, before anything of it reaches git.
    */
   readonly directoryDiff: (request: DirectoryDiffRequest) => Promise<DirectoryDiffResponse>;
+  /**
+   * Read an annotated tag's details from the open repository (E05-M01-S03). The request is
+   * checked once, in the main process, before anything of it reaches git.
+   */
+  readonly tagDetails: (request: TagDetailsRequest) => Promise<TagDetailsResponse>;
   /**
    * Put a text on the clipboard, which only the main process may write (E05-M01-S01). The
    * request is checked once, in the main process, before anything of it reaches the clipboard.

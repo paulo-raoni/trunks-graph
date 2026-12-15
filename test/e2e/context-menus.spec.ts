@@ -43,6 +43,7 @@ const COPY_STASH_HASH = 'Copy Stash Hash to Clipboard';
 const COMMIT = [COPY_HASH, COPY_SUBJECT];
 const BRANCH = ['Select in Branches Dropdown', '—', COPY_BRANCH];
 const TAG = [COPY_TAG];
+const ANNOTATED_TAG = ['View Details...', '—', COPY_TAG];
 const STASH = [COPY_STASH, COPY_STASH_HASH];
 
 type Target = (page: Page) => Locator;
@@ -63,7 +64,7 @@ const MENUS: readonly (readonly [string, Target, readonly string[]])[] = [
   ['another local branch', labelNamed('topic'), BRANCH],
   ['a remote branch', labelNamed('origin/main'), BRANCH],
   ["a remote's HEAD", labelNamed('origin/HEAD'), BRANCH],
-  ['an annotated tag', labelNamed('v1-annotated'), TAG],
+  ['an annotated tag', labelNamed('v1-annotated'), ANNOTATED_TAG],
   ['a lightweight tag', labelNamed('light'), TAG],
   ['a stash row', subjectOf('On main: wip'), STASH],
   ['a stash label', labelNamed('stash@{0}'), STASH],

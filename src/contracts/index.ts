@@ -97,6 +97,13 @@ export { copyTextRequestOf } from './clipboard-text';
 export type { CopiedText, CopyTextRequest, CopyTextResponse } from './clipboard-text';
 
 /**
+ * An annotated tag's details, the request for them and the check that request passes before
+ * anything of it reaches git (E05-M01-S03).
+ */
+export { tagDetailsRequestOf } from './tag-details';
+export type { TagDetails, TagDetailsRequest, TagDetailsResponse, TagTagger } from './tag-details';
+
+/**
  * Which row a key goes to when the details of a row are open (E04-M01-S11).
  */
 export { NO_MOVE, rowAfterMove } from './row-moves';

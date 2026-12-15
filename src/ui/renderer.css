@@ -1311,3 +1311,62 @@ body {
   margin: 4px 0;
   background: var(--line);
 }
+
+/* The window's one dialog (E05-M01-S03): the application's tokens, centred, inside the window, its text scrolling inside it. */
+.dialog {
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 32px);
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text-primary);
+  box-shadow: 0 4px 16px light-dark(#0004, #000a);
+  font-size: 12px;
+}
+
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+  min-width: min(360px, calc(100% - 32px));
+}
+
+.dialog::backdrop {
+  background: light-dark(#0002, #0006);
+}
+
+.dialog__title {
+  flex: none;
+  margin: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.dialog__body {
+  min-height: 0;
+  padding: 10px 16px;
+  overflow: auto;
+  user-select: text;
+}
+
+.dialog__line {
+  overflow-wrap: anywhere;
+}
+
+.dialog__label {
+  font-weight: 700;
+}
+
+.dialog__text {
+  margin-top: 1em;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.dialog__buttons {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--line);
+}
