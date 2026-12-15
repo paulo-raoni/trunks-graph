@@ -140,6 +140,42 @@ export interface DirectoryDiffQuery extends DirectoryDiffRequest {
   readonly repositoryPath: string;
 }
 
+/**
+ * Which annotated tag's details to read (E05-M01-S02): the tag's full name,
+ * `refs/tags/<tag>`, and the repository. The reader checks the name again,
+ * because it reaches a command line.
+ */
+export interface TagDetailsQuery {
+  /** A path inside the repository, as a page was read from. */
+  readonly repositoryPath: string;
+  /** The tag's full reference name. */
+  readonly name: string;
+}
+
+/** The formats an archive is written in. */
+export type ArchiveFormat = 'tar' | 'zip';
+
+/**
+ * Which reference to write an archive of, in which format and where
+ * (E05-M01-S02). The reader checks every field again, because they reach a
+ * command line.
+ */
+export interface ArchiveQuery {
+  /** A path inside the repository, as a page was read from. */
+  readonly repositoryPath: string;
+  /** A full name under `refs/heads/`, `refs/remotes/` or `refs/tags/`. */
+  readonly reference: string;
+  readonly format: ArchiveFormat;
+  /** The absolute path of the file to write. */
+  readonly output: string;
+}
+
+/** What was written. */
+export interface ArchiveWritten {
+  /** The path of the archive, as it was asked for. */
+  readonly output: string;
+}
+
 /** Where the program that reads repositories was found, and which one it is. */
 export interface ReaderDescription {
   /** The absolute path the reader is running. */

@@ -102,3 +102,11 @@ export {
   pushFileDiff,
 } from './file-diff';
 export type { DiffPair, DiffPlace, FileDiffParser } from './file-diff';
+
+export {
+  createTagDetailsParser,
+  finishTagDetails,
+  pushTagDetails,
+  TAG_DETAILS_FORMAT,
+} from './tag-details';
+export type { TagDetailsParser } from './tag-details';
