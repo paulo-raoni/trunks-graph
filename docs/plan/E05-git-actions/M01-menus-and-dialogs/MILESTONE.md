@@ -95,7 +95,7 @@ Filled in before promotion (`AGENTS.md` §8.5).
 | field | value |
 | --- | --- |
 | base tag | v0.6.0 |
-| reviewed commit | |
-| review rounds | |
-| tasks | |
-| tag created | |
+| reviewed commit | `2d58c8810444a6421400eaff90ddfac4c3d1fa95` (review round 01, `FAIL` on one blocking finding) |
+| review rounds | 1 |
+| tasks | S01–S05 merged; FIX-01 merged on a green run at its head (`AGENTS.md` §7) |
+| tag created | v0.7.0 |
