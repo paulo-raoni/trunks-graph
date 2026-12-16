@@ -157,3 +157,51 @@ test('the dialog lies wholly inside the window at its minimum size, a long messa
     await expect(page.locator('.dialog__close')).toBeInViewport();
   });
 });
+
+const LOOK = [
+  'backgroundColor',
+  'borderTopColor',
+  'borderTopStyle',
+  'borderTopLeftRadius',
+  'color',
+  'fontSize',
+] as const;
+
+/** The properties of `LOOK` that `selector` and the Open Repository button are drawn with. */
+function looksOf(page: Page, selector: string): Promise<{ close: string[]; open: string[] }> {
+  return page.evaluate(
+    ({ selector: closeSelector, names }) => {
+      const scope = globalThis as unknown as {
+        document: { querySelector: (query: string) => object | null };
+        getComputedStyle: (element: object) => Record<string, string>;
+      };
+      const read = (element: object | null): string[] => {
+        if (element === null) throw new Error('a button is missing');
+        const style = scope.getComputedStyle(element);
+        return names.map((name) => style[name] ?? '');
+      };
+      const open = Array.from(
+        (
+          scope.document as unknown as { querySelectorAll: (q: string) => object[] }
+        ).querySelectorAll('.bar__button'),
+      ).find((element) => (element as { textContent: string }).textContent === 'Open Repository');
+      return { close: read(scope.document.querySelector(closeSelector)), open: read(open ?? null) };
+    },
+    { selector, names: [...LOOK] },
+  );
+}
+
+test('the dialog Close button is drawn as the window buttons are, in both colour schemes', async () => {
+  test.setTimeout(SLOW_TEST_MS);
+  await withWindow(prepared(), async (page) => {
+    for (const scheme of ['light', 'dark']) {
+      await page.getByRole('combobox', { name: 'Theme' }).selectOption(scheme);
+      await openDialog(page);
+      const looks = await looksOf(page, '.dialog__close');
+      expect(looks.close, scheme).toEqual(looks.open);
+      expect(looks.close[LOOK.indexOf('borderTopStyle')], scheme).toBe('solid');
+      await page.keyboard.press('Escape');
+      await expect(page.locator(DIALOG)).toBeHidden();
+    }
+  });
+});
