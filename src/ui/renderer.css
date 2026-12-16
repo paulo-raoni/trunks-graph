@@ -98,6 +98,7 @@ body {
 }
 
 .bar__button,
+.dialog__close,
 .graph__more {
   padding: 4px 12px;
   border: 1px solid var(--line);
@@ -1376,6 +1377,11 @@ body {
   margin-top: 1em;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+/* The button takes the window's buttons' look; `.dialog` sets 12px, the window's buttons are the root's size. */
+.dialog__close {
+  font-size: 1rem;
 }
 
 .dialog__buttons {
