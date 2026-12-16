@@ -3,6 +3,7 @@ import {
   BRIDGE_GLOBAL_NAME,
   commitWalk,
   DEFAULT_COMMIT_WALK,
+  isChecked,
   menuOf,
   pressShowAll,
   sameSelection,
@@ -27,6 +28,7 @@ import { connectKept, showStoredOptions } from './details-controls';
 import { mountGraphTable } from './graph-table';
 import { showStoredGraphOptions } from './graph-options';
 import type { GraphTableView } from './graph-table';
+import { mountMenuDialogs } from './menu-dialogs';
 import { afterFirstFrame, connectOpenings, startupPath } from './opening';
 import { report, run, keeping } from './reporting';
 import { mountShell, OPEN_LABEL, REFRESH_LABEL } from './shell';
@@ -312,15 +314,12 @@ function choose(
   session.shown = shown;
   session.walk = walk;
   showBranches(shell, session);
-  if (sameSelection(before, selection)) {
-    return;
-  }
+  if (sameSelection(before, selection)) return;
   run(
     shell,
-    (async (): Promise<void> => {
-      const reply = await window.gitGraphical.refresh({ selection });
+    window.gitGraphical.refresh({ selection }).then((reply) => {
       receive(shell, view, session, reply, walk, true);
-    })(),
+    }),
   );
 }
 
@@ -359,13 +358,26 @@ function connectDetails(shell: Shell, view: GraphTableView, session: Session): v
   view.onFileAction((request) => window.gitGraphical.fileAction(request));
   view.onFileDiff((request) => window.gitGraphical.fileDiff(request));
   view.onDetails((target, answer) => {
-    run(
-      shell,
-      (async (): Promise<void> => {
-        answer(await window.gitGraphical.commitDetails({ target }));
-      })(),
-    );
+    run(shell, window.gitGraphical.commitDetails({ target }).then(answer));
   });
+}
+
+/**
+ * Wire the graph's context menus (E05-M01-S01): a copy goes to the bridge, its refusal is
+ * shown where every other failure is, and Select in Branches Dropdown is a press of that
+ * branch's entry in the Branches list.
+ */
+function connectContext(shell: Shell, view: GraphTableView, session: Session): void {
+  mountMenuDialogs(shell, view);
+  view.onCopyText((text) => {
+    keeping(shell, window.gitGraphical.copyText({ text }));
+  });
+  view.onBranches(
+    (name) => isChecked(session.menu, name),
+    (name) => {
+      choose(shell, view, session, toggleBranch(session.menu, name));
+    },
+  );
 }
 
 /** Wire every control to the bridge. Nothing here runs until something happens. */
@@ -391,9 +403,7 @@ function connect(shell: Shell, view: GraphTableView, session: Session): void {
         const reply = await window.gitGraphical.refresh({});
         receive(shell, view, session, reply, session.drawnWalk);
         // The uncommitted changes may have changed; a commit's details cannot.
-        if (reply.ok) {
-          view.rereadUncommitted();
-        }
+        if (reply.ok) view.rereadUncommitted();
       }),
     );
   });
@@ -404,6 +414,7 @@ function connect(shell: Shell, view: GraphTableView, session: Session): void {
 
   connectBranches(shell, view, session);
   connectDetails(shell, view, session);
+  connectContext(shell, view, session);
 
   window.gitGraphical.unkeptChoice(shell.showUnkept);
 
@@ -438,9 +449,7 @@ function connect(shell: Shell, view: GraphTableView, session: Session): void {
  */
 async function begin(shell: Shell, view: GraphTableView, session: Session): Promise<void> {
   const ready = Promise.all([
-    showStoredOptions(view, (failure) => {
-      report(shell, failure);
-    }),
+    showStoredOptions(view, report.bind(null, shell)),
     showStoredGraphOptions(shell.graphOptions, view, keeping.bind(null, shell)),
   ]).then(() => undefined);
   const path = startupPath();

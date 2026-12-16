@@ -6,6 +6,7 @@ import { fixtureAt, gitLines } from './fixtures.spec-support';
 import { fileDiffPathspecs } from '../core/parse/index';
 
 import {
+  archiveArgs,
   commitDetailsArgs,
   diffPlaceArgs,
   diffToolArgs,
@@ -18,6 +19,7 @@ import {
   objectTypeArgs,
   stashArgs,
   statusArgs,
+  tagDetailsArgs,
   uncommittedDiffArgs,
 } from './git-commands';
 import { createGitRepositoryReader } from './git-repository-reader';
@@ -91,6 +93,9 @@ const FIRST_DOCUMENTED: ReadonlyMap<string, readonly [number, number]> = new Map
   ['--no-symlinks', [1, 8]],
   ['--tool', [1, 6]],
   ['--dir-diff', [1, 7]],
+  // Read by E05-M01-S02 the same way, 2026-12-14, with `gh api` on Documentation/ of git/git at each `vX.Y.0` tag;
+  // its slice document has the table. `--output=<file>` of `git-archive.txt` is named at v1.6.3 and not at v1.6.2.
+  ['--output', [1, 6]],
 ]);
 
 /** The requirement `docs/SETUP.md` states. */
@@ -114,8 +119,24 @@ function optionsOf(args: readonly string[]): string[] {
     if (word.startsWith('--tool=')) {
       return ['--tool'];
     }
+    if (word.startsWith('--output=')) {
+      return ['--output'];
+    }
     return [/^-U\d+$/.test(word) ? '-U<number>' : word.startsWith('--format=') ? '--format' : word];
   });
+}
+
+/** Every option of every list is in the table, first documented at or below the version the setup states. */
+function expectDocumentedAtTheFloor(lists: readonly (readonly string[])[]): void {
+  for (const list of lists) {
+    for (const option of optionsOf(list)) {
+      const first = FIRST_DOCUMENTED.get(option);
+      expect(first, `${option} has no first version read`).toBeDefined();
+      const [major = 0, minor = 0] = first ?? [];
+      const [floorMajor, floorMinor] = STATED;
+      expect(major * 1000 + minor, option).toBeLessThanOrEqual(floorMajor * 1000 + floorMinor);
+    }
+  }
 }
 
 const reader = createGitRepositoryReader();
@@ -194,15 +215,15 @@ describe('the details read, on the git the setup states', () => {
       directoryDiffCheckArgs('repository', '0'.repeat(40), '1'.repeat(40)),
       directoryDiffArgs('repository', 'a tool', '0'.repeat(40), '1'.repeat(40)),
     ];
-    for (const list of lists) {
-      for (const option of optionsOf(list)) {
-        const first = FIRST_DOCUMENTED.get(option);
-        expect(first, `${option} has no first version read`).toBeDefined();
-        const [major = 0, minor = 0] = first ?? [];
-        const [floorMajor, floorMinor] = STATED;
-        expect(major * 1000 + minor, option).toBeLessThanOrEqual(floorMajor * 1000 + floorMinor);
-      }
-    }
+    expectDocumentedAtTheFloor(lists);
+  });
+
+  it('passes only options git documents at or below 2.25, in a tag’s details and in an archive', () => {
+    expectDocumentedAtTheFloor([
+      tagDetailsArgs('repository', 'refs/tags/v1.0'),
+      archiveArgs('repository', 'zip', 'archive.part', 'refs/heads/main'),
+      archiveArgs('repository', 'tar', 'archive.part', 'refs/tags/v1.0'),
+    ]);
   });
 
   it('reads a merge against its first parent, whatever log.diffMerges says', async () => {

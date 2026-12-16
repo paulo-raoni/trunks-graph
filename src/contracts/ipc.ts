@@ -33,6 +33,14 @@ export const CHANNELS = /* @__PURE__ */ Object.freeze({
   fileDiff: 'repository:file-diff',
   /** Open a commit's changes in the diff tool configured for git (E04-M02-S11). */
   directoryDiff: 'repository:directory-diff',
+  /** Read an annotated tag's details from the open repository (E05-M01-S03). */
+  tagDetails: 'repository:tag-details',
+  /** Show the system's save dialog for the archive of one reference (E05-M01-S04). */
+  chooseArchiveFile: 'repository:choose-archive-file',
+  /** Write the archive of the one reference and file the person chose (E05-M01-S04). */
+  writeArchive: 'repository:write-archive',
+  /** Put a text the window chose on the clipboard (E05-M01-S01). Reads no repository. */
+  copyText: 'clipboard:copy-text',
   /** Report the application's own versions. Reads no repository. */
   applicationInfo: 'application:info',
   /** Report the colour scheme in force. Reads no repository. */

@@ -3,11 +3,16 @@ import { contextBridge, ipcRenderer } from 'electron';
 import { BRIDGE_GLOBAL_NAME, CHANNELS, unkeptChoiceOf } from '../contracts/index';
 import type {
   ApplicationInfoResponse,
+  ArchiveFileResponse,
+  ArchiveRequest,
+  ArchiveWriteRequest,
   CancelOpenResponse,
   ChannelName,
   ChooseFolderResponse,
   ChooseThemeRequest,
   ChooseThemeResponse,
+  CopyTextRequest,
+  CopyTextResponse,
   DetailsOptions,
   DetailsOptionsResponse,
   DetailsRequest,
@@ -30,6 +35,8 @@ import type {
   RefreshRequest,
   RefreshResponse,
   StartupRepositoryResponse,
+  TagDetailsRequest,
+  TagDetailsResponse,
   ThemeChoiceResponse,
   UnkeptChoice,
 } from '../contracts/index';
@@ -67,6 +74,14 @@ const bridge: GitGraphicalBridge = {
     request<FileDiffResponse>(CHANNELS.fileDiff, diffRequest),
   directoryDiff: (directoryRequest: DirectoryDiffRequest): Promise<DirectoryDiffResponse> =>
     request<DirectoryDiffResponse>(CHANNELS.directoryDiff, directoryRequest),
+  tagDetails: (tagRequest: TagDetailsRequest): Promise<TagDetailsResponse> =>
+    request<TagDetailsResponse>(CHANNELS.tagDetails, tagRequest),
+  chooseArchiveFile: (archiveRequest: ArchiveRequest): Promise<ArchiveFileResponse> =>
+    request<ArchiveFileResponse>(CHANNELS.chooseArchiveFile, archiveRequest),
+  writeArchive: (writeRequest: ArchiveWriteRequest): Promise<ArchiveFileResponse> =>
+    request<ArchiveFileResponse>(CHANNELS.writeArchive, writeRequest),
+  copyText: (copyRequest: CopyTextRequest): Promise<CopyTextResponse> =>
+    request<CopyTextResponse>(CHANNELS.copyText, copyRequest),
   applicationInfo: (): Promise<ApplicationInfoResponse> =>
     request<ApplicationInfoResponse>(CHANNELS.applicationInfo),
   themeChoice: (): Promise<ThemeChoiceResponse> =>

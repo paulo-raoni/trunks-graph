@@ -1,19 +1,7 @@
 import { endedBy } from '../adapters/git-process';
 import { createGitRepositoryReader } from '../adapters/git-repository-reader';
-import { commitWalk, FailureKind } from '../contracts/index';
-import type {
-  BranchSelection,
-  CancelledOpen,
-  CommitDetails,
-  DetailsTarget,
-  DirectoryDiffOpened,
-  DirectoryDiffRequest,
-  FileDiff,
-  FileDiffRequest,
-  GraphPage,
-  Result,
-  UncommittedDetails,
-} from '../contracts/index';
+import { FailureKind } from '../contracts/index';
+import type { BranchSelection, CancelledOpen, GraphPage, Result } from '../contracts/index';
 import { createLayoutState } from '../core/layout/index';
 import type { LayoutState } from '../core/layout/index';
 import {
@@ -25,9 +13,10 @@ import {
 } from '../core/page/index';
 import type { RowBlock } from '../core/page/index';
 import type { RepositoryPage } from '../ports/index';
-import type { FilePlace } from '../ports/repository-reader';
 
 import { readListed } from './listed-page';
+import { answerRead } from './open-reads';
+import type { OpenReads } from './open-reads';
 import type { RepositoryReply, RepositoryRequest } from './repository-protocol';
 
 /**
@@ -445,83 +434,15 @@ async function select(
   return assemble(selected, read.value);
 }
 
-/** A reply of this process, as it is awaited. */
-type Reply<T> = Promise<Result<T>>;
-
-/** A read of the repository a path opened. */
-type Read<T> = (repositoryPath: string) => Reply<T>;
-
-/**
- * Read with `read` from the repository the state holds, on request and never
- * otherwise: nothing an open, a refresh or a load more does reads what it reads.
- * `nothing` is answered when no repository is open, and the reply is dropped,
- * answered with `dropped`, if a different repository was opened while it was
- * read, so the window is never handed what it read of a folder it no longer
- * shows. A branch selection applied meanwhile does not drop it: it changes which
- * commits a page holds, not what a commit or a file is.
- */
-async function readOpen<T>(nothing: string, dropped: string, read: Read<T>): Reply<T> {
-  const repository = open;
-  if (repository === null) {
-    return failed(FailureKind.Cancelled, nothing);
-  }
-  const answer = await read(repository.path);
-  if (open?.ticket !== repository.ticket) {
-    return failed(FailureKind.Cancelled, dropped);
-  }
-  return answer;
-}
-
-/** Read the details of `target` in the open repository (`readOpen`). */
-function details(target: DetailsTarget): Reply<CommitDetails | UncommittedDetails> {
-  return readOpen(
-    'No repository is open, so there are no details to read.',
-    'Another repository was opened while these details were being read, so this reply was dropped.',
-    (repositoryPath) =>
-      reader.readDetails({
-        repositoryPath,
-        target,
-        useMailmap: commitWalk(open?.selection).useMailmap,
-      }),
-  );
-}
-
-/** Where a changed file is in the open repository (E04-M01-S10, `readOpen`). */
-function filePlace(target: DetailsTarget, path: string, follow: boolean): Reply<FilePlace> {
-  return readOpen(
-    'No repository is open, so there is no file to find.',
-    'Another repository was opened while this file was being found, so this reply was dropped.',
-    (repositoryPath) => reader.readFilePlace({ repositoryPath, target, path, follow }),
-  );
-}
-
-/** One file's changes in the open repository (E04-M02-S04, `readOpen`). */
-function fileDiff(request: FileDiffRequest): Reply<FileDiff> {
-  return readOpen(
-    'No repository is open, so there is no file to read.',
-    'Another repository was opened while this file was being read, so this reply was dropped.',
-    (repositoryPath) => reader.readFileDiff({ ...request, repositoryPath }),
-  );
-}
-
-/**
- * A commit's changes opened in the diff tool in the open repository (E04-M02-S11,
- * `readOpen`). The reply is dropped if a different repository was opened meanwhile,
- * although the tool may have started by then: it is not ended, and the window is
- * told only that its reply was dropped.
- */
-function directoryDiff(request: DirectoryDiffRequest): Reply<DirectoryDiffOpened> {
-  return readOpen(
-    'No repository is open, so there are no changes to open in the diff tool.',
-    'Another repository was opened while the diff tool was being started, so this reply was dropped.',
-    (repositoryPath) => reader.openDirectoryDiff({ ...request, repositoryPath }),
-  );
-}
+/** What the reads of `./open-reads.ts` are made from: this reader, and the repository open now. */
+const reads: OpenReads = { reader, current: () => open };
 
 /**
  * The answer to one request, as a value; nothing here throws at the caller. Its
  * value is the one `RepositoryReply` documents for the request's kind
- * (`./repository-protocol.ts`), typed by the function each case calls.
+ * (`./repository-protocol.ts`), typed by the function each case calls. The questions
+ * that only read the open repository are `answerRead`'s, which keeps this at the
+ * complexity limit.
  */
 async function answer(request: RepositoryRequest): Promise<Result<unknown>> {
   switch (request.kind) {
@@ -535,14 +456,8 @@ async function answer(request: RepositoryRequest): Promise<Result<unknown>> {
       return refresh(request.selection);
     case 'describe':
       return reader.describe();
-    case 'details':
-      return details(request.target);
-    case 'file-place':
-      return filePlace(request.target, request.path, request.follow);
-    case 'file-diff':
-      return fileDiff(request);
-    case 'directory-diff':
-      return directoryDiff(request);
+    default:
+      return answerRead(reads, request);
   }
 }
 

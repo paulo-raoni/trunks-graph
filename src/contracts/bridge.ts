@@ -1,3 +1,5 @@
+import type { ArchiveFileResponse, ArchiveRequest, ArchiveWriteRequest } from './archive';
+import type { CopyTextRequest, CopyTextResponse } from './clipboard-text';
 import type { DetailsRequest, DetailsResponse } from './commit-details';
 import type { DetailsOptions } from './details-layout';
 import type { DirectoryDiffRequest, DirectoryDiffResponse } from './directory-diff';
@@ -21,6 +23,7 @@ import type {
   StartupRepositoryResponse,
 } from './ipc';
 import type { ChooseThemeRequest, ChooseThemeResponse, ThemeChoiceResponse } from './ipc';
+import type { TagDetailsRequest, TagDetailsResponse } from './tag-details';
 import type { UnkeptChoice } from './ipc';
 
 /** The property the preload attaches the bridge to on the renderer's global. */
@@ -83,6 +86,26 @@ export interface GitGraphicalBridge {
    * is checked once, in the main process, before anything of it reaches git.
    */
   readonly directoryDiff: (request: DirectoryDiffRequest) => Promise<DirectoryDiffResponse>;
+  /**
+   * Read an annotated tag's details from the open repository (E05-M01-S03). The request is
+   * checked once, in the main process, before anything of it reaches git.
+   */
+  readonly tagDetails: (request: TagDetailsRequest) => Promise<TagDetailsResponse>;
+  /**
+   * Show the system's save dialog for the archive of one reference and answer the file the person
+   * chose (E05-M01-S04). The request is checked once, in the main process.
+   */
+  readonly chooseArchiveFile: (request: ArchiveRequest) => Promise<ArchiveFileResponse>;
+  /**
+   * Write the archive of the reference and file the person chose last, and nothing else: any other
+   * pair is refused in the main process (E05-M01-S04).
+   */
+  readonly writeArchive: (request: ArchiveWriteRequest) => Promise<ArchiveFileResponse>;
+  /**
+   * Put a text on the clipboard, which only the main process may write (E05-M01-S01). The
+   * request is checked once, in the main process, before anything of it reaches the clipboard.
+   */
+  readonly copyText: (request: CopyTextRequest) => Promise<CopyTextResponse>;
   /** Report the application's own versions. */
   readonly applicationInfo: () => Promise<ApplicationInfoResponse>;
   /** Report the colour scheme in force. */

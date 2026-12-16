@@ -4,6 +4,7 @@ import type { BranchLabels, DateFormat, DateType, GraphOptions, Result } from '.
 import type { OptionGroup } from './file-menu';
 import type { GraphTableView } from './graph-table';
 import { mountLookControls } from './look-controls';
+import { mountMenuControls } from './menu-controls';
 import { mountMutingControls } from './muting-controls';
 
 /**
@@ -24,7 +25,8 @@ import { mountMutingControls } from './muting-controls';
  * instead, built with {@link switchOf} from its field and its words, and placed
  * after the extras the panel is given (the Show Remote HEADs checkbox is the first). The three
  * options of how the graph looks (E01-M02-S07) are the exception: they are built by
- * `./look-controls`, which the panel places last. The list reuses the shape of
+ * `./look-controls`, which the panel places after its own, and the muting's by `./muting-controls` and
+ * the menus' (E05-M01-S05) by `./menu-controls`, which it places last. The list reuses the shape of
  * `OptionGroup` and `OptionChoice` of `./file-menu.ts`, which describe an option
  * and its values for the details options menu: a title, and per value its label,
  * whether it is the one in force and what choosing it does.
@@ -231,6 +233,24 @@ function buttonOf(): HTMLButtonElement {
   return button;
 }
 
+/** The controls the panel appends after its own, in order: the look's, the muting's and the menus'. */
+function appendedControls(state: ControlState): readonly {
+  readonly elements: readonly HTMLElement[];
+  readonly show: (options: GraphOptions) => void;
+}[] {
+  return [
+    mountLookControls(
+      () => state.options,
+      (options) => {
+        state.options = options;
+        state.listener(options);
+      },
+    ),
+    mountMutingControls(state),
+    mountMenuControls(state),
+  ];
+}
+
 /**
  * Build the control: the button, and the panel closed under it, its lists disabled until shown.
  * `extras` are controls that belong to the graph but not to its options record, such as the
@@ -255,15 +275,13 @@ export function mountGraphOptions(
   panel.setAttribute('aria-label', BUTTON_LABEL);
   const rows = groupsOf(state).map((option, at) => rowOf(panel, option, at));
   const heads = switchOf(state, 'showRemoteHeads', 'Show Remote HEADs');
-  const look = mountLookControls(
-    () => state.options,
-    (options) => {
-      state.options = options;
-      state.listener(options);
-    },
+  const appended = appendedControls(state);
+  panel.append(
+    ...extras,
+    heads.label,
+    ...trailing,
+    ...appended.flatMap(({ elements }) => elements),
   );
-  const muting = mountMutingControls(state);
-  panel.append(...extras, heads.label, ...trailing, ...look.elements, ...muting.elements);
   root.append(button, panel);
   wire(root, button, panel);
   const show = (options: GraphOptions): void => {
@@ -271,8 +289,7 @@ export function mountGraphOptions(
     showRows(rows);
     heads.input.checked = options[heads.field];
     heads.input.disabled = false;
-    look.show(options);
-    muting.show(options);
+    for (const controls of appended) controls.show(options);
   };
   return {
     root,

@@ -5,6 +5,7 @@ import type {
   FileDiffRequest,
   Result,
 } from '../contracts/index';
+import type { ArchiveFormat } from '../ports/index';
 
 /**
  * What crosses between the main process and the utility process that reads
@@ -108,7 +109,29 @@ export type RepositoryQuestion =
        * again.
        */
       readonly kind: 'directory-diff';
-    } & DirectoryDiffRequest);
+    } & DirectoryDiffRequest)
+  | {
+      /**
+       * An annotated tag's details (E05-M01-S03): the tag's name as its label shows it.
+       * The main process checked the request before it asked; the host builds the full
+       * reference name, and the reader checks it again.
+       */
+      readonly kind: 'tag-details';
+      readonly name: string;
+    }
+  | {
+      /**
+       * An archive of one reference written to a file (E05-M01-S04). The main process checked
+       * the request, and that the person chose the file; the host asks the reader, which
+       * checks every field again because they reach a command line.
+       */
+      readonly kind: 'archive';
+      /** A full reference name, under `refs/heads/`, `refs/remotes/` or `refs/tags/`. */
+      readonly reference: string;
+      readonly format: ArchiveFormat;
+      /** The absolute path of the file to write. */
+      readonly output: string;
+    };
 
 /**
  * A question with the number its answer will carry back.
@@ -125,7 +148,7 @@ export type RepositoryRequest = RepositoryQuestion & { readonly id: number };
  * an open, a load and a refresh, a `CancelledOpen` for `cancel-open`, a
  * `ReaderDescription` for `describe`, a `CommitDetails` or an
  * `UncommittedDetails` for `details`, a `FilePlace` for `file-place`, a `FileDiff` for
- * `file-diff`, a `DirectoryDiffOpened` for `directory-diff` — so it is `unknown` here
+ * `file-diff`, a `DirectoryDiffOpened` for `directory-diff`, a `TagDetails` for `tag-details`, an `ArchiveWritten` for `archive` — so it is `unknown` here
  * and is narrowed at the one place that knows which question it asked. A tagged
  * union would carry the tag over the wire and still be narrowed by a cast on
  * arrival, because nothing type-checks a structured clone.

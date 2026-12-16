@@ -80,6 +80,68 @@ export {
 export type { BranchEntry, BranchMenu } from './branch-menu';
 
 /**
+ * The context menus of the graph (E05-M01-S01): what a right-click names, which entries
+ * its menu lists, what each copy puts on the clipboard, and the check a request to write
+ * the clipboard passes in the main process.
+ */
+export {
+  archiveReferenceOf,
+  copiedTextOf,
+  entryText,
+  menuActionText,
+  menuGroupsOf,
+  menuTargetAt,
+  referenceOf,
+} from './context-menus';
+export type {
+  MenuAction,
+  MenuGroups,
+  MenuItem,
+  MenuPage,
+  MenuTarget,
+  PointedLabel,
+} from './context-menus';
+
+/**
+ * Which entries of the context menus are hidden (E05-M01-S05): the keys a choice is kept by, how a
+ * stored list is read, how one checkbox changes it, and which entries a menu then lists.
+ */
+export {
+  hiddenMenuActionsOf,
+  MENU_ACTION_KEYS,
+  visibleGroupsOf,
+  withMenuAction,
+} from './menu-visibility';
+export type { MenuActionKey, MenuName } from './menu-visibility';
+export { copyTextRequestOf } from './clipboard-text';
+export type { CopiedText, CopyTextRequest, CopyTextResponse } from './clipboard-text';
+
+/**
+ * An annotated tag's details, the request for them and the check that request passes before
+ * anything of it reaches git (E05-M01-S03).
+ */
+export { tagDetailsRequestOf } from './tag-details';
+export type { TagDetails, TagDetailsRequest, TagDetailsResponse, TagTagger } from './tag-details';
+
+/**
+ * Saving an archive of a branch or a tag (E05-M01-S04): the two requests the window makes, the
+ * checks they pass in the main process before anything of them reaches git or the disk, and the
+ * two decisions made from a name alone, the default file name and the format.
+ */
+export {
+  archiveFileNameOf,
+  archiveFormatOf,
+  archiveRequestOf,
+  archiveWriteRequestOf,
+} from './archive';
+export type {
+  ArchiveFile,
+  ArchiveFileResponse,
+  ArchiveRequest,
+  ArchiveWriteRequest,
+} from './archive';
+
+/**
  * Which row a key goes to when the details of a row are open (E04-M01-S11).
  */
 export { NO_MOVE, rowAfterMove } from './row-moves';

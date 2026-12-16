@@ -3,9 +3,12 @@ import type {
   DirectoryDiffOpened,
   FileDiff,
   Result,
+  TagDetails,
   UncommittedDetails,
 } from '../contracts/index';
 import type {
+  ArchiveQuery,
+  ArchiveWritten,
   DetailsQuery,
   DirectoryDiffQuery,
   FileDiffQuery,
@@ -13,16 +16,19 @@ import type {
   ReaderDescription,
   RepositoryPage,
   RepositoryReader,
+  TagDetailsQuery,
 } from '../ports/index';
 import type { FilePlace, FilePlaceQuery } from '../ports/repository-reader';
 
+import { writeGitArchive } from './git-archive';
 import { readGitDetails } from './git-details';
 import { readGitDirectoryDiff } from './git-directory-diff';
 import { readGitFileDiff } from './git-file-diff';
-import { readGitFilePlace } from './git-file-place';
+import { readGitFilePlace, readTopLevel } from './git-file-place';
 import { discoverGit } from './git-executable';
 import type { DiscoveryOptions, GitExecutable } from './git-executable';
 import { readGitPage } from './git-page';
+import { readGitTagDetails } from './git-tag-details';
 
 /**
  * The `RepositoryReader` this application actually runs: the git command-line
@@ -91,5 +97,12 @@ export function createGitRepositoryReader(options: GitReaderOptions = {}): Repos
       withGit((git) => readGitFileDiff(git, query)),
     openDirectoryDiff: (query: DirectoryDiffQuery): Promise<Result<DirectoryDiffOpened>> =>
       withGit((git) => readGitDirectoryDiff(git, query)),
+    readTagDetails: (query: TagDetailsQuery): Promise<Result<TagDetails>> =>
+      withGit((git) => readGitTagDetails(git, query)),
+    writeArchive: (query: ArchiveQuery): Promise<Result<ArchiveWritten>> =>
+      withGit(async (git) => {
+        const top = await readTopLevel(git, query.repositoryPath);
+        return top.ok ? writeGitArchive(git, { ...query, repositoryPath: top.value }) : top;
+      }),
   };
 }

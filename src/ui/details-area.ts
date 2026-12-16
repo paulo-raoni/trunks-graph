@@ -111,7 +111,8 @@ function field(label: string, ...value: (string | Node)[]): HTMLElement {
   return line;
 }
 
-const personText = (person: DetailsPerson): string => `${person.name} <${person.email}>`;
+export const personText = (person: Pick<DetailsPerson, 'name' | 'email'>): string =>
+  `${person.name} <${person.email}>`;
 
 /** Whether two people are recorded at the same moment: the same time and the same offset. */
 function sameMoment(left: DetailsPerson, right: DetailsPerson): boolean {

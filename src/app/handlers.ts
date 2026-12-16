@@ -1,13 +1,15 @@
-import { app, dialog, ipcMain } from 'electron';
+import { app, clipboard, dialog, ipcMain } from 'electron';
 import type { BrowserWindow } from 'electron';
 
 import {
   CHANNELS,
+  copyTextRequestOf,
   directoryDiffRequestOf,
   FailureKind,
   fileDiffRequestOf,
   keptSelection,
   openingSelection,
+  tagDetailsRequestOf,
 } from '../contracts/index';
 import type {
   ApplicationInfoResponse,
@@ -17,6 +19,7 @@ import type {
   ChooseThemeRequest,
   ChooseThemeResponse,
   CommitDetails,
+  CopyTextResponse,
   DetailsOptionsResponse,
   DetailsRequest,
   DetailsResponse,
@@ -36,11 +39,14 @@ import type {
   RefreshRequest,
   Result,
   StartupRepositoryResponse,
+  TagDetails,
+  TagDetailsResponse,
   ThemeChoiceResponse,
   UncommittedDetails,
 } from '../contracts/index';
 import type { ReaderDescription } from '../ports/index';
 
+import { registerArchiveHandlers } from './archive-handler';
 import type { DetailsStore } from './details-store';
 import { fileAction } from './file-action-handler';
 import type { GraphOptionsStore } from './graph-options-store';
@@ -52,21 +58,29 @@ import type { ThemeStore } from './theme';
  * Every channel of `src/contracts/ipc.ts`, answered.
  *
  * This is the whole of what the main process does with a repository: it
- * forwards. Seven of the sixteen channels it answers are a message to the utility
- * process and its answer handed back unchanged, a commit's details among them, a
+ * forwards. Nine of the twenty-two channels it answers (counted by `ipcMain.handle`, twenty
+ * in this file and two in `./archive-handler.ts`, and by `context.client.ask` in this file,
+ * E05-M01-S04) are a message to the utility
+ * process and its answer handed back, a commit's details among them, a
  * file's diff once its request is checked (`fileDiffRequestOf`, E04-M02-S04), and
  * the opening of a commit's changes in the diff tool configured for git once its
- * request is checked (`directoryDiffRequestOf`, E04-M02-S11); the
+ * request is checked (`directoryDiffRequestOf`, E04-M02-S11), and the reading of an annotated tag's details
+ * once its request is checked (`tagDetailsRequestOf`, E05-M01-S03); the
  * cancel of an open is such a message too, sent only once the open it cancels was
  * asked there (`registerOpenHandlers`, E07-M01-S06); another, the
  * file action, is such a message and then a write to the clipboard or a call to
  * the file manager, which only this process may make (`fileAction` below); one is a
- * folder dialog, which only a process that owns a window can show; one is a
+ * write to the clipboard of a text the window chose, once the request is checked
+ * (`copyTextRequestOf`, `copyText` below, E05-M01-S01); one is a
+ * folder dialog, which only a process that owns a window can show; two are the archive's,
+ * a save dialog and then the write of the one archive the person chose there, asked of the
+ * utility process (`registerArchiveHandlers`, E05-M01-S04); one is a
  * string read off the command line at startup; two read and set the colour
  * scheme, which is the application's and not a repository's (`./theme.ts`); and
  * three read and keep the Commit Details View's options, the application's, and
  * each repository's layout, which the open's reply carries (`./details-store.ts`,
- * E04-M01-S12). A
+ * E04-M01-S12; two more read and keep the options of the graph, which
+ * `registerGraphOptionsHandlers` registers, E01-M02-S01). A
  * request for details is forwarded unchecked, because the reader checks it
  * (`detailsTargetOf` of `src/contracts/commit-details.ts`). No git process is
  * started here, nothing is parsed here, and nothing here waits on anything but
@@ -169,6 +183,23 @@ async function applicationInfo(context: HandlerContext): Promise<ApplicationInfo
   };
 }
 
+/** What a request to write the clipboard is told when it is not one. */
+const NOT_A_TEXT = 'The request holds no text to put on the clipboard.';
+
+/**
+ * Put the text the window asked for on the clipboard (E05-M01-S01), checked first, because it
+ * came from the page: a request that is not one is refused here and writes nothing. Which text
+ * it is, is the window's (`copiedTextOf` of `src/contracts/context-menus.ts`).
+ */
+async function copyText(value: unknown): Promise<CopyTextResponse> {
+  const request = copyTextRequestOf(value);
+  if (request === null) {
+    return { ok: false, kind: FailureKind.BadRequest, message: NOT_A_TEXT };
+  }
+  await clipboard.writeText(request.text);
+  return { ok: true, value: { text: request.text } };
+}
+
 /** What a request to open a commit's changes in the diff tool is told when it is not one. */
 const NOT_A_DIRECTORY_DIFF = 'The external diff tool opens the changes of a commit only.';
 
@@ -186,6 +217,22 @@ async function directoryDiff(
     return { ok: false, kind: FailureKind.BadRequest, message: NOT_A_DIRECTORY_DIFF };
   }
   return context.client.ask<DirectoryDiffOpened>({ ...request, kind: 'directory-diff' });
+}
+
+/** What a request for a tag's details is told when it is not one. */
+const NOT_A_TAG_REQUEST = 'The request names no tag whose details can be read.';
+
+/**
+ * Forward a request for an annotated tag's details, checked first, because it came from the
+ * page: a request that is not one is refused here and asks the utility process nothing, and
+ * the one forwarded holds `name` alone.
+ */
+async function tagDetails(context: HandlerContext, value: unknown): Promise<TagDetailsResponse> {
+  const request = tagDetailsRequestOf(value);
+  if (request === null) {
+    return { ok: false, kind: FailureKind.BadRequest, message: NOT_A_TAG_REQUEST };
+  }
+  return context.client.ask<TagDetails>({ ...request, kind: 'tag-details' });
 }
 
 /** What the window is told when the open it asked for was cancelled before it answered. */
@@ -321,6 +368,12 @@ function registerRepositoryHandlers(context: HandlerContext): void {
   );
 
   ipcMain.handle(
+    CHANNELS.tagDetails,
+    (_event: unknown, request: unknown): Promise<TagDetailsResponse> =>
+      tagDetails(context, request),
+  );
+
+  ipcMain.handle(
     CHANNELS.fileDiff,
     (_event: unknown, request: unknown): Promise<FileDiffResponse> => fileDiff(context, request),
   );
@@ -364,9 +417,15 @@ export function registerHandlers(context: HandlerContext): void {
 
   registerRepositoryHandlers(context);
   registerGraphOptionsHandlers(context);
+  registerArchiveHandlers(context);
 
   ipcMain.handle(CHANNELS.applicationInfo, (): Promise<ApplicationInfoResponse> =>
     applicationInfo(context),
+  );
+
+  ipcMain.handle(
+    CHANNELS.copyText,
+    (_event: unknown, request: unknown): Promise<CopyTextResponse> => copyText(request),
   );
 
   ipcMain.handle(CHANNELS.themeChoice, (): ThemeChoiceResponse => {

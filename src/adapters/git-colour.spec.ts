@@ -12,6 +12,7 @@ import type { RepositoryPage } from '../ports/index';
 import { fixtureAt, gitLines, refNameAt } from './fixtures.spec-support';
 import * as commands from './git-commands';
 import {
+  archiveArgs,
   commitDetailsArgs,
   commitLogArgs,
   diffPlaceArgs,
@@ -29,6 +30,7 @@ import {
   repositoryProbeArgs,
   stashArgs,
   statusArgs,
+  tagDetailsArgs,
   topLevelArguments,
   uncommittedDiffArgs,
 } from './git-commands';
@@ -323,6 +325,9 @@ function exportedLists(where: string): readonly (readonly [string, readonly stri
     ['diffToolArgs', diffToolArgs(where), 'config'],
     ['directoryDiffCheckArgs', directoryDiffCheckArgs(where, hash, '1'.repeat(40)), 'diff'],
     ['directoryDiffArgs', directoryDiffArgs(where, 'a tool', hash, '1'.repeat(40)), 'difftool'],
+    // A tag's details and an archive (E05-M01-S02).
+    ['tagDetailsArgs', tagDetailsArgs(where, 'refs/tags/v1.0'), 'for-each-ref'],
+    ['archiveArgs', archiveArgs(where, 'tar', `${where}.part`, 'refs/heads/main'), 'archive'],
   ];
 }
 

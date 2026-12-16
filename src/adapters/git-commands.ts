@@ -7,6 +7,7 @@ import {
   mailmapped,
   REFERENCE_FORMAT,
   STASH_FORMAT,
+  TAG_DETAILS_FORMAT,
 } from '../core/parse/index';
 
 /**
@@ -379,6 +380,44 @@ export function referenceArgs(
     'refs/heads',
     ...(showRemoteBranches ? ['refs/remotes'] : []),
     ...(showTags ? ['refs/tags'] : []),
+  ];
+}
+
+/**
+ * Read one tag (E05-M01-S02): `git for-each-ref` asked for the fields
+ * {@link TAG_DETAILS_FORMAT} names, for `name`, a full name under `refs/tags/` that
+ * {@link isRefName} accepted, so it is never read as an option. `for-each-ref`
+ * matches a pattern up to a slash, so the output may list the tags below the
+ * name too, and the parser takes the record of the name itself
+ * (`src/core/parse/tag-details.ts`).
+ */
+export function tagDetailsArgs(repositoryPath: string, name: string): string[] {
+  return [...baseArgs(repositoryPath), 'for-each-ref', `--format=${TAG_DETAILS_FORMAT}`, name];
+}
+
+/**
+ * Write an archive of the tree of `reference` (E05-M01-S02): `git archive` in
+ * `format`, written to the file `output`, each option one argument, and the
+ * reference last. The reference is a full name under `refs/heads/`,
+ * `refs/remotes/` or `refs/tags/` that {@link isRefName} accepted, so it is not read
+ * as an option, and it is the only tree-ish given, so git reads nothing after it
+ * as a path. No `--prefix` is given, so the archive holds the tree's own paths.
+ * `output` is not the file the person chose but one beside it
+ * (`src/adapters/git-archive.ts`), because git creates the output before it
+ * resolves the reference.
+ */
+export function archiveArgs(
+  repositoryPath: string,
+  format: string,
+  output: string,
+  reference: string,
+): string[] {
+  return [
+    ...baseArgs(repositoryPath),
+    'archive',
+    `--format=${format}`,
+    `--output=${output}`,
+    reference,
   ];
 }
 

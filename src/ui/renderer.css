@@ -98,6 +98,7 @@ body {
 }
 
 .bar__button,
+.dialog__close,
 .graph__more {
   padding: 4px 12px;
   border: 1px solid var(--line);
@@ -235,6 +236,21 @@ body {
 
 .graph-options__panel > .bar__label {
   grid-column: 1 / -1;
+  white-space: nowrap;
+}
+
+/* The menus' groups (E05-M01-S05): each spans the row, and each label in it is on its own line. */
+.graph-options__panel > .graph-options__menu {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: 2px 6px 4px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+
+.graph-options__menu > .bar__label {
+  display: block;
   white-space: nowrap;
 }
 
@@ -1271,4 +1287,107 @@ body {
 .files__menu-mark {
   width: 8px;
   flex: none;
+}
+
+/* The context menu of the graph's right-click (E05-M01-S01): the files menu's look, from the same tokens. */
+.context-menu {
+  position: fixed;
+  z-index: 10;
+  min-width: 160px;
+  padding: 4px 0;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  box-shadow: 0 2px 8px light-dark(#0003, #0009);
+  font-size: 12px;
+}
+
+.context-menu__item {
+  display: block;
+  width: 100%;
+  padding: 3px 12px;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.context-menu__item:hover,
+.context-menu__item:focus {
+  background: var(--open-row);
+}
+
+.context-menu__item:focus {
+  outline: 1px solid var(--text-secondary);
+  outline-offset: -1px;
+}
+
+.context-menu__divider {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--line);
+}
+
+/* The window's one dialog (E05-M01-S03): the application's tokens, centred, inside the window, its text scrolling inside it. */
+.dialog {
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 32px);
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text-primary);
+  box-shadow: 0 4px 16px light-dark(#0004, #000a);
+  font-size: 12px;
+}
+
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+  min-width: min(360px, calc(100% - 32px));
+}
+
+.dialog::backdrop {
+  background: light-dark(#0002, #0006);
+}
+
+.dialog__title {
+  flex: none;
+  margin: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.dialog__body {
+  min-height: 0;
+  padding: 10px 16px;
+  overflow: auto;
+  user-select: text;
+}
+
+.dialog__line {
+  overflow-wrap: anywhere;
+}
+
+.dialog__label {
+  font-weight: 700;
+}
+
+.dialog__text {
+  margin-top: 1em;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* The button takes the window's buttons' look; `.dialog` sets 12px, the window's buttons are the root's size. */
+.dialog__close {
+  font-size: 1rem;
+}
+
+.dialog__buttons {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--line);
 }

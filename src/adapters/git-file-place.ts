@@ -33,7 +33,10 @@ const NOT_A_TARGET =
   'The file asked for is in neither a commit by its full object name nor the uncommitted changes.';
 
 /** The top level, from `git rev-parse --show-toplevel`. */
-async function readTopLevel(executable: string, repositoryPath: string): Promise<Result<string>> {
+export async function readTopLevel(
+  executable: string,
+  repositoryPath: string,
+): Promise<Result<string>> {
   const chunks: Uint8Array[] = [];
   const outcome = await runGit({
     executable,

@@ -6,6 +6,9 @@
  * inside it, so a module can be split without a change at every call site.
  */
 export type {
+  ArchiveFormat,
+  ArchiveQuery,
+  ArchiveWritten,
   DetailsQuery,
   DirectoryDiffQuery,
   FileDiffQuery,
@@ -13,4 +16,5 @@ export type {
   ReaderDescription,
   RepositoryPage,
   RepositoryReader,
+  TagDetailsQuery,
 } from './repository-reader';

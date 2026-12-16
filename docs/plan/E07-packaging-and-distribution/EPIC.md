@@ -26,7 +26,7 @@ application itself, since the name the installer shows is the name the applicati
 
 | ID | title | state |
 | --- | --- | --- |
-| E07-M01 | Windows build | in flight |
+| E07-M01 | Windows build | delivered, v0.4.0 |
 | E07-M02 | Other platforms | planned |
 
 Outcomes are in `docs/PLAN.md` §2. The epic was in the plan approved on 2026-09-11. On 2026-11-16 the owner moved

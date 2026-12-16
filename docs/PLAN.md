@@ -232,10 +232,11 @@ the uncommitted changes row, or from the control bar.
 **Framework**
 - Context menus close on the next interaction, use dividers and trailing ellipses for actions that open a
   dialog, and hide actions per a visibility setting (`contextMenuActionsVisibility`). → M01
-- Dialogs use custom controls in the app's theme; Enter submits the primary action, including through CJK
-  input methods; Escape closes; dropdowns scroll; reference inputs can substitute spaces with hyphens or
-  underscores (`dialog.general.referenceInputSpaceSubstitution`); each dialog's defaults are settings
-  (`dialog.*`); dialogs that act on the current branch name it. → M01
+- Dialogs use custom controls in the app's theme and Escape closes them. → M01
+- Enter submits a dialog's primary action, including through CJK input methods; dropdowns scroll; reference
+  inputs can substitute spaces with hyphens or underscores (`dialog.general.referenceInputSpaceSubstitution`);
+  each dialog's defaults are settings (`dialog.*`); dialogs that act on the current branch name it. → M02
+  (moved from M01 by the orchestrator on 2026-12-14: no dialog of M01 has a form or acts on a branch)
 - Errors from git show in a dialog; the running action's name is shown; scroll position is kept. → M01
 - Read-only actions: copy commit hash and subject, copy branch, tag and stash names and stash hashes; view
   annotated tag details (name, email, date, message, object and commit hashes); create a tar or zip archive
