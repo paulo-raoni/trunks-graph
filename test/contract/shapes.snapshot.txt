@@ -370,6 +370,7 @@ interface GraphOptions {
     readonly dateWidth: number
     readonly graphStyle: "rounded" | "angular"
     readonly graphWidth: number | null
+    readonly hiddenMenuActions: readonly MenuActionKey[]
     readonly labelAlignment: "normal" | "branches-left-tags-right" | "branches-graph-tags-right"
     readonly laneColours: readonly string[]
     readonly muteMergeCommits: boolean
@@ -429,6 +430,8 @@ value MAX_DIVIDER: 0.8
 
 value MAX_KEPT_HEIGHT: 4096
 
+value MENU_ACTION_KEYS: readonly MenuActionKey[]
+
 value MIN_COLUMN_WIDTH: 40
 
 value MIN_DESCRIPTION_WIDTH: 160
@@ -441,6 +444,8 @@ value MIN_GRAPH_COLUMN_WIDTH: 64
 
 type MenuAction = "copy-commit-hash" | "copy-commit-subject" | "select-branch" | "copy-branch-name" | "create-archive" | "view-tag-details" | "copy-tag-name" | "copy-stash-name" | "copy-stash-hash"
 
+type MenuActionKey = "commit:copy-commit-hash" | "commit:copy-commit-subject" | "branch:select-branch" | "branch:create-archive" | "branch:copy-branch-name" | "remote-branch:select-branch" | "remote-branch:create-archive" | "remote-branch:copy-branch-name" | "tag:view-tag-details" | "tag:create-archive" | "tag:copy-tag-name" | "stash:copy-stash-name" | "stash:copy-stash-hash"
+
 type MenuGroups = readonly (readonly import("./context-menus").MenuItem[])[]
 
 interface MenuItem {
@@ -448,6 +453,8 @@ interface MenuItem {
     readonly label: string
     readonly opensDialog: boolean
 }
+
+type MenuName = "commit" | "branch" | "remote-branch" | "tag" | "stash"
 
 type MenuPage = { readonly commits: import("./commits").CommitColumns; readonly refs: import("./refs").Refs; readonly workingTree: import("./working-tree").WorkingTree; }
 
@@ -694,6 +701,8 @@ value heightRoom: (place: DetailsPlace, available: number, row: number) => numbe
 
 value hexHashOf: (columns: CommitColumns, row: number) => string
 
+value hiddenMenuActionsOf: (value: unknown) => readonly MenuActionKey[] | null
+
 value isChecked: (menu: BranchMenu, name: string) => boolean
 
 value isMutedRow: (page: GraphPage, row: number, muteMergeCommits: boolean, ancestors: Uint8Array | null) => boolean
@@ -719,6 +728,8 @@ value letterOf: (status: FileStatus) => string
 value liesInside: (top: string, candidate: string) => boolean
 
 value matchingEntries: (entries: readonly BranchEntry[], text: string) => BranchEntry[]
+
+value menuActionText: (action: MenuAction) => string
 
 value menuGroupsOf: (target: MenuTarget, isChecked: (reference: string) => boolean) => MenuGroups
 
@@ -784,6 +795,10 @@ value unkeptChoiceOf: (value: unknown) => UnkeptChoice | null
 
 value vertexTooltipOf: (page: GraphPage, commit: number, options: Pick<GraphOptions, "branchLabels" | "showRemoteHeads"> & Pick<CommitWalk, "onlyFollowFirstParent">) => VertexTooltip
 
+value visibleGroupsOf: <Item extends { readonly action: string; }>(target: { readonly kind: string; }, groups: readonly (readonly Item[])[], hidden: readonly MenuActionKey[]) => readonly (readonly Item[])[]
+
 value walkFields: (walk: CommitWalk) => Partial<BranchSelection>
 
 value walksTags: (selection: BranchSelection) => boolean
+
+value withMenuAction: (hidden: readonly MenuActionKey[], key: MenuActionKey, shown: boolean) => readonly MenuActionKey[]
