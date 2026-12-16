@@ -13,7 +13,7 @@ const LOOK = {
   graphStyle: 'rounded',
   labelAlignment: 'normal',
   ...{ dateColumn: true, authorColumn: true, commitColumn: true, dateWidth: 132, authorWidth: 148 },
-  ...{ commitWidth: 84, graphWidth: null },
+  ...{ commitWidth: 84, graphWidth: null, hiddenMenuActions: [] },
   laneColours: [
     '#3d7fd6',
     '#d9534f',

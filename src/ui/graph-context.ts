@@ -5,8 +5,9 @@ import {
   menuGroupsOf,
   menuTargetAt,
   referenceOf,
+  visibleGroupsOf,
 } from '../contracts/index';
-import type { MenuAction, MenuTarget, PointedLabel } from '../contracts/index';
+import type { GraphOptions, MenuAction, MenuTarget, PointedLabel } from '../contracts/index';
 
 import type { ContextMenu } from './context-menu';
 import { toggleDetails } from './details-panel';
@@ -72,9 +73,10 @@ export interface ContextParts extends Pick<PanelParts, 'spacer'> {
   readonly contextMenu: ContextMenu;
 }
 
-/** What the pointer reads: the rows' pool and the page, and the hooks. */
+/** What the pointer reads: the rows' pool and the page, the options in force (which entries are hidden), and the hooks. */
 export interface ContextState extends Pick<PoolState, 'pool' | 'slotRows'> {
   readonly page: PanelState['page'];
+  readonly options: Pick<GraphOptions, 'hiddenMenuActions'>;
   readonly context: ContextHooks;
 }
 
@@ -175,7 +177,12 @@ function menuOpened(parts: ContextParts, state: ContextState, event: MouseEvent)
   if (named === null) {
     return;
   }
-  const groups = menuGroupsOf(named, state.context.checked).map((group) =>
+  const shown = visibleGroupsOf(
+    named,
+    menuGroupsOf(named, state.context.checked),
+    state.options.hiddenMenuActions,
+  );
+  const groups = shown.map((group) =>
     group.map(({ label, action }) => ({
       label,
       run: (): void => {

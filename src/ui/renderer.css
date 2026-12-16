@@ -238,6 +238,21 @@ body {
   white-space: nowrap;
 }
 
+/* The menus' groups (E05-M01-S05): each spans the row, and each label in it is on its own line. */
+.graph-options__panel > .graph-options__menu {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: 2px 6px 4px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+
+.graph-options__menu > .bar__label {
+  display: block;
+  white-space: nowrap;
+}
+
 .graph-options__label {
   align-self: center;
   color: var(--text-secondary);

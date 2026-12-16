@@ -88,6 +88,7 @@ export {
   archiveReferenceOf,
   copiedTextOf,
   entryText,
+  menuActionText,
   menuGroupsOf,
   menuTargetAt,
   referenceOf,
@@ -100,6 +101,18 @@ export type {
   MenuTarget,
   PointedLabel,
 } from './context-menus';
+
+/**
+ * Which entries of the context menus are hidden (E05-M01-S05): the keys a choice is kept by, how a
+ * stored list is read, how one checkbox changes it, and which entries a menu then lists.
+ */
+export {
+  hiddenMenuActionsOf,
+  MENU_ACTION_KEYS,
+  visibleGroupsOf,
+  withMenuAction,
+} from './menu-visibility';
+export type { MenuActionKey, MenuName } from './menu-visibility';
 export { copyTextRequestOf } from './clipboard-text';
 export type { CopiedText, CopyTextRequest, CopyTextResponse } from './clipboard-text';
 

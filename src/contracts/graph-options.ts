@@ -1,3 +1,6 @@
+import { hiddenMenuActionsOf } from './menu-visibility';
+import type { MenuActionKey } from './menu-visibility';
+
 /**
  * The options of the graph, kept across restarts (E01-M02-S01): which fields
  * there are, what a person who never chose has, and which stored value is a set
@@ -27,7 +30,8 @@
  *    and `checkedMuting` the three of the uncommitted row and the muted rows
  *    (E01-M02-S06), which `checkedDrawing` joins to the look's; `checkedColumns`
  *    joins `checkedShown` (which of Date, Author and Commit are shown) to
- *    `checkedWidths` (how wide each column is wanted, E01-M02-S09); a function
+ *    `checkedWidths` (how wide each column is wanted, E01-M02-S09), and `checkedMenus`
+ *    the list of hidden menu entries (E05-M01-S05), which `checkedLater` calls beside them; a function
  *    holds only as many checks as eslint's complexity limit allows, so an option
  *    that would pass it goes in a further function that `checkedOptions`,
  *    `checkedDrawing` or `checkedColumns` calls.
@@ -41,7 +45,6 @@
  * controls module the panel appends (`src/ui/look-controls.ts`,
  * `src/ui/muting-controls.ts`).
  */
-
 /** Which of a commit's two dates the Date column shows. */
 export type DateType = 'author' | 'commit';
 
@@ -139,6 +142,8 @@ export interface GraphOptions {
   readonly commitWidth: number;
   /** How wide the Graph column is wanted, or `null` for the width its lanes and labels need. */
   readonly graphWidth: number | null;
+  /** The entries of the context menus that are hidden, each by its menu and action, in `MENU_ACTION_KEYS`' order. */
+  readonly hiddenMenuActions: readonly MenuActionKey[];
 }
 
 /** The narrowest a text column is wanted, in pixels. */
@@ -172,6 +177,7 @@ export const DEFAULT_GRAPH_OPTIONS: GraphOptions = /* @__PURE__ */ Object.freeze
   authorWidth: 148,
   commitWidth: 84,
   graphWidth: null,
+  hiddenMenuActions: [],
 });
 
 function isOneOf<T extends string>(values: readonly T[], value: unknown): value is T {
@@ -325,13 +331,25 @@ function checkedColumns(
   return shown === null || widths === null ? null : { ...shown, ...widths };
 }
 
-/** Every field after the first four: the drawing's six and the columns' seven, or `null`. */
+/** The field of which menu entries are hidden, absent at its default, or `null` when present and not a list of strings. */
+function checkedMenus(
+  fields: Partial<Record<string, unknown>>,
+): Pick<GraphOptions, 'hiddenMenuActions'> | null {
+  const { hiddenMenuActions = DEFAULT_GRAPH_OPTIONS.hiddenMenuActions } = fields;
+  const hidden = hiddenMenuActionsOf(hiddenMenuActions);
+  return hidden === null ? null : { hiddenMenuActions: hidden };
+}
+
+/** Every field after the first four: the drawing's six, the columns' seven and the menus' one, or `null`. */
 function checkedLater(
   fields: Partial<Record<string, unknown>>,
 ): Omit<GraphOptions, 'dateType' | 'dateFormat' | 'branchLabels' | 'showRemoteHeads'> | null {
   const drawing = checkedDrawing(fields);
   const columns = checkedColumns(fields);
-  return drawing === null || columns === null ? null : { ...drawing, ...columns };
+  const menus = checkedMenus(fields);
+  return drawing === null || columns === null || menus === null
+    ? null
+    : { ...drawing, ...columns, ...menus };
 }
 
 /** The options `fields` holds, each absent one at its default, or `null` when one present is not of its kind. */

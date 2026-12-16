@@ -99,6 +99,11 @@ const TEXTS: Readonly<Record<MenuAction, string>> = /* @__PURE__ */ Object.freez
   'copy-stash-hash': 'Copy Stash Hash to Clipboard',
 });
 
+/** The text of `action` as its entry reads, without the ellipsis of an entry that opens a dialog. */
+export function menuActionText(action: MenuAction): string {
+  return TEXTS[action];
+}
+
 /** What the entry of a branch the Branches dropdown has checked says. */
 const UNSELECT_TEXT = 'Unselect in Branches Dropdown';
 
