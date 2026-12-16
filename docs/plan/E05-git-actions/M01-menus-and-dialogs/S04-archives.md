@@ -102,20 +102,38 @@ the message on every git from 2.25 is the task's claim, and this lane ran git 2.
 
 ## Evidence
 
-Measured on the development machine, Windows, git 2.56.0.windows.4, Electron 44.3.0.
+Measured on the development machine, Windows (Portuguese interface), git 2.56.0.windows.4, Electron 44.3.0.
 
-- **The real save dialog** was opened once from a branch (`topic`) and its accessibility tree read with UI Automation while
-  it was open: its title was *Create Archive*, its name field held `topic.tar`, its address bar read the user's Documents
-  folder (the system chose it, as no folder was given), and its buttons were the system's own Save and Cancel (the machine's
-  language is Portuguese, so its labels are too). **Not measured:** the labels and order of the two file types, what the
-  system does with a name typed without an extension under each type, and with `name.tar` under *ZIP Archive*; the dialogs of
-  a remote branch and a tag. This session could not capture the screen or send keys to the dialog (`CopyFromScreen` said the
-  handle was invalid and `SendKeys` was refused), and driving the owner's screen was not asked for. The format is decided from
-  the extension of the path the system returns, by `archiveFormatOf`, whichever types it offered; a path with no extension is
-  refused in the error dialog.
-- **Which reference** is archived: held by the byte comparison above, and by probe 4 (see the audit), which archives
-  `refs/heads/main` instead and turns the byte cases red with the file present. Opening the archives with a system tool was
-  not done.
-- **Not done:** the running dialog on a large repository, and the look at 720 by 420 and 1280 by 800 in both schemes.
+- **The real save dialog**, opened from a branch (`topic`), a remote branch (`origin/main`) and a tag (`v1-annotated`) in the
+  built application. It was driven through Win32 messages sent from PowerShell to its controls (UI Automation exposed only the
+  panes). In all three its title was *Create Archive*, its two types were *TAR Archive (\*.tar)* then *ZIP Archive (\*.zip)*
+  with TAR selected, and it opened in the user's Documents folder. The default name `topic.tar` was read earlier by UI
+  Automation, and for the other two it follows the unit-tested name rule, which this session did not read from the dialog.
+  Names given to the dialog, read as the format of the file it produced by its magic bytes: `x` under TAR gave `x.tar` (tar);
+  `y.zip` under TAR gave `y.zip` (zip); `a.tar` gave tar; `c.TAR` gave tar and kept its case; `b.zip` and `d.Zip` gave zip. So
+  the format follows the extension the system returns, and a name typed with no extension under the first type came back with
+  `.tar` appended, which the system did, so the refusal for an extension-less path is not met with the default type.
+  **Not measured:** what a name typed without an extension gives under *ZIP Archive*, and whether `name.tar` under that type
+  keeps its extension. Selecting the second type from outside the dialog changed the combo box's own selection (read back as 1), yet every run made that way returned a `.tar` file for a name with no extension, and it cannot be told whether the dialog's filter index followed, so those runs are not evidence about the ZIP type.
+- **Which reference** is archived: in the built application, for `refs/heads/topic`, `refs/remotes/origin/main`,
+  `refs/tags/v1-annotated` and the lightweight `refs/tags/light`, a tar and a zip each were opened (bsdtar for tar,
+  `System.IO.Compression.ZipFile` for zip) and their entries compared with `git ls-tree -r --name-only <reference>`: every
+  file of the tree was present, the extra entries were the folders, none of the four lists equalled HEAD's, and the one name
+  that did not match as a string was the file with accented and non-Latin letters, whose spelling the listing tools printed in
+  the console's code page; the byte comparison with `git archive` in `archives.spec.ts` is what holds that name. A `.zip` of the
+  same references listed by `tar.exe` failed on that file name (`Archive entry has empty or unreadable filename`), so zip was
+  listed with .NET.
+- **The running dialog** on a repository of six random 64 MiB files, one commit, saved as zip: the dialog was on screen 59 ms
+  after the choice and was gone 18.2 s after it, the file being 402 654 004 bytes. While it showed, Escape, Enter, Tab and
+  Space each left it open.
+- **The look**, read as screenshots (deleted) of the running and the error dialog at a viewport of 720 by 420 and 1280 by 800
+  in the light and the dark scheme: the dialog sat centred and fully inside the window in all eight, its text was readable and
+  the running one had no button. In the dark scheme the error dialog's *Close* button took the dialog's own dark button style;
+  in the light scheme it showed as the browser's plain default button. That difference was seen once, in screenshots, and not
+  looked into.
 - **Nothing else changed:** the whole of `context-menus*.spec.ts`, `tag-details*.spec.ts` and `window.spec.ts` pass locally
-  (21 cases), which hold the copies, *Select in Branches Dropdown* and *View Details...*.
+  (21 cases), which hold the copies, *Select in Branches Dropdown* and *View Details...*; none of them was tried by hand.
+- **The cost:** the eight paired budgets jobs of the run at the head were green with no second series needed. Read from the
+  logs: `frames-scroll` mean frame work, Base median 3.778 and head 3.804 ms; `start-load` ten thousand commits, 230.9 and
+  229.6 ms; `open-answering` round trips, 1713 and 1725. `start-open` and `start-empty` printed their cold-start figure as
+  unmeasured on the runner and are carried findings.
