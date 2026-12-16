@@ -41,9 +41,10 @@ const COPY_TAG = 'Copy Tag Name to Clipboard';
 const COPY_STASH = 'Copy Stash Name to Clipboard';
 const COPY_STASH_HASH = 'Copy Stash Hash to Clipboard';
 const COMMIT = [COPY_HASH, COPY_SUBJECT];
-const BRANCH = ['Select in Branches Dropdown', '—', COPY_BRANCH];
-const TAG = [COPY_TAG];
-const ANNOTATED_TAG = ['View Details...', '—', COPY_TAG];
+const ARCHIVE = 'Create Archive...';
+const BRANCH = ['Select in Branches Dropdown', '—', ARCHIVE, '—', COPY_BRANCH];
+const TAG = [ARCHIVE, '—', COPY_TAG];
+const ANNOTATED_TAG = ['View Details...', ARCHIVE, '—', COPY_TAG];
 const STASH = [COPY_STASH, COPY_STASH_HASH];
 
 type Target = (page: Page) => Locator;
@@ -145,7 +146,13 @@ test('Select in Branches Dropdown checks the branch, then reads Unselect and und
     await expect(rowOf(page, 'add a file on the side')).toHaveCount(1);
     await expect(rowOf(page, HEADS_COMMIT)).toHaveCount(0);
     await labelOf(page, 'side').locator('.ref__name').click({ button: 'right' });
-    expect(await linesOf(page)).toEqual(['Unselect in Branches Dropdown', '—', COPY_BRANCH]);
+    expect(await linesOf(page)).toEqual([
+      'Unselect in Branches Dropdown',
+      '—',
+      ARCHIVE,
+      '—',
+      COPY_BRANCH,
+    ]);
     await choose(page, 'Unselect in Branches Dropdown');
     await expect(box).toHaveText('Show All');
     await expect(rowOf(page, HEADS_COMMIT)).toHaveCount(1);

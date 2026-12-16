@@ -76,6 +76,8 @@ test('the menu closes on an entry, a click elsewhere, a right-click elsewhere an
     expect(await linesOf(page)).toEqual([
       'Select in Branches Dropdown',
       '—',
+      'Create Archive...',
+      '—',
       'Copy Branch Name to Clipboard',
     ]);
 
