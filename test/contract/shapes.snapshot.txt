@@ -48,7 +48,7 @@ interface BranchSelection {
 
 value CHAIN_SEPARATOR: " / "
 
-value CHANNELS: { readonly startupRepository: "repository:startup"; readonly openRepository: "repository:open"; readonly cancelOpen: "repository:cancel-open"; readonly chooseFolder: "repository:choose-folder"; readonly loadMoreCommits: "repository:load-more-commits"; readonly refresh: "repository:refresh"; readonly commitDetails: "repository:commit-details"; readonly fileAction: "repository:file-action"; readonly fileDiff: "repository:file-diff"; readonly directoryDiff: "repository:directory-diff"; readonly copyText: "clipboard:copy-text"; readonly applicationInfo: "application:info"; readonly themeChoice: "theme:choice"; readonly chooseTheme: "theme:choose"; readonly detailsOptions: "details:options"; readonly chooseDetailsOptions: "details:choose-options"; readonly keepDetailsLayout: "details:keep-layout"; readonly graphOptions: "graph:options"; readonly chooseGraphOptions: "graph:choose-options"; readonly unkeptChoice: "application:unkept-choice"; }
+value CHANNELS: { readonly startupRepository: "repository:startup"; readonly openRepository: "repository:open"; readonly cancelOpen: "repository:cancel-open"; readonly chooseFolder: "repository:choose-folder"; readonly loadMoreCommits: "repository:load-more-commits"; readonly refresh: "repository:refresh"; readonly commitDetails: "repository:commit-details"; readonly fileAction: "repository:file-action"; readonly fileDiff: "repository:file-diff"; readonly directoryDiff: "repository:directory-diff"; readonly tagDetails: "repository:tag-details"; readonly copyText: "clipboard:copy-text"; readonly applicationInfo: "application:info"; readonly themeChoice: "theme:choice"; readonly chooseTheme: "theme:choose"; readonly detailsOptions: "details:options"; readonly chooseDetailsOptions: "details:choose-options"; readonly keepDetailsLayout: "details:keep-layout"; readonly graphOptions: "graph:options"; readonly chooseGraphOptions: "graph:choose-options"; readonly unkeptChoice: "application:unkept-choice"; }
 
 value COMMIT_ORDERS: readonly CommitOrder[]
 
@@ -66,7 +66,7 @@ interface ChangedFile {
     readonly status: "added" | "modified" | "deleted" | "renamed" | "copied" | "type-changed" | "untracked"
 }
 
-type ChannelName = "repository:startup" | "repository:open" | "repository:cancel-open" | "repository:choose-folder" | "repository:load-more-commits" | "repository:refresh" | "repository:commit-details" | "repository:file-action" | "repository:file-diff" | "repository:directory-diff" | "clipboard:copy-text" | "application:info" | "theme:choice" | "theme:choose" | "details:options" | "details:choose-options" | "details:keep-layout" | "graph:options" | "graph:choose-options" | "application:unkept-choice"
+type ChannelName = "repository:startup" | "repository:open" | "repository:cancel-open" | "repository:choose-folder" | "repository:load-more-commits" | "repository:refresh" | "repository:commit-details" | "repository:file-action" | "repository:file-diff" | "repository:directory-diff" | "repository:tag-details" | "clipboard:copy-text" | "application:info" | "theme:choice" | "theme:choose" | "details:options" | "details:choose-options" | "details:keep-layout" | "graph:options" | "graph:choose-options" | "application:unkept-choice"
 
 type ChooseFolderResponse = import("./result").Failure | import("./result").Success<import("./ipc").ChosenFolder>
 
@@ -336,6 +336,7 @@ interface GitGraphicalBridge {
     readonly openRepository: (request: OpenRepositoryRequest) => Promise<OpenRepositoryResponse>
     readonly refresh: (request: RefreshRequest) => Promise<RefreshResponse>
     readonly startupRepository: () => Promise<StartupRepositoryResponse>
+    readonly tagDetails: (request: TagDetailsRequest) => Promise<TagDetailsResponse>
     readonly themeChoice: () => Promise<ThemeChoiceResponse>
     readonly unkeptChoice: (listener: (unkept: UnkeptChoice) => void) => void
 }
@@ -421,19 +422,19 @@ value MIN_DIVIDER: 0.2
 
 value MIN_GRAPH_COLUMN_WIDTH: 64
 
-type MenuAction = "copy-commit-hash" | "copy-commit-subject" | "select-branch" | "copy-branch-name" | "copy-tag-name" | "copy-stash-name" | "copy-stash-hash"
+type MenuAction = "copy-commit-hash" | "copy-commit-subject" | "select-branch" | "copy-branch-name" | "view-tag-details" | "copy-tag-name" | "copy-stash-name" | "copy-stash-hash"
 
 type MenuGroups = readonly (readonly import("./context-menus").MenuItem[])[]
 
 interface MenuItem {
-    readonly action: "copy-commit-hash" | "copy-commit-subject" | "select-branch" | "copy-branch-name" | "copy-tag-name" | "copy-stash-name" | "copy-stash-hash"
+    readonly action: "copy-commit-hash" | "copy-commit-subject" | "select-branch" | "copy-branch-name" | "view-tag-details" | "copy-tag-name" | "copy-stash-name" | "copy-stash-hash"
     readonly label: string
     readonly opensDialog: boolean
 }
 
 type MenuPage = { readonly commits: import("./commits").CommitColumns; readonly refs: import("./refs").Refs; readonly workingTree: import("./working-tree").WorkingTree; }
 
-type MenuTarget = { readonly kind: "commit"; readonly hash: string; readonly subject: string; } | { readonly kind: "branch"; readonly name: string; } | { readonly kind: "remote-branch"; readonly name: string; } | { readonly kind: "tag"; readonly name: string; } | { readonly kind: "stash"; readonly name: string; readonly hash: string; } | { readonly kind: "uncommitted"; }
+type MenuTarget = { readonly kind: "commit"; readonly hash: string; readonly subject: string; } | { readonly kind: "branch"; readonly name: string; } | { readonly kind: "remote-branch"; readonly name: string; } | { readonly kind: "tag"; readonly name: string; readonly annotated: boolean; } | { readonly kind: "stash"; readonly name: string; readonly hash: string; } | { readonly kind: "uncommitted"; }
 
 value NO_MOVE: -1
 
@@ -525,6 +526,27 @@ value TOOLTIP_LINE: 8
 value TOOLTIP_MARGIN: 8
 
 value TOOLTIP_MAX_WIDTH: 400
+
+interface TagDetails {
+    readonly commitHash: string
+    readonly message: string
+    readonly name: string
+    readonly objectHash: string
+    readonly tagger: TagTagger | null
+}
+
+interface TagDetailsRequest {
+    readonly name: string
+}
+
+type TagDetailsResponse = import("./result").Failure | import("./result").Success<import("./tag-details").TagDetails>
+
+interface TagTagger {
+    readonly date: number
+    readonly email: string
+    readonly name: string
+    readonly offsetMinutes: number
+}
 
 type ThemeChoice = "light" | "dark" | "system"
 value ThemeChoice: { readonly Light: "light"; readonly Dark: "dark"; readonly System: "system"; }
@@ -718,6 +740,8 @@ value shownReferences: (selection: BranchSelection) => ShownReferences
 value subjectOf: (columns: CommitColumns, row: number) => string
 
 value survivingSelection: (selection: BranchSelection, refs: Refs) => BranchSelection
+
+value tagDetailsRequestOf: (value: unknown) => TagDetailsRequest | null
 
 value toggleBranch: (menu: BranchMenu, name: string) => BranchMenu
 

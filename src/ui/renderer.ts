@@ -28,6 +28,7 @@ import { connectKept, showStoredOptions } from './details-controls';
 import { mountGraphTable } from './graph-table';
 import { showStoredGraphOptions } from './graph-options';
 import type { GraphTableView } from './graph-table';
+import { mountMenuDialogs } from './menu-dialogs';
 import { afterFirstFrame, connectOpenings, startupPath } from './opening';
 import { report, run, keeping } from './reporting';
 import { mountShell, OPEN_LABEL, REFRESH_LABEL } from './shell';
@@ -367,6 +368,7 @@ function connectDetails(shell: Shell, view: GraphTableView, session: Session): v
  * branch's entry in the Branches list.
  */
 function connectContext(shell: Shell, view: GraphTableView, session: Session): void {
+  mountMenuDialogs(shell, view);
   view.onCopyText((text) => {
     keeping(shell, window.gitGraphical.copyText({ text }));
   });

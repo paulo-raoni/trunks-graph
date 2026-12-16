@@ -9,6 +9,7 @@ import {
   fileDiffRequestOf,
   keptSelection,
   openingSelection,
+  tagDetailsRequestOf,
 } from '../contracts/index';
 import type {
   ApplicationInfoResponse,
@@ -38,6 +39,8 @@ import type {
   RefreshRequest,
   Result,
   StartupRepositoryResponse,
+  TagDetails,
+  TagDetailsResponse,
   ThemeChoiceResponse,
   UncommittedDetails,
 } from '../contracts/index';
@@ -54,11 +57,13 @@ import type { ThemeStore } from './theme';
  * Every channel of `src/contracts/ipc.ts`, answered.
  *
  * This is the whole of what the main process does with a repository: it
- * forwards. Seven of the nineteen channels it answers are a message to the utility
- * process and its answer handed back unchanged, a commit's details among them, a
+ * forwards. Nine of the twenty channels it answers (counted in this file by `ipcMain.handle`
+ * and by `context.client.ask`, E05-M01-S03) are a message to the utility
+ * process and its answer handed back, a commit's details among them, a
  * file's diff once its request is checked (`fileDiffRequestOf`, E04-M02-S04), and
  * the opening of a commit's changes in the diff tool configured for git once its
- * request is checked (`directoryDiffRequestOf`, E04-M02-S11); the
+ * request is checked (`directoryDiffRequestOf`, E04-M02-S11), and the reading of an annotated tag's details
+ * once its request is checked (`tagDetailsRequestOf`, E05-M01-S03); the
  * cancel of an open is such a message too, sent only once the open it cancels was
  * asked there (`registerOpenHandlers`, E07-M01-S06); another, the
  * file action, is such a message and then a write to the clipboard or a call to
@@ -210,6 +215,22 @@ async function directoryDiff(
   return context.client.ask<DirectoryDiffOpened>({ ...request, kind: 'directory-diff' });
 }
 
+/** What a request for a tag's details is told when it is not one. */
+const NOT_A_TAG_REQUEST = 'The request names no tag whose details can be read.';
+
+/**
+ * Forward a request for an annotated tag's details, checked first, because it came from the
+ * page: a request that is not one is refused here and asks the utility process nothing, and
+ * the one forwarded holds `name` alone.
+ */
+async function tagDetails(context: HandlerContext, value: unknown): Promise<TagDetailsResponse> {
+  const request = tagDetailsRequestOf(value);
+  if (request === null) {
+    return { ok: false, kind: FailureKind.BadRequest, message: NOT_A_TAG_REQUEST };
+  }
+  return context.client.ask<TagDetails>({ ...request, kind: 'tag-details' });
+}
+
 /** What the window is told when the open it asked for was cancelled before it answered. */
 const OPEN_CANCELLED: OpenRepositoryResponse = {
   ok: false,
@@ -340,6 +361,12 @@ function registerRepositoryHandlers(context: HandlerContext): void {
     CHANNELS.directoryDiff,
     (_event: unknown, request: unknown): Promise<DirectoryDiffResponse> =>
       directoryDiff(context, request),
+  );
+
+  ipcMain.handle(
+    CHANNELS.tagDetails,
+    (_event: unknown, request: unknown): Promise<TagDetailsResponse> =>
+      tagDetails(context, request),
   );
 
   ipcMain.handle(

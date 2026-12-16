@@ -57,7 +57,8 @@
       "src/contracts/graph-options.ts",
       "src/contracts/ipc.ts",
       "src/contracts/kept-selection.ts",
-      "src/contracts/result.ts"
+      "src/contracts/result.ts",
+      "src/contracts/tag-details.ts"
     ],
     "preload.cjs": [
       "src/contracts/bridge.ts",
@@ -75,6 +76,7 @@
       "src/adapters/git-page.ts",
       "src/adapters/git-process.ts",
       "src/adapters/git-repository-reader.ts",
+      "src/adapters/git-tag-details.ts",
       "src/adapters/text-encoding.ts",
       "src/adapters/untracked-file.ts",
       "src/app/listed-page.ts",
@@ -111,6 +113,7 @@
       "src/core/parse/reference-list.ts",
       "src/core/parse/reference-records.ts",
       "src/core/parse/stash-list.ts",
+      "src/core/parse/tag-details.ts",
       "src/core/parse/uncommitted-files.ts",
       "src/core/parse/working-tree-status.ts",
       "src/core/store/commit-store.ts",
@@ -153,6 +156,7 @@
       "src/ui/details-area.ts",
       "src/ui/details-controls.ts",
       "src/ui/details-panel.ts",
+      "src/ui/dialog.ts",
       "src/ui/diff-body.ts",
       "src/ui/diff-open.ts",
       "src/ui/file-context.ts",
@@ -168,6 +172,7 @@
       "src/ui/inbox-icon.ts",
       "src/ui/keys.ts",
       "src/ui/look-controls.ts",
+      "src/ui/menu-dialogs.ts",
       "src/ui/muting-controls.ts",
       "src/ui/opening.ts",
       "src/ui/palette.ts",

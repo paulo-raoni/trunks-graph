@@ -9,6 +9,7 @@ import type {
   FileDiffRequest,
   Refs,
   Result,
+  TagDetails,
   UncommittedDetails,
   WorkingTree,
 } from '../contracts/index';
@@ -217,4 +218,6 @@ export interface RepositoryReader {
    * (E04-M02-S11). Refused when no tool is configured or the commit changes no file.
    */
   openDirectoryDiff(query: DirectoryDiffQuery): Promise<Result<DirectoryDiffOpened>>;
+  /** An annotated tag's details, read from the repository (E05-M01-S03). */
+  readTagDetails(query: TagDetailsQuery): Promise<Result<TagDetails>>;
 }

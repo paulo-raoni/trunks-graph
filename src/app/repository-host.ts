@@ -12,6 +12,7 @@ import type {
   FileDiffRequest,
   GraphPage,
   Result,
+  TagDetails,
   UncommittedDetails,
 } from '../contracts/index';
 import { createLayoutState } from '../core/layout/index';
@@ -518,10 +519,36 @@ function directoryDiff(request: DirectoryDiffRequest): Reply<DirectoryDiffOpened
   );
 }
 
+/** An annotated tag's details in the open repository (E05-M01-S03, `readOpen`). */
+function tagDetails(name: string): Reply<TagDetails> {
+  return readOpen(
+    'No repository is open, so there is no tag to read.',
+    'Another repository was opened while this tag was being read, so this reply was dropped.',
+    (repositoryPath) => reader.readTagDetails({ repositoryPath, name: `refs/tags/${name}` }),
+  );
+}
+
+/** The answer to a question that reads the open repository without changing the state. */
+async function answerRead(
+  request: Extract<
+    RepositoryRequest,
+    { kind: 'details' | 'file-place' | 'file-diff' | 'directory-diff' | 'tag-details' }
+  >,
+): Promise<Result<unknown>> {
+  if (request.kind === 'details') return details(request.target);
+  if (request.kind === 'file-place') return filePlace(request.target, request.path, request.follow);
+  if (request.kind === 'file-diff') return fileDiff(request);
+  if (request.kind === 'directory-diff') return directoryDiff(request);
+  // What is left, by the types, is the one kind that remains.
+  return tagDetails(request.name);
+}
+
 /**
  * The answer to one request, as a value; nothing here throws at the caller. Its
  * value is the one `RepositoryReply` documents for the request's kind
- * (`./repository-protocol.ts`), typed by the function each case calls.
+ * (`./repository-protocol.ts`), typed by the function each case calls. The questions
+ * that only read the open repository are `answerRead`'s, which keeps this at the
+ * complexity limit.
  */
 async function answer(request: RepositoryRequest): Promise<Result<unknown>> {
   switch (request.kind) {
@@ -535,14 +562,8 @@ async function answer(request: RepositoryRequest): Promise<Result<unknown>> {
       return refresh(request.selection);
     case 'describe':
       return reader.describe();
-    case 'details':
-      return details(request.target);
-    case 'file-place':
-      return filePlace(request.target, request.path, request.follow);
-    case 'file-diff':
-      return fileDiff(request);
-    case 'directory-diff':
-      return directoryDiff(request);
+    default:
+      return answerRead(request);
   }
 }
 
