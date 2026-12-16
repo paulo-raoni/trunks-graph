@@ -29,7 +29,7 @@ signing (M03).
 
 | ID | title | state |
 | --- | --- | --- |
-| E05-M01 | Menus, dialogs and read-only actions | approved, planned |
+| E05-M01 | Menus, dialogs and read-only actions | delivered, `v0.7.0` (2026-12-16) |
 | E05-M02 | Branch actions | planned |
 | E05-M03 | Commit, tag, stash and working-tree actions | planned |
 
