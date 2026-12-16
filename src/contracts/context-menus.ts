@@ -145,10 +145,7 @@ export function menuGroupsOf(
     }
     case 'tag':
       return target.annotated
-        ? [
-            [entryOf('view-tag-details', TEXTS['view-tag-details'], true)],
-            [entryOf('copy-tag-name')],
-          ]
+        ? [[entryOf('view-tag-details', undefined, true)], [entryOf('copy-tag-name')]]
         : [[entryOf('copy-tag-name')]];
     case 'stash':
       return [[entryOf('copy-stash-name'), entryOf('copy-stash-hash')]];
