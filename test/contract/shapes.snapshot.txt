@@ -11,6 +11,21 @@ interface ApplicationInfo {
 
 type ApplicationInfoResponse = import("./result").Failure | import("./result").Success<import("./ipc").ApplicationInfo>
 
+interface ArchiveFile {
+    readonly output: string
+}
+
+type ArchiveFileResponse = import("./result").Failure | import("./result").Success<import("./archive").ArchiveFile>
+
+interface ArchiveRequest {
+    readonly reference: string
+}
+
+interface ArchiveWriteRequest {
+    readonly output: string
+    readonly reference: string
+}
+
 value BRANCH_LABELS: readonly BranchLabels[]
 
 value BRIDGE_GLOBAL_NAME: "gitGraphical"
@@ -48,7 +63,7 @@ interface BranchSelection {
 
 value CHAIN_SEPARATOR: " / "
 
-value CHANNELS: { readonly startupRepository: "repository:startup"; readonly openRepository: "repository:open"; readonly cancelOpen: "repository:cancel-open"; readonly chooseFolder: "repository:choose-folder"; readonly loadMoreCommits: "repository:load-more-commits"; readonly refresh: "repository:refresh"; readonly commitDetails: "repository:commit-details"; readonly fileAction: "repository:file-action"; readonly fileDiff: "repository:file-diff"; readonly directoryDiff: "repository:directory-diff"; readonly tagDetails: "repository:tag-details"; readonly copyText: "clipboard:copy-text"; readonly applicationInfo: "application:info"; readonly themeChoice: "theme:choice"; readonly chooseTheme: "theme:choose"; readonly detailsOptions: "details:options"; readonly chooseDetailsOptions: "details:choose-options"; readonly keepDetailsLayout: "details:keep-layout"; readonly graphOptions: "graph:options"; readonly chooseGraphOptions: "graph:choose-options"; readonly unkeptChoice: "application:unkept-choice"; }
+value CHANNELS: { readonly startupRepository: "repository:startup"; readonly openRepository: "repository:open"; readonly cancelOpen: "repository:cancel-open"; readonly chooseFolder: "repository:choose-folder"; readonly loadMoreCommits: "repository:load-more-commits"; readonly refresh: "repository:refresh"; readonly commitDetails: "repository:commit-details"; readonly fileAction: "repository:file-action"; readonly fileDiff: "repository:file-diff"; readonly directoryDiff: "repository:directory-diff"; readonly tagDetails: "repository:tag-details"; readonly chooseArchiveFile: "repository:choose-archive-file"; readonly writeArchive: "repository:write-archive"; readonly copyText: "clipboard:copy-text"; readonly applicationInfo: "application:info"; readonly themeChoice: "theme:choice"; readonly chooseTheme: "theme:choose"; readonly detailsOptions: "details:options"; readonly chooseDetailsOptions: "details:choose-options"; readonly keepDetailsLayout: "details:keep-layout"; readonly graphOptions: "graph:options"; readonly chooseGraphOptions: "graph:choose-options"; readonly unkeptChoice: "application:unkept-choice"; }
 
 value COMMIT_ORDERS: readonly CommitOrder[]
 
@@ -66,7 +81,7 @@ interface ChangedFile {
     readonly status: "added" | "modified" | "deleted" | "renamed" | "copied" | "type-changed" | "untracked"
 }
 
-type ChannelName = "repository:startup" | "repository:open" | "repository:cancel-open" | "repository:choose-folder" | "repository:load-more-commits" | "repository:refresh" | "repository:commit-details" | "repository:file-action" | "repository:file-diff" | "repository:directory-diff" | "repository:tag-details" | "clipboard:copy-text" | "application:info" | "theme:choice" | "theme:choose" | "details:options" | "details:choose-options" | "details:keep-layout" | "graph:options" | "graph:choose-options" | "application:unkept-choice"
+type ChannelName = "repository:startup" | "repository:open" | "repository:cancel-open" | "repository:choose-folder" | "repository:load-more-commits" | "repository:refresh" | "repository:commit-details" | "repository:file-action" | "repository:file-diff" | "repository:directory-diff" | "repository:tag-details" | "repository:choose-archive-file" | "repository:write-archive" | "clipboard:copy-text" | "application:info" | "theme:choice" | "theme:choose" | "details:options" | "details:choose-options" | "details:keep-layout" | "graph:options" | "graph:choose-options" | "application:unkept-choice"
 
 type ChooseFolderResponse = import("./result").Failure | import("./result").Success<import("./ipc").ChosenFolder>
 
@@ -320,6 +335,7 @@ value GRAPH_STYLES: readonly GraphStyle[]
 interface GitGraphicalBridge {
     readonly applicationInfo: () => Promise<ApplicationInfoResponse>
     readonly cancelOpen: () => Promise<CancelOpenResponse>
+    readonly chooseArchiveFile: (request: ArchiveRequest) => Promise<ArchiveFileResponse>
     readonly chooseDetailsOptions: (request: DetailsOptions) => Promise<DetailsOptionsResponse>
     readonly chooseFolder: () => Promise<ChooseFolderResponse>
     readonly chooseGraphOptions: (request: GraphOptions) => Promise<GraphOptionsResponse>
@@ -339,6 +355,7 @@ interface GitGraphicalBridge {
     readonly tagDetails: (request: TagDetailsRequest) => Promise<TagDetailsResponse>
     readonly themeChoice: () => Promise<ThemeChoiceResponse>
     readonly unkeptChoice: (listener: (unkept: UnkeptChoice) => void) => void
+    readonly writeArchive: (request: ArchiveWriteRequest) => Promise<ArchiveFileResponse>
 }
 
 interface GraphOptions {
@@ -422,12 +439,12 @@ value MIN_DIVIDER: 0.2
 
 value MIN_GRAPH_COLUMN_WIDTH: 64
 
-type MenuAction = "copy-commit-hash" | "copy-commit-subject" | "select-branch" | "copy-branch-name" | "view-tag-details" | "copy-tag-name" | "copy-stash-name" | "copy-stash-hash"
+type MenuAction = "copy-commit-hash" | "copy-commit-subject" | "select-branch" | "copy-branch-name" | "create-archive" | "view-tag-details" | "copy-tag-name" | "copy-stash-name" | "copy-stash-hash"
 
 type MenuGroups = readonly (readonly import("./context-menus").MenuItem[])[]
 
 interface MenuItem {
-    readonly action: "copy-commit-hash" | "copy-commit-subject" | "select-branch" | "copy-branch-name" | "view-tag-details" | "copy-tag-name" | "copy-stash-name" | "copy-stash-hash"
+    readonly action: "copy-commit-hash" | "copy-commit-subject" | "select-branch" | "copy-branch-name" | "create-archive" | "view-tag-details" | "copy-tag-name" | "copy-stash-name" | "copy-stash-hash"
     readonly label: string
     readonly opensDialog: boolean
 }
@@ -608,6 +625,16 @@ value absolutePathIn: (top: string, relative: string, separator: "/" | "\\") => 
 value actionsOf: (status: FileStatus) => readonly FileAction[]
 
 value ancestorsOfHead: (page: GraphPage, muteNotAncestorsOfHead: boolean, onlyFollowFirstParent: boolean) => Uint8Array | null
+
+value archiveFileNameOf: (reference: string) => string
+
+value archiveFormatOf: (path: string) => "tar" | "zip" | null
+
+value archiveReferenceOf: (target: MenuTarget) => string | null
+
+value archiveRequestOf: (value: unknown) => ArchiveRequest | null
+
+value archiveWriteRequestOf: (value: unknown) => ArchiveWriteRequest | null
 
 value authorOf: (columns: CommitColumns, row: number) => Person
 

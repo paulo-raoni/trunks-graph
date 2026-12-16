@@ -55,6 +55,7 @@ export type MenuAction =
   | 'copy-commit-subject'
   | 'select-branch'
   | 'copy-branch-name'
+  | 'create-archive'
   | 'view-tag-details'
   | 'copy-tag-name'
   | 'copy-stash-name'
@@ -91,6 +92,7 @@ const TEXTS: Readonly<Record<MenuAction, string>> = /* @__PURE__ */ Object.freez
   'copy-commit-subject': 'Copy Commit Subject to Clipboard',
   'select-branch': 'Select in Branches Dropdown',
   'copy-branch-name': 'Copy Branch Name to Clipboard',
+  'create-archive': 'Create Archive',
   'view-tag-details': 'View Details',
   'copy-tag-name': 'Copy Tag Name to Clipboard',
   'copy-stash-name': 'Copy Stash Name to Clipboard',
@@ -124,6 +126,22 @@ export function referenceOf(target: MenuTarget): string | null {
     : null;
 }
 
+/** What the full reference name of a tag begins with. */
+const TAG_PREFIX = 'refs/tags/';
+
+/**
+ * The full reference name a branch, a remote branch or a tag is archived by
+ * (E05-M01-S04), or `null` for any other target.
+ */
+export function archiveReferenceOf(target: MenuTarget): string | null {
+  return target.kind === 'tag' ? `${TAG_PREFIX}${target.name}` : referenceOf(target);
+}
+
+/** The entry that saves an archive: its text is `TEXTS`' own, and it opens the save dialog. */
+function archiveEntry(): MenuItem {
+  return entryOf('create-archive', undefined, true);
+}
+
 /**
  * The entries of `target`'s menu, in groups, or none when it has no menu.
  * `isChecked` says whether the Branches dropdown has a branch checked, by its
@@ -141,12 +159,15 @@ export function menuGroupsOf(
       const select = isChecked(branchReference(target))
         ? entryOf('select-branch', UNSELECT_TEXT)
         : entryOf('select-branch');
-      return [[select], [entryOf('copy-branch-name')]];
+      return [[select], [archiveEntry()], [entryOf('copy-branch-name')]];
     }
     case 'tag':
       return target.annotated
-        ? [[entryOf('view-tag-details', undefined, true)], [entryOf('copy-tag-name')]]
-        : [[entryOf('copy-tag-name')]];
+        ? [
+            [entryOf('view-tag-details', undefined, true), archiveEntry()],
+            [entryOf('copy-tag-name')],
+          ]
+        : [[archiveEntry()], [entryOf('copy-tag-name')]];
     case 'stash':
       return [[entryOf('copy-stash-name'), entryOf('copy-stash-hash')]];
     case 'uncommitted':
@@ -162,6 +183,7 @@ const COPIES: Readonly<Record<MenuAction, (target: MenuTarget) => string | null>
     'select-branch': () => null,
     'copy-branch-name': (target) =>
       target.kind === 'branch' || target.kind === 'remote-branch' ? target.name : null,
+    'create-archive': () => null,
     'view-tag-details': () => null,
     'copy-tag-name': (target) => (target.kind === 'tag' ? target.name : null),
     'copy-stash-name': (target) => (target.kind === 'stash' ? target.name : null),
