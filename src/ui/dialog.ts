@@ -23,6 +23,12 @@
  *
  * A click outside the box does nothing: it lands on the dialog's own backdrop, which
  * has no listener. A dialog asked for while one is open replaces its content.
+ *
+ * **A running showing** (E05-M01-S04) names an action while it lasts and has no button:
+ * the content says `running`, the button row is hidden, and Escape and Enter are taken
+ * the same way but close nothing, so the person cannot dismiss what is still working.
+ * The arrows stay withheld. Whoever showed it closes it from code (`close`), and the
+ * next showing without `running` has its button again. Nothing else of the frame differs.
  */
 
 /** One line of a dialog: a bold label, then its value. */
@@ -37,6 +43,8 @@ export interface DialogContent {
   readonly lines: readonly DialogLine[];
   /** A text shown after the lines, its line breaks and spaces kept; none when empty. */
   readonly text: string;
+  /** Show the action as running: no button, and Escape and Enter close nothing. */
+  readonly running?: true;
 }
 
 /** What the window drives the dialog with. */
@@ -44,6 +52,8 @@ export interface Dialog {
   readonly root: HTMLDialogElement;
   /** Show `content`, replacing what an open dialog holds, and move the focus into it. */
   readonly show: (content: DialogContent) => void;
+  /** Close the dialog, whichever showing it holds. */
+  readonly close: () => void;
 }
 
 /** The class of the dialog's element, and the beginning of every class inside it. */
@@ -60,6 +70,36 @@ function lineOf({ label, value }: DialogLine): HTMLElement {
   const line = part('div', 'line');
   line.append(part('span', 'label', label), ` ${value}`);
   return line;
+}
+
+/** What the dialog takes of a key: a plain Escape or Enter, which close it, an arrow, or nothing. */
+function takenBy(event: KeyboardEvent): 'close' | 'arrow' | null {
+  const plain = !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+  if (plain && (event.key === 'Escape' || event.key === 'Enter')) {
+    return 'close';
+  }
+  return event.key === 'ArrowUp' || event.key === 'ArrowDown' ? 'arrow' : null;
+}
+
+/**
+ * Register the keys that are the dialog's own, while it is open: Escape and Enter close
+ * it unless it is running, and are taken either way, and the arrows are withheld.
+ */
+function takeKeys(root: HTMLDialogElement, state: { readonly running: boolean }): void {
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      const taken = root.open ? takenBy(event) : null;
+      if (taken === null) {
+        return;
+      }
+      if (taken === 'close' && !state.running) {
+        root.close();
+      }
+      event.preventDefault();
+    },
+    true,
+  );
 }
 
 /** Build the dialog, closed, and register the keys that are its own. */
@@ -79,29 +119,23 @@ export function createDialog(): Dialog {
     root.close();
   });
   // The dialog holds nothing while it is closed, whichever way it was closed.
+  // The event is queued, so a showing made right after a close is open again by then and is kept.
   root.addEventListener('close', () => {
-    title.textContent = '';
-    body.replaceChildren();
+    if (!root.open) {
+      title.textContent = '';
+      body.replaceChildren();
+    }
   });
-  document.addEventListener(
-    'keydown',
-    (event) => {
-      if (!root.open) {
-        return;
-      }
-      const plain = !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
-      if (plain && (event.key === 'Escape' || event.key === 'Enter')) {
-        root.close();
-      } else if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
-        return;
-      }
-      event.preventDefault();
-    },
-    true,
-  );
+  const state = { running: false };
+  takeKeys(root, state);
   return {
     root,
+    close: (): void => {
+      root.close();
+    },
     show: (content): void => {
+      state.running = content.running === true;
+      buttons.hidden = state.running;
       title.textContent = content.title;
       body.replaceChildren(...content.lines.map(lineOf));
       if (content.text !== '') {
@@ -110,7 +144,7 @@ export function createDialog(): Dialog {
       if (!root.open) {
         root.showModal();
       }
-      close.focus();
+      if (!state.running) close.focus();
     },
   };
 }

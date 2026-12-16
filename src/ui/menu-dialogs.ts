@@ -46,6 +46,45 @@ function detailsContent(details: TagDetails): DialogContent {
   };
 }
 
+/** What the failure of an archive is told under. */
+const ARCHIVE_FAILURE = 'Unable to Create Archive';
+
+/**
+ * Save the archive of `reference`, which the label shows as `name` (E05-M01-S04): ask
+ * where, name the running action while git writes the file, close it whatever the reply
+ * and then tell a failure. A cancellation, of the save dialog or of the write, tells nothing.
+ */
+async function saveArchive(
+  { dialog, showFailure }: MenuDialogs,
+  reference: string,
+  name: string,
+): Promise<void> {
+  const chosen = await window.gitGraphical.chooseArchiveFile({ reference });
+  if (!chosen.ok) {
+    if (chosen.kind !== FailureKind.Cancelled) showFailure(ARCHIVE_FAILURE, chosen.message);
+    return;
+  }
+  const { output } = chosen.value;
+  dialog.show({
+    title: 'Creating Archive',
+    lines: [
+      { label: 'Reference:', value: name },
+      { label: 'File:', value: output },
+    ],
+    text: '',
+    running: true,
+  });
+  let written;
+  try {
+    written = await window.gitGraphical.writeArchive({ reference, output });
+  } finally {
+    dialog.close();
+  }
+  if (!written.ok && written.kind !== FailureKind.Cancelled) {
+    showFailure(ARCHIVE_FAILURE, written.message);
+  }
+}
+
 /** Create the window's dialog, mount it, and wire the menu entries that open one. */
 export function mountMenuDialogs(shell: Shell, view: ContextView): MenuDialogs {
   const dialog = createDialog();
@@ -64,6 +103,9 @@ export function mountMenuDialogs(shell: Shell, view: ContextView): MenuDialogs {
         }
       }),
     );
+  });
+  view.onCreateArchive((reference, name) => {
+    run(shell, saveArchive({ dialog, showFailure }, reference, name));
   });
   return { dialog, showFailure };
 }
