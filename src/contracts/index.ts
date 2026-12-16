@@ -84,7 +84,14 @@ export type { BranchEntry, BranchMenu } from './branch-menu';
  * its menu lists, what each copy puts on the clipboard, and the check a request to write
  * the clipboard passes in the main process.
  */
-export { copiedTextOf, entryText, menuGroupsOf, menuTargetAt, referenceOf } from './context-menus';
+export {
+  archiveReferenceOf,
+  copiedTextOf,
+  entryText,
+  menuGroupsOf,
+  menuTargetAt,
+  referenceOf,
+} from './context-menus';
 export type {
   MenuAction,
   MenuGroups,
@@ -102,6 +109,24 @@ export type { CopiedText, CopyTextRequest, CopyTextResponse } from './clipboard-
  */
 export { tagDetailsRequestOf } from './tag-details';
 export type { TagDetails, TagDetailsRequest, TagDetailsResponse, TagTagger } from './tag-details';
+
+/**
+ * Saving an archive of a branch or a tag (E05-M01-S04): the two requests the window makes, the
+ * checks they pass in the main process before anything of them reaches git or the disk, and the
+ * two decisions made from a name alone, the default file name and the format.
+ */
+export {
+  archiveFileNameOf,
+  archiveFormatOf,
+  archiveRequestOf,
+  archiveWriteRequestOf,
+} from './archive';
+export type {
+  ArchiveFile,
+  ArchiveFileResponse,
+  ArchiveRequest,
+  ArchiveWriteRequest,
+} from './archive';
 
 /**
  * Which row a key goes to when the details of a row are open (E04-M01-S11).

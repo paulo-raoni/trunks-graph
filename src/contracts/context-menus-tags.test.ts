@@ -86,19 +86,20 @@ const item = (action: MenuItem['action'], label: string, opensDialog: boolean): 
   opensDialog,
 });
 const COPY = item('copy-tag-name', 'Copy Tag Name to Clipboard', false);
+const ARCHIVE = item('create-archive', 'Create Archive...', true);
 
 describe('menuGroupsOf for a tag', () => {
   const groups = (target: MenuTarget): ReturnType<typeof menuGroupsOf> =>
     menuGroupsOf(target, () => false);
 
-  it('lists View Details, a divider and the copy for an annotated tag', () => {
+  it('lists View Details and Create Archive, a divider and the copy for an annotated tag', () => {
     expect(groups({ kind: 'tag', name: 'v1', annotated: true })).toEqual([
-      [item('view-tag-details', 'View Details...', true)],
+      [item('view-tag-details', 'View Details...', true), ARCHIVE],
       [COPY],
     ]);
   });
 
-  it('lists the copy alone for a lightweight tag', () => {
-    expect(groups({ kind: 'tag', name: 'v1', annotated: false })).toEqual([[COPY]]);
+  it('lists Create Archive, a divider and the copy for a lightweight tag', () => {
+    expect(groups({ kind: 'tag', name: 'v1', annotated: false })).toEqual([[ARCHIVE], [COPY]]);
   });
 });

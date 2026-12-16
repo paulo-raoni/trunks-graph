@@ -46,6 +46,7 @@ import type {
 } from '../contracts/index';
 import type { ReaderDescription } from '../ports/index';
 
+import { registerArchiveHandlers } from './archive-handler';
 import type { DetailsStore } from './details-store';
 import { fileAction } from './file-action-handler';
 import type { GraphOptionsStore } from './graph-options-store';
@@ -57,8 +58,9 @@ import type { ThemeStore } from './theme';
  * Every channel of `src/contracts/ipc.ts`, answered.
  *
  * This is the whole of what the main process does with a repository: it
- * forwards. Nine of the twenty channels it answers (counted in this file by `ipcMain.handle`
- * and by `context.client.ask`, E05-M01-S03) are a message to the utility
+ * forwards. Nine of the twenty-two channels it answers (counted by `ipcMain.handle`, twenty
+ * in this file and two in `./archive-handler.ts`, and by `context.client.ask` in this file,
+ * E05-M01-S04) are a message to the utility
  * process and its answer handed back, a commit's details among them, a
  * file's diff once its request is checked (`fileDiffRequestOf`, E04-M02-S04), and
  * the opening of a commit's changes in the diff tool configured for git once its
@@ -70,7 +72,9 @@ import type { ThemeStore } from './theme';
  * the file manager, which only this process may make (`fileAction` below); one is a
  * write to the clipboard of a text the window chose, once the request is checked
  * (`copyTextRequestOf`, `copyText` below, E05-M01-S01); one is a
- * folder dialog, which only a process that owns a window can show; one is a
+ * folder dialog, which only a process that owns a window can show; two are the archive's,
+ * a save dialog and then the write of the one archive the person chose there, asked of the
+ * utility process (`registerArchiveHandlers`, E05-M01-S04); one is a
  * string read off the command line at startup; two read and set the colour
  * scheme, which is the application's and not a repository's (`./theme.ts`); and
  * three read and keep the Commit Details View's options, the application's, and
@@ -413,6 +417,7 @@ export function registerHandlers(context: HandlerContext): void {
 
   registerRepositoryHandlers(context);
   registerGraphOptionsHandlers(context);
+  registerArchiveHandlers(context);
 
   ipcMain.handle(CHANNELS.applicationInfo, (): Promise<ApplicationInfoResponse> =>
     applicationInfo(context),

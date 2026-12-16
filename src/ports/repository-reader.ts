@@ -220,4 +220,10 @@ export interface RepositoryReader {
   openDirectoryDiff(query: DirectoryDiffQuery): Promise<Result<DirectoryDiffOpened>>;
   /** An annotated tag's details, read from the repository (E05-M01-S03). */
   readTagDetails(query: TagDetailsQuery): Promise<Result<TagDetails>>;
+  /**
+   * Write an archive of a reference's whole tree to a file, or say why it could not be written
+   * (E05-M01-S04). The reader finds the repository's top level first, so the archive holds the
+   * whole tree whichever folder of the working tree `repositoryPath` names.
+   */
+  writeArchive(query: ArchiveQuery): Promise<Result<ArchiveWritten>>;
 }

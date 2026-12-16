@@ -1,5 +1,11 @@
 import { entryAt } from '../contracts/column-read';
-import { copiedTextOf, menuGroupsOf, menuTargetAt, referenceOf } from '../contracts/index';
+import {
+  archiveReferenceOf,
+  copiedTextOf,
+  menuGroupsOf,
+  menuTargetAt,
+  referenceOf,
+} from '../contracts/index';
 import type { MenuAction, MenuTarget, PointedLabel } from '../contracts/index';
 
 import type { ContextMenu } from './context-menu';
@@ -39,6 +45,8 @@ export interface ContextHooks {
   toggle: (reference: string) => void;
   /** Show the details of the annotated tag of this name (E05-M01-S03). */
   tagDetails: (name: string) => void;
+  /** Save an archive of the reference of this full name, which the label shows as `name` (E05-M01-S04). */
+  createArchive: (reference: string, name: string) => void;
 }
 
 /** The three members of the view that wire the context menu (E05-M01-S01). */
@@ -55,6 +63,8 @@ export interface ContextView {
   ) => void;
   /** Register what the View Details entry of an annotated tag does, given the tag's name. */
   readonly onTagDetails: (listener: (name: string) => void) => void;
+  /** Register what the Create Archive entry does, given the full reference name and the label's name. */
+  readonly onCreateArchive: (listener: (reference: string, name: string) => void) => void;
 }
 
 /** What the elements the pointer works over are. */
@@ -75,10 +85,11 @@ export function initialContext(): ContextHooks {
     checked: () => false,
     toggle: () => undefined,
     tagDetails: () => undefined,
+    createArchive: () => undefined,
   };
 }
 
-/** The three members of the view that set the hooks. */
+/** The members of the view that set the hooks. */
 export function contextOf(state: Pick<ContextState, 'context'>): ContextView {
   return {
     onCopyText: (listener: (text: string) => void): void => {
@@ -93,6 +104,9 @@ export function contextOf(state: Pick<ContextState, 'context'>): ContextView {
     },
     onTagDetails: (listener: (name: string) => void): void => {
       state.context.tagDetails = listener;
+    },
+    onCreateArchive: (listener: (reference: string, name: string) => void): void => {
+      state.context.createArchive = listener;
     },
   };
 }
@@ -131,8 +145,13 @@ function labelAt(target: Element): PointedLabel | null {
   return { kind, name, remote: target.closest('.ref__remote')?.textContent ?? null };
 }
 
-/** Do what choosing `action` of `target`'s menu does: a copy, a press of the branch's entry, or a tag's details. */
+/** Do what choosing `action` of `target`'s menu does: an archive, a copy, a press of the branch's entry, or a tag's details. */
 function chosen(hooks: ContextHooks, target: MenuTarget, action: MenuAction): void {
+  if (action === 'create-archive') {
+    const archived = archiveReferenceOf(target);
+    if (archived !== null && 'name' in target) hooks.createArchive(archived, target.name);
+    return;
+  }
   const text = copiedTextOf(target, action);
   const reference = referenceOf(target);
   if (text !== null) {

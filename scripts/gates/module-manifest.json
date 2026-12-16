@@ -33,6 +33,7 @@
   },
   "bundles": {
     "main.cjs": [
+      "src/app/archive-handler.ts",
       "src/app/details-store.ts",
       "src/app/file-action-handler.ts",
       "src/app/graph-options-store.ts",
@@ -44,6 +45,7 @@
       "src/app/startup.ts",
       "src/app/theme.ts",
       "src/app/window.ts",
+      "src/contracts/archive.ts",
       "src/contracts/branch-menu.ts",
       "src/contracts/clipboard-text.ts",
       "src/contracts/commit-details.ts",
@@ -67,6 +69,7 @@
       "src/preload/bridge.ts"
     ],
     "repository.cjs": [
+      "src/adapters/git-archive.ts",
       "src/adapters/git-commands.ts",
       "src/adapters/git-details.ts",
       "src/adapters/git-directory-diff.ts",
@@ -80,6 +83,7 @@
       "src/adapters/text-encoding.ts",
       "src/adapters/untracked-file.ts",
       "src/app/listed-page.ts",
+      "src/app/open-reads.ts",
       "src/app/repository-host.ts",
       "src/contracts/column-read.ts",
       "src/contracts/commit-details.ts",

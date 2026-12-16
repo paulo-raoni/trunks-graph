@@ -200,6 +200,11 @@ const entry = (action: MenuAction, text: string): MenuItem => ({
 const COPY_BRANCH = entry('copy-branch-name', 'Copy Branch Name to Clipboard');
 const SELECT = entry('select-branch', 'Select in Branches Dropdown');
 const UNSELECT = entry('select-branch', 'Unselect in Branches Dropdown');
+const ARCHIVE: MenuItem = {
+  action: 'create-archive',
+  label: 'Create Archive...',
+  opensDialog: true,
+};
 
 describe('menuGroupsOf', () => {
   it.each<readonly [MenuTarget, MenuGroups]>([
@@ -212,9 +217,9 @@ describe('menuGroupsOf', () => {
         ],
       ],
     ],
-    [BRANCH, [[SELECT], [COPY_BRANCH]]],
-    [REMOTE, [[SELECT], [COPY_BRANCH]]],
-    [TAG, [[entry('copy-tag-name', 'Copy Tag Name to Clipboard')]]],
+    [BRANCH, [[SELECT], [ARCHIVE], [COPY_BRANCH]]],
+    [REMOTE, [[SELECT], [ARCHIVE], [COPY_BRANCH]]],
+    [TAG, [[ARCHIVE], [entry('copy-tag-name', 'Copy Tag Name to Clipboard')]]],
     [
       STASH,
       [
@@ -237,7 +242,7 @@ describe('menuGroupsOf', () => {
         asked.push(reference);
         return reference === checked;
       };
-    expect(menuGroupsOf(BRANCH, only('refs/heads/feature'))).toEqual([[UNSELECT], [COPY_BRANCH]]);
+    expect(menuGroupsOf(BRANCH, only('refs/heads/feature'))[0]).toEqual([UNSELECT]);
     expect(menuGroupsOf(REMOTE, only('refs/remotes/origin/feature'))[0]).toEqual([UNSELECT]);
     expect(menuGroupsOf(BRANCH, only('refs/remotes/origin/feature'))[0]).toEqual([SELECT]);
     expect(menuGroupsOf(REMOTE, only('refs/heads/origin/feature'))[0]).toEqual([SELECT]);
@@ -273,6 +278,7 @@ const ACTIONS: readonly MenuAction[] = [
   'copy-commit-subject',
   'select-branch',
   'copy-branch-name',
+  'create-archive',
   'view-tag-details',
   'copy-tag-name',
   'copy-stash-name',
