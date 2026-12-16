@@ -58,8 +58,8 @@ complexity 6 (5 at Base), `answer` 6. `src/app/handlers.ts` 291 (289 at Base; `r
 `src/ui/dialog.ts` was at 50 of 50 lines in `createDialog`: the `keydown` listener moved into `takeKeys`, whose decision is
 `takenBy` (complexity 9); `createDialog` is now 43 lines and the file 93. `chosen` of `src/ui/graph-context.ts` has complexity 8
 (5 at Base: it now tests the archive action first and returns) and the file 141. `src/ui/menu-dialogs.ts` 84. `src/contracts/context-menus.ts`
-180 with `menuGroupsOf` still at complexity 9; `context-menus.test.ts` 281. The `registerHandlers` arrow of the count
-comment: the head comment of `handlers.ts` counted nine of twenty channels; counted again, twenty `ipcMain.handle` in that file
+180 with `menuGroupsOf` still at complexity 9; `context-menus.test.ts` 281.
+The head comment of `handlers.ts` counted nine of twenty channels; counted again, twenty `ipcMain.handle` in that file
 plus two in `archive-handler.ts` make twenty-two, and nine `context.client.ask` remain in that file.
 `renderer.ts` is unchanged at 300.
 
