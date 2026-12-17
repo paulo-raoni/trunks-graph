@@ -90,7 +90,7 @@ Filled in before promotion (`AGENTS.md` §8.5).
 | field | value |
 | --- | --- |
 | base tag | v0.7.0 |
-| reviewed commit | |
-| review rounds | |
-| tasks | |
-| tag created | |
+| reviewed commit | `756695a85950a9aa6a64ba212ae2844289e9f786` (review round 01, `PASS`) |
+| review rounds | 1 |
+| tasks | S01 merged |
+| tag created | v0.8.0 |
