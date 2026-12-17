@@ -100,7 +100,8 @@ export function releaseFiles(version) {
  * The installer and the portable executable among `names`, the files of the output folder, selected
  * as the packaging gate selects them: among the `.exe` files, exactly one holds ` Setup ` and exactly
  * one ends in ` Portable.exe`, and they are named as {@link releaseFiles} says. Every other file is
- * ignored. `files` are the two chosen, and `findings` what is wrong with the choice.
+ * ignored. `files` are the executables chosen, a wrongly named one included so that its version
+ * information is read too, and `findings` what is wrong with the choice.
  */
 export function selectFiles(names, version) {
   const executables = names.filter((name) => name.endsWith('.exe'));
@@ -114,9 +115,12 @@ export function selectFiles(names, version) {
   for (const [kind, found] of Object.entries(kinds)) {
     if (found.length !== 1) {
       findings.push(`expected one ${kind} executable in the output, found ${String(found.length)}`);
-    } else if (found[0] !== expected[kind]) {
+      continue;
+    }
+    files.push([kind, found[0]]);
+    if (found[0] !== expected[kind]) {
       findings.push(`the ${kind} is named "${found[0]}", not "${expected[kind]}"`);
-    } else files.push([kind, found[0]]);
+    }
   }
   return { files, findings };
 }

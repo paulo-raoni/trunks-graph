@@ -70,5 +70,33 @@ every existing job runs as before and `package` runs beside them.
 
 ## What the dry run proves, and what only the first publication can
 
-Filled in from the lane's runs; see the audit for the run names.
+**Read in the `package` job of the run of the lane branch's first push (run 49962169531, commit `e62b4a6`), on
+2026-12-16 and 2026-12-17:**
+
+- It ran in dry-run mode at the tag `v0.7.0` (the newest `v*` tag behind the commit), every step green:
+  `gates:packaging` (so electron-builder 26.18.0 builds and the gate reads files at version 0.0.0, which nobody had
+  read from its source), then `prepare`, `npm run dist`, `verify`, `notes`, `summary` and the upload. `on-main`
+  was skipped, as it is outside publish mode, and the `publish` job was skipped.
+- The artifact `release-0.7.0` held `Trunks Graph Setup 0.7.0.exe` (120 279 665 bytes), `Trunks Graph 0.7.0 Portable.exe`
+  (109 360 565 bytes) and `release-notes.md`, whose text is the annotation of `v0.7.0`, `E05-M01 Menus, dialogs and
+  read-only actions`. Downloaded and read on Windows with `FileVersionInfo`: both executables report product name and
+  company `Trunks Graph`, product version `0.7.0` and file version `0.7.0`. `verify`, run on the downloaded files,
+  printed that both files carry version 0.7.0.
+- The Markdown of `summary`, run on those downloaded files, names the mode, the tag, the version, the two sizes, the
+  notes and the `gh release create` arguments of the publish job. The job summary page itself was not opened: the
+  step was green and that is all that was read from the run.
+
+**Seen red.** The `package` job with the `prepare` step removed failed at `verify`, which printed the installer's
+and the portable's names at version 0.0.0 where 0.7.0 was expected. The `package` job with `RELEASE.version` set to
+`0.0.1` failed at `gates:packaging`, whose findings named version 0.0.0 against 0.0.1. Each probe was a commit
+pushed to a `--probe-<n>` branch of the lane, and its branch was deleted once read.
+
+**Only the first real publication can show**, and none of it is shown here: the `publish` job's own run; that a tag
+push and a dispatch with a tag select `build`-less runs by the conditions written; `on-main` against a real tag
+checkout; `notes` on a tag-push checkout (that the explicit `ref:` keeps the annotation there, which is an
+inference from `actions/checkout`'s behaviour as the critic of this task traced it, not a reading); the dispatch
+input on a ref other than the default branch; the asset names as GitHub stores them (the label after `#` is what the
+release page shows); and a pull request's dry run, whose commit is a merge commit that `actions/checkout` may not
+find by its hash. The guarantee that a published file reports its tag's version rests on `prepare` running before
+`npm run dist` in every mode, which the first probe above watches.
 

@@ -161,7 +161,9 @@ describe('the two files of a release', () => {
   });
 
   it('are refused when they carry another version in their names', () => {
-    expect(release.selectFiles(names('0.0.0'), '0.7.0').findings).toEqual([
+    const chosen = release.selectFiles(names('0.0.0'), '0.7.0');
+    expect(chosen.files.map(([kind]) => kind)).toEqual(['installer', 'portable']);
+    expect(chosen.findings).toEqual([
       'the installer is named "Trunks Graph Setup 0.0.0.exe", not "Trunks Graph Setup 0.7.0.exe"',
       'the portable is named "Trunks Graph 0.0.0 Portable.exe", not "Trunks Graph 0.7.0 Portable.exe"',
     ]);
