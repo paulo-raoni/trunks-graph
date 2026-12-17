@@ -314,6 +314,7 @@ Standalone-only: the extension had the Marketplace for this.
 | --- | --- | --- |
 | E07-M01 | Windows build | An installer and a portable build with the application's own icon and version. |
 | E07-M02 | Other platforms | macOS and Linux builds, if the owner enables them (owner decision 2). |
+| E07-M03 | Release on every tag | Every version tag builds the Windows files with its version and publishes them as a release. |
 
 ### Not reproduced
 
