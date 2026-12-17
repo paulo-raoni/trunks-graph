@@ -48,9 +48,12 @@ import { repositoryRoot, report } from './tree.js';
  * The release the files must name. **Not read from `package.json`**: the
  * version in the files is what this gate checks, and an expectation taken from
  * the input that produced it would agree with a wrong version planted there.
- * Moving the version moves this line in the same commit.
+ * The version is `0.0.0`, which `package.json` also holds: a build from source
+ * is no release and says so, and a released build carries its tag's version, set
+ * by `scripts/release.js` (E07-M03-S01). Moving the version moves this line in
+ * the same commit.
  */
-export const RELEASE = { productName: 'Trunks Graph', version: '0.5.0' };
+export const RELEASE = { productName: 'Trunks Graph', version: '0.0.0' };
 
 /**
  * The company and the copyright the files must name, both by the owner's ruling
@@ -310,16 +313,16 @@ export function resourcesFindings(names) {
 }
 
 /**
- * One executable's file version information against {@link RELEASE} and
+ * One executable's file version information against `release` (by default {@link RELEASE}) and
  * {@link OWNER}: the product name, the company, the copyright, and the product
  * and file versions, which Windows may carry as three numbers or as four with a
  * zero last.
  */
-export function versionFindings(label, information) {
+export function versionFindings(label, information, release = RELEASE) {
   const findings = [];
-  if (information.ProductName !== RELEASE.productName) {
+  if (information.ProductName !== release.productName) {
     findings.push(
-      `${label} names the product "${String(information.ProductName)}", not "${RELEASE.productName}"`,
+      `${label} names the product "${String(information.ProductName)}", not "${release.productName}"`,
     );
   }
   if (information.CompanyName !== OWNER.companyName) {
@@ -334,8 +337,8 @@ export function versionFindings(label, information) {
   }
   for (const field of ['ProductVersion', 'FileVersion']) {
     const value = String(information[field]);
-    if (value !== RELEASE.version && value !== `${RELEASE.version}.0`) {
-      findings.push(`${label} has ${field} "${value}", not ${RELEASE.version}`);
+    if (value !== release.version && value !== `${release.version}.0`) {
+      findings.push(`${label} has ${field} "${value}", not ${release.version}`);
     }
   }
   return findings;
@@ -346,7 +349,7 @@ export function versionFindings(label, information) {
  * into the script. The output is put in UTF-8 first, because Windows PowerShell writes in the console's
  * code page and the copyright's `©` would otherwise not arrive as itself.
  */
-function versionInformation(path) {
+export function versionInformation(path) {
   const script =
     '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; ' +
     '[System.Diagnostics.FileVersionInfo]::GetVersionInfo($env:PACKAGING_GATE_FILE) | ' +

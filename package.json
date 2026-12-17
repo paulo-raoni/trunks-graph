@@ -1,7 +1,7 @@
 {
   "name": "trunks-graph",
   "productName": "Trunks Graph",
-  "version": "0.5.0",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "description": "A standalone desktop application that draws a git repository's commit graph, reimplemented clean-room from observable behaviour.",
@@ -17,6 +17,7 @@
     "start:electron": "electron .",
     "icon": "electron resources/render-icon.cjs",
     "dist": "node scripts/dist.js",
+    "release": "node scripts/release.js",
     "gates": "run-s gates:format gates:lint gates:boundaries gates:types gates:contract gates:unit gates:mutation gates:build gates:e2e gates:perf gates:size gates:licences gates:provenance gates:commits gates:placeholders",
     "gates:quick": "run-s gates:format gates:lint gates:boundaries gates:types gates:contract gates:unit gates:build gates:e2e gates:perf gates:size gates:licences gates:provenance gates:commits gates:placeholders",
     "gates:static": "run-s gates:provenance gates:commits",
