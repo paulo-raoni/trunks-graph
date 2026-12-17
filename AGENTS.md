@@ -111,8 +111,10 @@ audit files; merge, push or tag; touch any remote or the hosted repository's set
   asking, it pushes a `review/e<ee>-m<mm>-<nn>` branch at a reviewed commit, so continuous integration runs on it,
   and deletes from `origin` the lane and review branches of work that is merged or reviewed (owner's ruling,
   2026-11-30).
-- Open one issue on the hosted repository for each finding a review carries (§7), and nothing else on it. (Owner's
-  ruling, 2026-12-04.)
+- Open one issue on the hosted repository for each finding a review carries (§7), one for each epic of `docs/PLAN.md`
+  with a milestone not yet delivered, and one for each such milestone as a sub-issue of its epic's issue, and nothing
+  else on it. (Owner's rulings, 2026-12-04 and 2026-12-16: the milestones left are done when time allows or when a
+  contributor takes one.)
 - **Create, rename, delete or reconfigure a remote, or change the hosted repository's visibility or settings,
   only when the owner explicitly asks for it in the current session.** Never otherwise.
 

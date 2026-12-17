@@ -1059,6 +1059,10 @@ E02-M01, E01-M03, E05-M02, E06-M01, E03-M02, E04-M03, E05-M03, E02-M02, E01-M04,
 E04-M04, E02-M03, E06-M03, E07-M01, E07-M02. Each of these needs the owner's approval before its first
 task file (`AGENTS.md` §2), and its slices are written then.
 
+**Changed by the owner on 2026-12-16:** every epic with a milestone not yet delivered has an issue on the hosted
+repository, and each such milestone an issue of its own under it. They are done when time allows, or when a
+contributor takes one (`AGENTS.md` §5, *Contributions from outside*).
+
 **Changed by the owner on 2026-11-16:** E07-M01 comes first, before E01-M02. The project goes public as Trunks
 Graph, and it should not go public without an installer.
 
