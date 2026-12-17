@@ -7,18 +7,25 @@
 # jobs nested inside it — so a second file is a second row for the same commit
 # and an orphan.
 #
-# Every job calls a `gates:*` script from package.json and never its own inlined
-# command, so that what runs here is what an executor ran in its worktree
-# (ADR-0003 decision 1). A gate that exists only here could not be run before the
-# work was merged, which is the wrong moment to find out.
+# Every job calls a `gates:*` script from package.json, or `npm run release` for
+# the two release jobs, and never its own inlined command, so that what runs here
+# is what an executor ran in its worktree (ADR-0003 decision 1). A gate that
+# exists only here could not be run before the work was merged, which is the
+# wrong moment to find out.
 name: ci
 
-# Every job runs on every trigger (`AGENTS.md` §11, *Where evidence comes from*). A
-# push to a lane branch (`<type>/<lane scope>[-<slug>]`, `AGENTS.md` §5, whose
-# types are listed here), to a probe branch of one (`<lane branch>--probe-<n>`,
+# Every job runs on every trigger but a version tag (`AGENTS.md` §11, *Where
+# evidence comes from*). A push to a lane branch (`<type>/<lane scope>[-<slug>]`,
+# `AGENTS.md` §5, whose types are listed here), to a probe branch of one
+# (`<lane branch>--probe-<n>`,
 # which the same globs match) or to a `review/` branch runs the heavy gates on
 # that head, so that a lane's evidence is the run of its head and not a gate run
 # on the development machine. A lane never gets a pull request.
+#
+# A push of a version tag, and a dispatch given a tag, run only `package` and
+# `publish` (E07-M03): `build` and `base` are skipped by the condition below, and
+# every job that needs them is skipped with them. `package` runs on every other
+# trigger as well, as a dry run that publishes nothing, and `gate` needs it.
 on:
   pull_request:
   push:
@@ -35,7 +42,15 @@ on:
       - 'ci/**'
       - 'chore/**'
       - 'review/**'
+    tags:
+      - 'v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: An existing version tag to publish
+        required: false
+        type: string
+        default: ''
 
 # One row per commit that still matters: a push that supersedes a running build
 # cancels it rather than queueing behind it. Each branch is its own group, so a
@@ -43,7 +58,7 @@ on:
 # cancelled jobs as failed: a lane's evidence is the run of its head, and a probe
 # branch's run must have concluded before the next push to it.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ inputs.tag }}
   cancel-in-progress: true
 
 permissions:
@@ -71,6 +86,7 @@ jobs:
   # already does well.
   build:
     name: build
+    if: ${{ !((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || (github.event_name == 'workflow_dispatch' && inputs.tag != '')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -203,6 +219,7 @@ jobs:
   # request. `fetch-depth: 0` because both walks read history and tags.
   base:
     name: base
+    if: ${{ !((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || (github.event_name == 'workflow_dispatch' && inputs.tag != '')) }}
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.base.outputs.base }}
@@ -321,13 +338,133 @@ jobs:
           path: dist
       - run: npm run gates:size
 
+  # The release (E07-M03-S01), in two jobs, on every trigger. `package` builds the
+  # two Windows files; `publish` puts them on a GitHub Release, and runs only
+  # when `package` planned a publication. `npm run release` (`scripts/release.js`)
+  # decides every step that is not a call to a script or an action.
+  #
+  # `plan` reads the event: a pushed version tag, or a dispatch given one, is
+  # built at that tag and published; anything else is a dry run, built at the
+  # pushed commit with the newest tag behind it, which publishes nothing and puts
+  # the packaging gate into continuous integration. `tools/` is the workflow's own
+  # commit, whose scripts run; `tree/` is what is built, always checked out with
+  # an explicit `ref:` and the whole history, so that the annotation of a tag and
+  # `origin/main` are there. The scripts run from `tools/` by `node`, because a
+  # tag older than this file has no `release` script of its own, and `notes` and
+  # `on-main` run inside `tree/`, whose git they read.
+  #
+  # No `${{ }}` of an input, a ref or an output sits inside a `run:` script: the
+  # tag input is free text, and `publish` can write to the repository. Each
+  # reaches its step through `env:` and the shell quotes it.
+  package:
+    name: package
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tools
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - id: plan
+        run: node scripts/release.js plan --event "$EVENT" --ref "$REF" --sha "$SHA" --input-tag "$INPUT_TAG"
+        working-directory: tools
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+          INPUT_TAG: ${{ inputs.tag }}
+      - uses: actions/checkout@v4
+        with:
+          path: tree
+          ref: ${{ steps.plan.outputs.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: tree/package-lock.json
+      - if: steps.plan.outputs.mode == 'publish'
+        run: node ../tools/scripts/release.js on-main --tag "$TAG"
+        working-directory: tree
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+      - run: npm ci
+        working-directory: tree
+      - if: steps.plan.outputs.mode == 'dry-run'
+        run: npm run gates:packaging
+        working-directory: tree
+      - run: node tools/scripts/release.js prepare --tree tree --version "$VERSION"
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+      - run: npm run dist
+        working-directory: tree
+      - run: node tools/scripts/release.js verify --tree tree --version "$VERSION"
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+      - run: node ../tools/scripts/release.js notes --tag "$TAG" --out release/release-notes.md
+        working-directory: tree
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+      - run: node tools/scripts/release.js summary --tree tree --mode "$MODE" --tag "$TAG" --version "$VERSION" --notes tree/release/release-notes.md >> "$GITHUB_STEP_SUMMARY"
+        env:
+          MODE: ${{ steps.plan.outputs.mode }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          VERSION: ${{ steps.plan.outputs.version }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ steps.plan.outputs.version }}
+          path: |
+            tree/release/Trunks Graph Setup ${{ steps.plan.outputs.version }}.exe
+            tree/release/Trunks Graph ${{ steps.plan.outputs.version }} Portable.exe
+            tree/release/release-notes.md
+          if-no-files-found: error
+          retention-days: 3
+
+  # The only job that can write to the repository, and it never replaces a
+  # release: `gh release create` fails when the tag already has one. `--verify-tag`
+  # refuses a tag that is not on the hosted repository. The label after each `#` is
+  # the name the release page shows, and each argument is one word because the
+  # names hold spaces. No draft, no pre-release, no generated notes.
+  publish:
+    name: publish
+    needs: package
+    if: needs.package.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-${{ needs.package.outputs.version }}
+          path: assets
+      - run: >-
+          gh release create "$TAG" --verify-tag --repo "$GITHUB_REPOSITORY"
+          --title "Trunks Graph $VERSION" --notes-file assets/release-notes.md
+          "assets/Trunks Graph Setup $VERSION.exe#Trunks Graph Setup $VERSION.exe"
+          "assets/Trunks Graph $VERSION Portable.exe#Trunks Graph $VERSION Portable.exe"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.package.outputs.tag }}
+          VERSION: ${{ needs.package.outputs.version }}
+
   # The single required check. It needs every other job, so branch protection has
   # one entry and a pull request shows one line that expands into everything that
   # produced it (ADR-0003 decision 6). `always()` is what lets it observe a
   # failure rather than being skipped by it.
   gate:
     name: gate
-    if: always()
+    if: ${{ always() && !((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || (github.event_name == 'workflow_dispatch' && inputs.tag != '')) }}
     needs:
       - build
       - static
@@ -338,6 +475,7 @@ jobs:
       - budgets
       - perf
       - size
+      - package
     runs-on: ubuntu-latest
     steps:
       - name: Report what every job did
