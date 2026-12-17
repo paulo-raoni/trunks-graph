@@ -92,7 +92,7 @@ and the portable's names at version 0.0.0 where 0.7.0 was expected. The `package
 pushed to a `--probe-<n>` branch of the lane, and its branch was deleted once read.
 
 **Only the first real publication can show**, and none of it is shown here: the `publish` job's own run; that a tag
-push and a dispatch with a tag select `build`-less runs by the conditions written; `on-main` against a real tag
+push and a dispatch with a tag skip `build` and `base` by the conditions written; `on-main` against a real tag
 checkout; `notes` on a tag-push checkout (that the explicit `ref:` keeps the annotation there, which is an
 inference from `actions/checkout`'s behaviour as the critic of this task traced it, not a reading); the dispatch
 input on a ref other than the default branch; the asset names as GitHub stores them (the label after `#` is what the
