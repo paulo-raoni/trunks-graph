@@ -33,7 +33,7 @@ published is v0.7.0. A tag is still pushed only when the owner asks for it (`AGE
 | --- | --- | --- |
 | E07-M01 | Windows build | delivered, v0.4.0 |
 | E07-M02 | Other platforms | planned |
-| E07-M03 | Release on every tag | approved, planned |
+| E07-M03 | Release on every tag | delivered, `v0.8.0` (2026-12-17) |
 
 Outcomes are in `docs/PLAN.md` §2. E07-M03 was approved by the owner's decision of 2026-12-16 above, and runs before
 E07-M02. The epic was in the plan approved on 2026-09-11. On 2026-11-16 the owner moved
