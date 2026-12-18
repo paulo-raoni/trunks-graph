@@ -26,8 +26,9 @@ and any commit's details and changed files, without opening an editor.
 </picture>
 <p align="center"><sub>The history of <a href="https://github.com/expressjs/express">expressjs/express</a>, with every remote branch shown.</sub></p>
 
-> **Status: early preview (v0.5.0).** It works today on Windows, reading repositories without ever changing them.
-> It comes as an installer or a portable executable.
+> **Status: early preview.** It works today on Windows, reading repositories without ever changing them.
+> Download the installer or the portable executable from the
+> [latest release](https://github.com/paulo-raoni/trunks-graph/releases/latest).
 
 ## Why Trunks Graph?
 
@@ -99,13 +100,13 @@ milestones, behind menus and confirmation dialogs.
 
 ## Install
 
-You need [git](https://git-scm.com/) installed. On Windows (64-bit) there are two builds, published on the
-[Releases](https://github.com/paulo-raoni/trunks-graph/releases) page:
+You need [git](https://git-scm.com/) installed. On Windows (64-bit) there are two builds, published with every
+[release](https://github.com/paulo-raoni/trunks-graph/releases/latest):
 
-- **`Trunks Graph Setup <version>.exe`**, an installer for your user account only. It needs no administrator,
+- **`Trunks.Graph.Setup.<version>.exe`**, an installer for your user account only. It needs no administrator,
   adds Trunks Graph to the Start menu, and adds **Open in Trunks Graph** to a folder's right-click menu in
   Explorer (on Windows 11, under *Show more options*). Uninstall it from *Settings > Apps*.
-- **`Trunks Graph <version> Portable.exe`**, a single executable that runs without installing.
+- **`Trunks.Graph.<version>.Portable.exe`**, a single executable that runs without installing.
 
 The builds are not code-signed yet, so Windows SmartScreen warns the first time you start one: choose
 *More info*, then *Run anyway*.
@@ -130,15 +131,16 @@ and Linux is welcome ([#22](https://github.com/paulo-raoni/trunks-graph/issues/2
 The MVP (graph, branch filter, commit details) is done. Next, in order:
 
 - [x] Windows installer and portable build ([#18](https://github.com/paulo-raoni/trunks-graph/issues/18))
+- [x] Diff and file viewer ([#3](https://github.com/paulo-raoni/trunks-graph/issues/3))
+- [x] Graph fidelity: styles, columns, ordering ([#1](https://github.com/paulo-raoni/trunks-graph/issues/1))
+- [x] Context menus and read-only actions ([#2](https://github.com/paulo-raoni/trunks-graph/issues/2))
+- [x] A release with both Windows builds for every version ([#134](https://github.com/paulo-raoni/trunks-graph/issues/134))
 - [ ] Web component and live demo for websites ([#20](https://github.com/paulo-raoni/trunks-graph/issues/20))
-- [ ] Graph fidelity: styles, columns, ordering ([#1](https://github.com/paulo-raoni/trunks-graph/issues/1))
-- [ ] Context menus and read-only actions ([#2](https://github.com/paulo-raoni/trunks-graph/issues/2))
-- [ ] Diff and file viewer ([#3](https://github.com/paulo-raoni/trunks-graph/issues/3))
 - [ ] Branch, commit, tag and stash actions ([#6](https://github.com/paulo-raoni/trunks-graph/issues/6),
       [#10](https://github.com/paulo-raoni/trunks-graph/issues/10))
 - [ ] macOS and Linux builds ([#19](https://github.com/paulo-raoni/trunks-graph/issues/19))
 
-Every planned milestone is an [issue labelled `roadmap`](https://github.com/paulo-raoni/trunks-graph/issues?q=is%3Aopen+label%3Aroadmap),
+Every epic and every milestone left is an [issue labelled `roadmap`](https://github.com/paulo-raoni/trunks-graph/issues?q=is%3Aopen+label%3Aroadmap),
 and the full plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Contributing

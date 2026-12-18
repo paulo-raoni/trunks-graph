@@ -107,7 +107,8 @@ audit files; merge, push or tag; touch any remote or the hosted repository's set
 - **Push `dev` after every commit or merge it makes there**, once `npm run gates:commits` passes on it. (Owner's
   ruling, 2026-12-09: holding `dev` back until asked came from the owner's private repositories, where continuous
   integration is paid by the minute. This repository is public, and `dev` had stayed on one machine for days.)
-- **Push `main` or a tag only when the owner explicitly asks for it in the current session.** Without
+- **Push `main` or a tag, or dispatch a release, only when the owner explicitly asks for it in the current
+  session.** A pushed `v*` tag publishes its release by itself (E07-M03). Without
   asking, it pushes a `review/e<ee>-m<mm>-<nn>` branch at a reviewed commit, so continuous integration runs on it,
   and deletes from `origin` the lane and review branches of work that is merged or reviewed (owner's ruling,
   2026-11-30).
