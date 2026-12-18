@@ -227,6 +227,11 @@ build ─┬─ static      (format, lint, boundaries, types, contract, licences
 - Failures upload what is needed to understand them: Playwright traces and screenshots, the Stryker HTML
   report, the coverage report, the performance comparison.
 - The repository is public, so standard runners, including Windows, cost nothing.
+- **Releases** (E07-M03, owner's decision of 2026-12-16): a `package` job builds both Windows files on every run,
+  as a dry run that publishes nothing except on a `v*` tag push or a `workflow_dispatch` naming a tag. Then a
+  `publish` job, the only one with `contents: write`, creates the tag's release with both files. On those two
+  events every other job is skipped, because the tagged commit already passed them on its way to `main`. The
+  version of a published build comes from its tag; a build from source reports 0.0.0.
 
 **Branch protection is a repository setting.** Making `gate` a required check, and requiring it before a
 merge into `main`, is a change to the hosted repository that only the owner may authorise
