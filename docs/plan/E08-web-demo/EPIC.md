@@ -3,8 +3,8 @@
 A static web build of the viewer, published from this repository on GitHub Pages, so that a person can see Trunks
 Graph working in a browser before downloading it.
 
-**State: proposed on 2026-12-21, not approved.** The owner chose "a demo estática" on 2026-12-20. It is outside the
-MVP, so the owner approves this epic and its first milestone before any task file is written (`AGENTS.md` §2).
+**State: approved by the owner on 2026-12-21**, with its first milestone and with E01-M05, which runs first: "aprova os dois, E01-M05 primeiro",
+confirmed in the orchestrator's session the same day. The owner chose "a demo estática" on 2026-12-20.
 
 ## Goal
 
@@ -41,13 +41,13 @@ static files.
 
 | ID | title | state |
 | --- | --- | --- |
-| E08-M01 | Static demo | proposed |
+| E08-M01 | Static demo | approved, planned after E01-M05 |
 
 Outcomes are in `docs/PLAN.md` §2.
 
 ## What the owner's approval also settles
 
-The orchestrator's reading, for the owner to confirm or overrule:
+The orchestrator's reading, put to the owner with the proposal and approved with it:
 
 - `docs/INTEGRATION-WEB.md` asks for two approvals: the owner's, of the epic, and the first consumer's, the owner's
   website, of the contract. This epic builds the snapshot and the demo, which the website does not consume, so the

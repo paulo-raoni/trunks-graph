@@ -105,7 +105,7 @@ Milestones:
 | E01-M02 | Graph fidelity | Every drawing, label, column and ordering option of the inventory. |
 | E01-M03 | Live view | Auto-refresh, navigation shortcuts, auto-load, rebindable keys. |
 | E01-M04 | Message rendering | Emoji, Markdown subset, issue links, avatars. |
-| E01-M05 | Graph in view | Every lane of a wide graph in reach, and a file's diff shown beside the graph with a plain way back. Proposed 2026-12-21 from the owner's use of v0.8.0; not approved. |
+| E01-M05 | Graph in view | Every lane of a wide graph in reach, and a file's diff shown beside the graph with a plain way back. From the owner's use of v0.8.0. |
 
 Slices of **E01-M01**, in dispatch order. Waves 1 and 2 build the ground the rest stands on: the rings and
 the frozen contract of `docs/ADR-0002-architecture-and-performance.md`, then the gate pipeline of
@@ -320,7 +320,7 @@ Standalone-only: the extension had the Marketplace for this.
 ### E08 · Web demo
 
 Standalone-only, like E07: a static web build of the viewer, from `docs/INTEGRATION-WEB.md` §2, §3, §5 and §7.1.
-Proposed on 2026-12-21 after the owner chose "a demo estática" on 2026-12-20; not approved.
+The owner chose "a demo estática" on 2026-12-20 and approved the epic on 2026-12-21.
 
 - A snapshot, schema version 1, describes a window of a repository's history with its lane layout computed, with no
   e-mail address and no file content, the same bytes for the same input. → M01
@@ -1076,9 +1076,8 @@ E02-M01, E01-M03, E05-M02, E06-M01, E03-M02, E04-M03, E05-M03, E02-M02, E01-M04,
 E04-M04, E02-M03, E06-M03, E07-M01, E07-M02. Each of these needs the owner's approval before its first
 task file (`AGENTS.md` §2), and its slices are written then.
 
-**Proposed on 2026-12-21, for the owner's approval:** E08-M01, *Static demo* (the owner chose "a demo estática" on
-2026-12-20), and E01-M05, *Graph in view*, from two defects the owner met using v0.8.0 on a real work repository. Which
-goes first is the owner's choice.
+**Approved by the owner on 2026-12-21** ("aprova os dois, E01-M05 primeiro"): E01-M05, *Graph in view*, from two defects the
+owner met using v0.8.0 on a real work repository, comes first; E08-M01, *Static demo*, follows it.
 
 **Changed by the owner on 2026-12-16:** every epic with a milestone not yet delivered has an issue on the hosted
 repository, and each such milestone an issue of its own under it. They are done when time allows, or when a

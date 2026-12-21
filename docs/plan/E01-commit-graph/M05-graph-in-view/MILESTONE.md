@@ -1,14 +1,16 @@
 # E01-M05 · Graph in view
 
 **Epic:** E01 · The commit graph
-**Base tag:** v0.8.0, if it is the next milestone to start
-**State:** proposed on 2026-12-21, not approved
+**Base tag:** v0.8.0
+**State:** approved, in flight
 
 ## Goal
 
 On a repository with many branches side by side, every lane of the graph can be seen; and while a file's diff is
 read, the graph stays on screen and the way back to it is plain. Both answer what the owner met on 2026-12-21, using
-v0.8.0 on a real work repository.
+v0.8.0 on a real work repository. The milestone is promoted as **v0.9.0**.
+
+Approved by the owner on 2026-12-21: "aprova os dois, E01-M05 primeiro".
 
 ## What the owner met, and what the code says
 

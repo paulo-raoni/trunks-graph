@@ -2,7 +2,7 @@
 
 **Epic:** E08 · Web demo
 **Base tag:** the tag of the promotion before it, set when the milestone starts
-**State:** proposed on 2026-12-21, not approved
+**State:** approved, planned after E01-M05
 
 ## Goal
 
@@ -10,6 +10,8 @@ The project's GitHub Pages address shows the commit graph of this repository in 
 application's own renderer from a snapshot file. A visitor scrolls it, opens a commit's details as far as the snapshot
 holds them, and can switch between the snapshots the build ships. The page fetches nothing but its own files. The
 snapshot format, version 1, and the exporter that writes it are delivered with it.
+
+Approved by the owner on 2026-12-21: "aprova os dois, E01-M05 primeiro".
 
 ## Why
 
