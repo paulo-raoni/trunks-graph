@@ -104,8 +104,8 @@ Filled in before promotion (`AGENTS.md` §8.5).
 
 | field | value |
 | --- | --- |
-| base tag | |
-| reviewed commit | |
-| review rounds | |
-| tasks | |
-| tag created | |
+| base tag | v0.8.0 |
+| reviewed commit | `db2b51497c0cdba9cdcdf9b39e015e1a22ae4692` (review round 01, `FAIL` on two end-to-end cases, repaired by FIX-01 and FIX-02) |
+| review rounds | 1 |
+| tasks | S01, S02, FIX-01, FIX-02 merged |
+| tag created | v0.9.0 |
