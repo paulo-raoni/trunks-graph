@@ -113,6 +113,7 @@ test('a right-click on any heading opens the menu at the pointer, listing the co
         '●Date',
         '●Author',
         '●Commit',
+        '●Automatic Graph Width',
         '●Commit Date',
         'Author Date',
         'Topological',
@@ -202,6 +203,40 @@ test('a drag moves each divider of a small table, and nothing is asked for while
   });
 });
 
+test('the Graph width goes back to automatic by a double-click or by the menu, and a press alone changes nothing', async () => {
+  await withWindow(small(), async (page) => {
+    await frames(page);
+    const automatic = (await widths(page)).graph;
+    const graph = async (): Promise<number> => (await widths(page)).graph;
+    const marked = async (): Promise<boolean> => {
+      await openMenu(page, 'graph');
+      const text = await entry(page, 'Automatic Graph Width').textContent();
+      await page.keyboard.press('Escape');
+      return text?.startsWith('\u25cf') ?? false;
+    };
+    expect(await marked()).toBe(true);
+    await drag(page, 'graph', 0);
+    expect([await graph(), await marked()]).toEqual([automatic, true]);
+    await drag(page, 'graph', 50);
+    expect([await graph(), await marked()]).toEqual([automatic + 50, false]);
+    await drag(page, 'graph', 0);
+    expect([await graph(), await marked()]).toEqual([automatic + 50, false]);
+    await page.locator('.graph__divider--date').dblclick();
+    await frames(page);
+    expect(await graph()).toBe(automatic + 50);
+    await page.locator('.graph__divider--graph').dblclick();
+    await expect.poll(graph).toBe(automatic);
+    expect(await marked()).toBe(true);
+    await drag(page, 'graph', 50);
+    await openMenu(page, 'graph');
+    await entry(page, 'Automatic Graph Width').click();
+    await expect.poll(graph).toBe(automatic);
+    expect(await marked()).toBe(true);
+    await expect(page.locator('.graph')).not.toHaveClass(/graph--cut/);
+    await expect(page.locator('.graph__heading--graph')).not.toHaveAttribute('title', /.*/);
+  });
+});
+
 const homes: string[] = [];
 const children: ChildProcess[] = [];
 
@@ -246,6 +281,26 @@ test('hidden columns and dragged widths are kept for the person, whichever repos
     await frames(page);
     const found = await widths(page);
     expect([found.date, found.author, found.commit]).toEqual([0, 148, 64]);
+    expect(await rowsMatchHead(page)).toBe(true);
+  });
+});
+
+test('a Graph width over 600 is kept and found again after a restart in the same profile', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'git-graphical-standalone-columns-'));
+  homes.push(home);
+  let kept = 0;
+  await on(home, small(), async (page) => {
+    await drag(page, 'graph', 700);
+    kept = (await widths(page)).graph;
+    expect(kept).toBeGreaterThan(600);
+    const file = join(home, 'graph-options');
+    await expect
+      .poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : ''))
+      .toMatch(new RegExp(`"graphWidth":\\s*${String(kept)}`));
+  });
+  await on(home, small(), async (page) => {
+    await frames(page);
+    expect((await widths(page)).graph).toBe(kept);
     expect(await rowsMatchHead(page)).toBe(true);
   });
 });

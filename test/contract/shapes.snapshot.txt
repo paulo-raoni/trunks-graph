@@ -428,6 +428,8 @@ value MAX_COLUMN_WIDTH: 600
 
 value MAX_DIVIDER: 0.8
 
+value MAX_GRAPH_COLUMN_WIDTH: 10000
+
 value MAX_KEPT_HEIGHT: 4096
 
 value MENU_ACTION_KEYS: readonly MenuActionKey[]
@@ -494,6 +496,8 @@ interface PointedLabel {
     readonly name: string
     readonly remote: string | null
 }
+
+value READABLE_DESCRIPTION_WIDTH: 320
 
 type RefFlag = 1 | 2 | 4
 value RefFlag: { readonly CheckedOut: 1; readonly AnnotatedTag: 2; readonly DetachedHead: 4; }
@@ -645,6 +649,8 @@ value archiveWriteRequestOf: (value: unknown) => ArchiveWriteRequest | null
 
 value authorOf: (columns: CommitColumns, row: number) => Person
 
+value automaticGraphWidth: (available: number, needed: number, options: GraphOptions) => number
+
 value boxText: (menu: BranchMenu, entries: readonly BranchEntry[]) => string
 
 value branchEntries: (refs: Refs, showRemoteBranches: boolean) => BranchEntry[]
@@ -695,6 +701,8 @@ value fileRowsOf: (files: readonly ChangedFile[], options: FileViewOptions) => r
 
 value fileViewsOf: (target: DetailsTarget, file: Pick<FileRow, "status">) => readonly FileCompare[]
 
+value graphDragCeiling: (available: number, options: GraphOptions) => number
+
 value headAncestorMarks: (commits: CommitColumns, head: number) => Uint8Array
 
 value heightRoom: (place: DetailsPlace, available: number, row: number) => number
@@ -711,7 +719,7 @@ value isObjectName: (text: unknown) => boolean
 
 value isRelativeFilePath: (path: unknown) => path is string
 
-value isWidth: (value: unknown, floor: number) => value is number
+value isWidth: (value: unknown, floor: number, ceiling?: number) => value is number
 
 value keptDetailsLayout: (value: unknown) => DetailsLayout | null
 
