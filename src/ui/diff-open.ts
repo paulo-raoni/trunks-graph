@@ -3,7 +3,7 @@ import { fileEncodingOf } from '../contracts/index';
 import type { DetailsTarget, FileCompare, FileDiffResponse, FileRow } from '../contracts/index';
 
 import { reportLayout } from './details-controls';
-import { closeDiff, placeArea } from './details-panel';
+import { closeDiff, keepInView, placeArea } from './details-panel';
 import type { PanelParts, PanelState } from './details-panel';
 
 /**
@@ -36,6 +36,8 @@ export function openDiff(
   if (!state.diffShown) {
     state.diffShown = true;
     placeArea(parts, state);
+    // The list may have been scrolled since the row was opened: the graph beside shows it.
+    keepInView(parts, state, state.open);
     state.schedule();
   }
   void listener(request).then(
