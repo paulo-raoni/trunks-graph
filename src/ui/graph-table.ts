@@ -136,9 +136,9 @@ export interface GraphTableView extends ControlsView, ContextView {
   /** Register the listener that is asked to read the details of the row just opened. */
   readonly onDetails: (listener: DetailsListener) => void;
   /**
-   * Open the details of layout row `row` under it, or close them when they are
-   * that row's already: what a click on the row does, and what following a
-   * parent link does. A key does not call it: it opens a row with
+   * Open the details of layout row `row` under it. When they are that row's
+   * already, close the diff view and keep them, or close them when no diff is shown:
+   * what a click on the row does, and what following a parent link does. A key does not call it: it opens a row with
    * `openDetails` of `./details-panel` and never closes (`./keys`, E04-M01-S11).
    */
   readonly toggleDetails: (row: number) => void;

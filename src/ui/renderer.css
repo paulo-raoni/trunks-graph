@@ -99,7 +99,8 @@ body {
 
 .bar__button,
 .dialog__close,
-.graph__more {
+.graph__more,
+.diff__close {
   padding: 4px 12px;
   border: 1px solid var(--line);
   border-radius: 3px;
@@ -528,7 +529,8 @@ body {
 /*
  * The dividers of the head: 6px wide, centred on the boundary they move, over the
  * variables the grid reads. A hidden column has none. They carry no z-index, so the
- * head's own stacking context keeps them under the details area and its diff.
+ * head's own stacking context keeps them under the details area and the diff view,
+ * which leaves the left half of the Graph divider in reach beside it (E01-M05-S02).
  */
 .graph__divider {
   position: absolute;
@@ -893,10 +895,13 @@ body {
 }
 
 /*
- * The diff view (E04-M02-S05): over the list, down to the docked panel's top edge,
- * above the list's sticky head (1, later in the document) and under the Branches
- * list (2), the opening notice (3) and the files menu (10). Every row is one line
- * of one height; the colours are mixed from the two tokens of the file rows.
+ * The diff view (E04-M02-S05): beside the Graph column (E01-M05-S02), down to the
+ * docked panel's top edge, above the list's sticky head (1, later in the document)
+ * and the canvas, and under the Branches list (2), the opening notice (3) and the
+ * files menu (10). It starts at the Graph column's right edge, and further left,
+ * over that column, where it would otherwise be narrower than 480 pixels, its line
+ * included. Every row is one line of one height; the colours are mixed from the two
+ * tokens of the file rows.
  */
 .diff {
   position: absolute;
@@ -904,10 +909,11 @@ body {
   top: 0;
   right: 0;
   bottom: var(--docked-height, 0);
-  left: 0;
+  left: max(0px, min(var(--graph-width, 100px), 100% - 480px));
   display: flex;
   overflow: hidden;
   flex-direction: column;
+  border-left: 1px solid var(--line);
   background: var(--surface);
   font-size: 12px;
 }
@@ -917,7 +923,7 @@ body {
   height: var(--row-height);
   flex: none;
   align-items: center;
-  padding: 0 4px 0 8px;
+  padding: 0 4px;
   border-bottom: 1px solid var(--line);
   background: var(--raised);
   gap: 8px;
@@ -933,10 +939,12 @@ body {
   white-space: nowrap;
 }
 
+/* It gives up its width before the path does: its shrink factor dwarfs the title's. */
 .diff__encoding {
+  min-width: 8em;
   max-width: 20em;
   height: 22px;
-  flex: none;
+  flex: 0 1000000 auto;
   padding: 0 2px;
   border: 1px solid var(--line);
   background: var(--surface);
@@ -945,16 +953,23 @@ body {
   font-size: 12px;
 }
 
+/* The way back (E01-M05-S02): a window's button, made to fit the head's height. */
 .diff__close {
-  width: 22px;
-  height: 22px;
+  height: 20px;
   flex: none;
-  padding: 0;
-  border: 0;
-  background: none;
+  padding: 0 8px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.diff__key {
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
   color: var(--text-secondary);
-  font-size: 16px;
-  line-height: 1;
+  font: inherit;
+  font-size: 11px;
 }
 
 .diff__notes {

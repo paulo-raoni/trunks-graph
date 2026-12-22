@@ -8,8 +8,8 @@ import { fixture, withOwnProfile } from './support/fixtures';
  * fed by hand as `diff-view-race.spec.ts` feeds one, with sixty files so that the
  * files pane scrolls and an info pane that scrolls too.
  *
- * The view covers the list and never the details area: while it is shown the area is
- * drawn docked, whatever place a person chose, so the files pane stays clickable
+ * The view covers the list to the right of the Graph column and never the details
+ * area: while it is shown the area is drawn docked, whatever place a person chose, so the files pane stays clickable
  * inline and docked; the chosen place is never changed by it and is back when the
  * view closes; the area keeps its two scrolls when it changes home; the list's sticky
  * head is under the view and the Branches list over it; and the panel dragged to its

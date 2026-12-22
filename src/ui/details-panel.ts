@@ -65,7 +65,7 @@ export interface PanelState {
   /** Where the area opens (E04-M01-S12): under its row, or docked at the bottom of the view. */
   place: DetailsPlace;
   /**
-   * Whether a file's diff is shown over the list (E04-M02-S05). While it is, the area is
+   * Whether a file's diff is shown beside the graph (E04-M02-S05, E01-M05-S02). While it is, the area is
    * drawn docked whatever `place` says (`placeInForce`), and `place` is left as chosen.
    */
   diffShown: boolean;
@@ -329,12 +329,17 @@ export function openDetails(parts: PanelParts, state: PanelState, row: number): 
 }
 
 /**
- * Open the details of `row` under it, or close them when they are `row`'s already:
- * what a click on the row does.
+ * Open the details of `row` under it. When they are `row`'s already, close the diff
+ * view and keep them, or close them when no diff is shown: what a click on the row does.
  */
 export function toggleDetails(parts: PanelParts, state: PanelState, row: number): void {
   if (row === state.open) {
-    closeDetails(parts, state);
+    // A click on the commit being read is a way back to the graph, not a way to lose it.
+    if (state.diffShown) {
+      closeDiff(parts, state);
+    } else {
+      closeDetails(parts, state);
+    }
     return;
   }
   openDetails(parts, state, row);
@@ -342,7 +347,7 @@ export function toggleDetails(parts: PanelParts, state: PanelState, row: number)
 
 /**
  * Keep the open details through a page drawn at the current offset when the new
- * page still has their row, and close them, and the diff shown over them, when it
+ * page still has their row, and close them, and the diff shown beside the graph, when it
  * has not. This is the one place the details close without calling anything of the
  * files pane.
  */

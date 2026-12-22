@@ -36,8 +36,9 @@ import { LOADING_NOTE } from './details-area';
  */
 
 /**
- * The head also holds a select of the encoding the file's text is read in
- * (E04-M02-S07), between the title and the close button. It only shows the
+ * The head starts with the button that goes back to the graph (E01-M05-S02), then the
+ * title, and then a select of the encoding the file's text is read in
+ * (E04-M02-S07). The select only shows the
  * encoding of the opening and says when a person chose another: which one is kept for
  * the repository, and the file read again, are `./diff-open`'s.
  */
@@ -155,10 +156,12 @@ function buildParts(): Parts {
   );
   const close = make('button', 'diff__close');
   close.type = 'button';
-  close.textContent = '×';
-  close.title = 'Close';
-  close.ariaLabel = 'Close';
-  head.append(title, encoding, close);
+  const key = make('kbd', 'diff__key');
+  key.textContent = 'Esc';
+  close.append('← Back to graph', key);
+  close.title = 'Back to graph (Esc)';
+  close.ariaLabel = 'Back to graph';
+  head.append(close, title, encoding);
   spacer.append(sizer);
   body.tabIndex = 0;
   body.append(message, spacer);

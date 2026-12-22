@@ -120,7 +120,8 @@ function slotOf(state: Pick<ContextState, 'pool'>, row: Element | null): number 
 
 /**
  * A click on the table: on a row, outside a reference label and outside the
- * area, toggles that row's details. A label does nothing (item 8 of the slice),
+ * area, toggles that row's details, or, on the open row with a diff shown, closes
+ * the diff alone (`toggleDetails`). A label does nothing (item 8 of the slice),
  * and what is inside the area does its own work (the close control, a parent link).
  */
 function clicked(
