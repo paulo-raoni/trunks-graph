@@ -61,9 +61,13 @@ where E04-M02's diff view sits, which E01's epic leaves to E04; that one excepti
 **The orchestrator's choices, for the owner to overrule:**
 
 - **A, weighed:**
-  - *Let the column grow to what the graph needs* (chosen). It removes the cap on the width a page wants. The narrow-
-    window rule S09 built (`drawnWidths`) already shrinks Graph before Description loses its 160 pixels, so a wide
-    graph cannot push the text columns off the window: the window, not a constant, becomes the limit.
+  - *Let the column grow to what the graph needs* (chosen), into the room the window has left. The automatic width
+    stops where the shown text columns are at their own widths and Description at 320 pixels, and is never less than
+    it was at v0.8.0, so a wide graph does not crush the text by itself. A person who drags the divider may go past
+    that, under S09's rule, which shrinks the text columns first and keeps Description its 160 pixels. (Corrected on
+    2026-12-21: the proposal said S09's rule shrinks Graph first; `drawnWidths` shrinks the text columns first.) On
+    the `chaos` fixture, whose first page is 75 lanes wide (`maxLane` 74, read by the orchestrator in the built
+    application that day), the graph needs 1060 pixels, so a window of 1280 still cuts it and a drag shows more.
   - *Narrow the lanes when there are many* (not chosen). It keeps the column small, but at a few pixels apart lanes
     and their colours stop being readable, and it only moves the limit.
   - *Raise or remove the drag cap* (chosen, as part of the first). A fixed 600 makes no sense once the column's own

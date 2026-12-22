@@ -3,8 +3,8 @@
 A static web build of the viewer, published from this repository on GitHub Pages, so that a person can see Trunks
 Graph working in a browser before downloading it.
 
-**State: approved by the owner on 2026-12-21**, with its first milestone and with E01-M05, which runs first: "aprova os dois, E01-M05 primeiro",
-confirmed in the orchestrator's session the same day. The owner chose "a demo estática" on 2026-12-20.
+**State: approved by the owner on 2026-12-21**, with its first milestone and with E01-M05, which runs
+first: "aprova os dois, E01-M05 primeiro", confirmed in the orchestrator's session the same day. The owner chose "a demo estática" on 2026-12-20.
 
 ## Goal
 
