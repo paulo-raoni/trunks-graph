@@ -190,6 +190,18 @@ test('where the column would leave it less than 480 pixels, the view keeps 480',
   });
 });
 
+/** Whether a hit at `point` lands in the list, not in the view over it. */
+function reachesList(page: Page, point: { x: number; y: number }): Promise<boolean> {
+  return page.evaluate(({ x, y }) => {
+    const scope = globalThis as unknown as {
+      document: {
+        elementFromPoint: (x: number, y: number) => { closest: (at: string) => unknown } | null;
+      };
+    };
+    return (scope.document.elementFromPoint(x, y)?.closest('.graph__scroll') ?? null) !== null;
+  }, point);
+}
+
 /** Open a row, scroll it out of view, open a diff, and hold what the list then shows. */
 async function broughtBack(page: Page): Promise<void> {
   const subject = (await page.locator('.row--open .row__subject').textContent()) ?? '';
@@ -209,7 +221,9 @@ async function broughtBack(page: Page): Promise<void> {
   // neither that nor another file brings the row back.
   const column = await boxOf(page, '.graph__canvas');
   const shown = await scrollTop(page);
-  await page.mouse.move(column.left + column.width / 2, column.top + LIST_ROW);
+  const point = { x: column.left + LIST_ROW / 2, y: column.top + LIST_ROW / 2 };
+  expect(await reachesList(page, point)).toBe(true);
+  await page.mouse.move(point.x, point.y);
   await page.mouse.wheel(0, 2000);
   await expect.poll(() => scrollTop(page)).toBeGreaterThan(shown);
   await expect.poll(() => openRowInList(page)).toBe(false);
