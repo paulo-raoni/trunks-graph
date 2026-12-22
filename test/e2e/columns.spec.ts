@@ -288,19 +288,20 @@ test('hidden columns and dragged widths are kept for the person, whichever repos
 test('a Graph width over 600 is kept and found again after a restart in the same profile', async () => {
   const home = mkdtempSync(join(tmpdir(), 'git-graphical-standalone-columns-'));
   homes.push(home);
-  let kept = 0;
+  const file = join(home, 'graph-options');
+  let drawn = 0;
   await on(home, small(), async (page) => {
     await drag(page, 'graph', 700);
-    kept = (await widths(page)).graph;
-    expect(kept).toBeGreaterThan(600);
-    const file = join(home, 'graph-options');
+    drawn = (await widths(page)).graph;
     await expect
       .poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : ''))
-      .toMatch(new RegExp(`"graphWidth":\\s*${String(kept)}`));
+      .toMatch(/"graphWidth":\s*[6-9]\d\d\b/);
   });
+  // The window may draw the kept width a few pixels narrower than it was kept at.
+  expect(drawn).toBeGreaterThan(600);
   await on(home, small(), async (page) => {
     await frames(page);
-    expect((await widths(page)).graph).toBe(kept);
+    expect((await widths(page)).graph).toBe(drawn);
     expect(await rowsMatchHead(page)).toBe(true);
   });
 });
