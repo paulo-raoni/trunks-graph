@@ -34,7 +34,7 @@ import { forgetRows, resizePool, writeRows } from './pool-rows';
 import type { PoolState } from './pool-rows';
 import { listenKeys } from './keys';
 import { buildEmptyState, element } from './table-build';
-import { buildHead, createHeadMenu, listenHead, watchWidth, writeColumns } from './column-header';
+import { buildHead, createHeadMenu, listenHead, sizeColumns, watchWidth } from './column-header';
 import type { ColumnState } from './column-header';
 import { createTooltip, listenHover, setHovered, tooltipControlsOf } from './vertex-tooltip';
 
@@ -293,7 +293,7 @@ function paint(parts: TableParts, state: TableState): void {
 /** Size the columns for `page` under the options and the look in force. */
 function writeGraphWidth(parts: TableParts, state: TableState, page: GraphPage): void {
   state.wantedGraph = graphWidthOf(page, state.options, state.look, parts.view);
-  writeColumns(parts.view, state);
+  sizeColumns(parts, state);
 }
 
 /** Find the commits HEAD reaches, for muting the others, which `ancestorsOfHead` says when it can. */

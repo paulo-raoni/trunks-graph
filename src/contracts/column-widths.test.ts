@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  automaticGraphWidth,
   DEFAULT_GRAPH_OPTIONS,
+  graphDragCeiling,
+  MAX_GRAPH_COLUMN_WIDTH,
+  READABLE_DESCRIPTION_WIDTH,
   isWidth,
   keptGraphOptions,
   MAX_COLUMN_WIDTH,
@@ -205,7 +209,7 @@ describe('draggedWidth', () => {
 });
 
 describe('the limits of a width', () => {
-  it('are 40 for a text column, 64 for Graph and 600 for any', () => {
+  it('are 40 for a text column, 64 for Graph and 600 for a text column', () => {
     expect([MIN_COLUMN_WIDTH, MIN_GRAPH_COLUMN_WIDTH, MAX_COLUMN_WIDTH]).toEqual([40, 64, 600]);
   });
 
@@ -236,6 +240,8 @@ describe('keptGraphOptions, keeping the columns', () => {
     ['commitWidth', 599],
     ['graphWidth', 64],
     ['graphWidth', 600],
+    ['graphWidth', 601],
+    ['graphWidth', 10_000],
     ['graphWidth', null],
   ])('keeps %s as %j beside the other fields', (field, value) => {
     expect(keptGraphOptions({ [field]: value })).toEqual({
@@ -274,11 +280,47 @@ describe('keptGraphOptions, refusing the columns', () => {
     ['commitWidth', 84.5],
     ['commitWidth', null],
     ['graphWidth', 63],
-    ['graphWidth', 601],
+    ['graphWidth', 10_001],
     ['graphWidth', 100.5],
     ['graphWidth', '100'],
     ['graphWidth', Number.NaN],
   ])('refuses %s as %j', (field, value) => {
     expect(keptGraphOptions({ [field]: value })).toBeNull();
+  });
+});
+
+describe('automaticGraphWidth', () => {
+  const text = 132 + 148 + 84;
+  const aligned = {
+    ...DEFAULT_GRAPH_OPTIONS,
+    labelAlignment: 'branches-graph-tags-right' as const,
+  };
+  const noDate = { ...DEFAULT_GRAPH_OPTIONS, dateColumn: false };
+  const room = 1060 + text + READABLE_DESCRIPTION_WIDTH;
+
+  it.each([
+    ['the need when the room holds it', room, 1060, DEFAULT_GRAPH_OPTIONS, 1060],
+    ['a pixel less for a pixel short', room - 1, 1060, DEFAULT_GRAPH_OPTIONS, 1059],
+    ['the floor of 320 in a narrow table', 700, 1060, DEFAULT_GRAPH_OPTIONS, 320],
+    ['the need when it is under the floor', 100, 200, DEFAULT_GRAPH_OPTIONS, 200],
+    ['the floor of 480 when aligned', 700, 1060, aligned, 480],
+    ['the need in a table not measured', 0, 1060, DEFAULT_GRAPH_OPTIONS, 1060],
+    ['room of the shown columns only', 1000, 1060, noDate, 1000 - 232 - 320],
+    ['all the room with none shown', 1000, 1060, { ...DEFAULT_GRAPH_OPTIONS, ...none }, 680],
+  ])('is %s', (_name, available, needed, options, expected) => {
+    expect(automaticGraphWidth(available, needed, options)).toBe(expected);
+  });
+});
+
+describe('graphDragCeiling', () => {
+  const two = { ...DEFAULT_GRAPH_OPTIONS, authorColumn: false };
+  it.each([
+    [1265, DEFAULT_GRAPH_OPTIONS, 1265 - MIN_DESCRIPTION_WIDTH - 3 * MIN_COLUMN_WIDTH],
+    [1265, two, 1265 - MIN_DESCRIPTION_WIDTH - 2 * MIN_COLUMN_WIDTH],
+    [100, DEFAULT_GRAPH_OPTIONS, MIN_GRAPH_COLUMN_WIDTH],
+    [50_000, DEFAULT_GRAPH_OPTIONS, MAX_GRAPH_COLUMN_WIDTH],
+    [0, DEFAULT_GRAPH_OPTIONS, MAX_GRAPH_COLUMN_WIDTH],
+  ])('for a table of %i is %j', (available, options, expected) => {
+    expect(graphDragCeiling(available, options)).toBe(expected);
   });
 });

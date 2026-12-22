@@ -2,11 +2,17 @@ import { expect, test } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
 
 import {
+  automaticGraphWidth,
+  DEFAULT_GRAPH_OPTIONS,
+  drawnWidths,
+  graphDragCeiling,
   MIN_COLUMN_WIDTH,
   MIN_DESCRIPTION_WIDTH,
   MIN_GRAPH_COLUMN_WIDTH,
+  READABLE_DESCRIPTION_WIDTH,
 } from '../../src/contracts/index';
-import { laneCentreX, ROW_HEIGHT } from '../../src/ui/geometry';
+import type { GraphOptions } from '../../src/contracts/index';
+import { graphColumnWidth, laneCentreX, ROW_HEIGHT } from '../../src/ui/geometry';
 
 import {
   boxes,
@@ -50,6 +56,19 @@ async function onChaos(
   });
 }
 
+/** What the lanes of chaos's first page need: `maxLane` 74, read by the orchestrator on 2026-12-21. */
+const NEEDED = graphColumnWidth(74);
+
+/** The table's width, which no test writes down because the platform decides it. */
+const tableWidth = (page: Page): Promise<number> =>
+  page.evaluate<number>(`document.querySelector('.graph__scroll').clientWidth`);
+
+/** The Graph width the rule of E01-M05-S01 gives for the table as measured, as it is drawn. */
+async function ruled(page: Page, options: GraphOptions = DEFAULT_GRAPH_OPTIONS): Promise<number> {
+  const available = await tableWidth(page);
+  return drawnWidths(available, automaticGraphWidth(available, NEEDED, options), options).graph;
+}
+
 const say = (text: string): void => {
   process.stdout.write(`  ${text}\n`);
 };
@@ -64,7 +83,7 @@ async function printed(page: Page, label: string): Promise<Record<Column, number
 test('on chaos each divider moves the column the task names by the drag, and stops at its floor', async () => {
   await onChaos(async (_application, page) => {
     const start = await printed(page, 'chaos 1280x800 normal');
-    expect(start.graph).toBe(320);
+    expect(start.graph).toBe(await ruled(page));
     for (const column of DIVIDED) {
       for (const delta of [40, -40]) {
         const before = await widths(page);
@@ -86,7 +105,7 @@ test('on chaos each divider moves the column the task names by the drag, and sto
     expect((await widths(page)).commit).toBe(MIN_COLUMN_WIDTH);
     await drag(page, 'date', 300);
     expect((await widths(page)).date).toBe(MIN_COLUMN_WIDTH);
-    await drag(page, 'graph', -400);
+    await drag(page, 'graph', -(await widths(page)).graph);
     expect((await widths(page)).graph).toBe(MIN_GRAPH_COLUMN_WIDTH);
     await printed(page, 'chaos after the floors');
     expect(await rowsMatchHead(page)).toBe(true);
@@ -95,9 +114,10 @@ test('on chaos each divider moves the column the task names by the drag, and sto
 
 test('on chaos the canvas follows the Graph column and a vertex still shows its tooltip', async () => {
   await onChaos(async (_application, page) => {
+    const start = (await widths(page)).graph;
     await drag(page, 'graph', 40);
     const column = (await widths(page)).graph;
-    expect(column).toBe(360);
+    expect(column).toBe(start + 40);
     const canvas = await page.locator('.graph__canvas').boundingBox();
     expect(canvas?.width).toBe(column);
     const info = await pageInfo(page);
@@ -191,7 +211,12 @@ test('on chaos at 720 by 420 under Normal, every column lies inside the window a
     expect(await firstTrack(page)).toBe(head[0]);
     await setWindow(application, page, 1280, 800);
     const back = await printed(page, 'chaos 1280x800 normal again');
-    expect([back.graph, back.date, back.author, back.commit]).toEqual([320, 132, 148, 84]);
+    expect([back.graph, back.date, back.author, back.commit]).toEqual([
+      await ruled(page),
+      132,
+      148,
+      84,
+    ]);
   });
 });
 
@@ -204,7 +229,11 @@ test('on chaos at 720 by 420 under the aligned value, the text columns are 40 an
     await page.keyboard.press('Escape');
     await frames(page);
     const wide = await printed(page, 'chaos 1280x800 aligned');
-    expect(wide.graph).toBe(480);
+    const aligned = {
+      ...DEFAULT_GRAPH_OPTIONS,
+      labelAlignment: 'branches-graph-tags-right',
+    } as const;
+    expect(wide.graph).toBe(await ruled(page, aligned));
     await setWindow(application, page, 720, 420);
     const { client, head } = await checkedInside(page);
     await printed(page, 'chaos 720x420 aligned');
@@ -215,6 +244,100 @@ test('on chaos at 720 by 420 under the aligned value, the text columns are 40 an
     expect(await firstTrack(page)).toBe(head[0]);
     await setWindow(application, page, 1280, 800);
     const back = await printed(page, 'chaos 1280x800 aligned again');
-    expect([back.graph, back.date, back.author, back.commit]).toEqual([480, 132, 148, 84]);
+    expect([back.graph, back.date, back.author, back.commit]).toEqual([
+      await ruled(page, aligned),
+      132,
+      148,
+      84,
+    ]);
+  });
+});
+
+const CUT_TITLE = 'Some branches are cut off. Drag the edge or widen the window to see more.';
+
+/** Whether the view says its graph is cut, by class and by the Graph heading's title. */
+async function cutState(page: Page): Promise<[boolean, string | null]> {
+  return page.evaluate<[boolean, string | null]>(`[
+    document.querySelector('.graph').classList.contains('graph--cut'),
+    document.querySelector('.graph__heading--graph').getAttribute('title'),
+  ]`);
+}
+
+test('on chaos the automatic width is what the rule gives at two window sizes, and says when it cuts', async () => {
+  await onChaos(async (application, page) => {
+    const narrow = await printed(page, 'chaos 1280x800 automatic');
+    expect(narrow.graph).toBe(await ruled(page));
+    expect(narrow.graph).toBeGreaterThan(320);
+    expect(narrow.graph).toBeLessThan(NEEDED);
+    expect(await cutState(page)).toEqual([true, CUT_TITLE]);
+    await setWindow(application, page, 1900, 1000);
+    const wide = await printed(page, 'chaos 1900x1000 automatic');
+    expect(wide.graph).toBe(await ruled(page));
+    expect(wide.graph).toBeGreaterThan(narrow.graph);
+    expect(wide.graph).toBe(NEEDED);
+    expect(await cutState(page)).toEqual([false, null]);
+    expect(await rowsMatchHead(page)).toBe(true);
+  });
+});
+
+test('on chaos a drag goes past 600 to the ceiling the window gives, and a column of 100 is cut', async () => {
+  await onChaos(async (_application, page) => {
+    const available = await tableWidth(page);
+    const ceiling = graphDragCeiling(available, DEFAULT_GRAPH_OPTIONS);
+    const reachable = drawnWidths(available, ceiling, DEFAULT_GRAPH_OPTIONS).graph;
+    await drag(page, 'graph', 2000);
+    expect((await widths(page)).graph).toBe(reachable);
+    expect(reachable).toBeGreaterThan(600);
+    await drag(page, 'graph', 100);
+    expect((await widths(page)).graph).toBe(reachable);
+    expect((await cutState(page))[0]).toBe(true);
+    await drag(page, 'graph', 100 - reachable);
+    expect((await widths(page)).graph).toBe(100);
+    expect(await cutState(page)).toEqual([true, CUT_TITLE]);
+    expect(await rowsMatchHead(page)).toBe(true);
+  });
+});
+
+test('on chaos, resizing a text column while the width is automatic moves Graph, and with a kept width Description', async () => {
+  await onChaos(async (_application, page) => {
+    const before = await widths(page);
+    await drag(page, 'commit', -40);
+    const after = await widths(page);
+    expect(after.commit).toBe(before.commit + 40);
+    expect(after.graph).toBe(before.graph - 40);
+    expect(after.description).toBe(READABLE_DESCRIPTION_WIDTH);
+    await drag(page, 'graph', 20);
+    const kept = await widths(page);
+    await drag(page, 'commit', 20);
+    const last = await widths(page);
+    expect([last.graph, last.description]).toEqual([kept.graph, kept.description + 20]);
+  });
+});
+
+test('on chaos the first width written is the one the rule gives, never the unlimited one', async () => {
+  test.setTimeout(SLOW);
+  await withOwnProfile({ open: fixture('chaos', 'chaos', 3000) }, async (application) => {
+    const page = await application.firstWindow();
+    await page.waitForSelector('.graph', { state: 'attached' });
+    await page.evaluate(`(() => {
+      const view = document.querySelector('.graph');
+      window.__written = [];
+      new MutationObserver(() => {
+        const now = view.style.getPropertyValue('--graph-width');
+        if (now !== '' && now !== window.__written.at(-1)) window.__written.push(now);
+      }).observe(view, { attributes: true, attributeFilter: ['style'] });
+    })()`);
+    await expect(page.locator(ROWS).first()).toBeVisible({ timeout: 120_000 });
+    await frames(page);
+    const written = await page.evaluate<string[]>(`window.__written`);
+    say(`chaos first writes of --graph-width: ${written.join(', ')}`);
+    expect(written.length).toBeGreaterThan(0);
+    // The table is measured before its spacer is sized, so the scroll bar's width is not yet
+    // taken off: the first width is the rule's for the table a scroll bar wider than the final.
+    const first = Number.parseFloat(written[0] ?? '');
+    const settled = await ruled(page);
+    expect(first).toBeGreaterThanOrEqual(settled);
+    expect(first).toBeLessThanOrEqual(settled + 20);
+    expect(written).not.toContain(`${String(NEEDED)}px`);
   });
 });

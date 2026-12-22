@@ -741,6 +741,15 @@ body {
   pointer-events: none;
 }
 
+/*
+ * A graph drawn narrower than its lanes need (E01-M05-S01) fades out over the canvas's
+ * last 24 pixels, so a cut graph does not read as a whole one. A mask touches the
+ * drawing alone and adds no element.
+ */
+.graph--cut .graph__canvas {
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+}
+
 .graph__more {
   display: block;
   margin: 6px 8px 10px;

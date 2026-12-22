@@ -4,6 +4,7 @@ import { UNKNOWN_INDEX } from '../../src/contracts/index';
 import { laneCentreX, ROW_HEIGHT, VERTEX_RADIUS } from '../../src/ui/geometry';
 import { laneColour } from '../../src/ui/palette';
 
+import { drag } from './columns-support';
 import { removeOwnFixtures } from './support/fixtures';
 import {
   baselineCanvas,
@@ -163,6 +164,8 @@ test('under an open area the box follows the vertex drawn there, and none inside
 
 test('a vertex past the column`s edge, on a row with no label, shows no box and no change of pointer', async () => {
   await withWindow(wideCopy(), async (page) => {
+    // The column is as wide as its 27 lanes need, so it is dragged narrower to cut some.
+    await drag(page, 'graph', -100);
     const info = await pageInfo(page);
     const canvas = await boxOf(page, '.graph__canvas');
     const row = info.lanes.findIndex(

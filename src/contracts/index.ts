@@ -285,6 +285,7 @@ export {
   keptGraphOptions,
   LABEL_ALIGNMENTS,
   MAX_COLUMN_WIDTH,
+  MAX_GRAPH_COLUMN_WIDTH,
   MIN_COLUMN_WIDTH,
   MIN_GRAPH_COLUMN_WIDTH,
   UNCOMMITTED_DRAWINGS,
@@ -303,7 +304,14 @@ export type {
 export { ancestorsOfHead, headAncestorMarks, isMutedRow } from './muted-rows';
 
 /** What width each column is drawn at, and how far a drag takes one (E01-M02-S09). */
-export { draggedWidth, drawnWidths, MIN_DESCRIPTION_WIDTH } from './column-widths';
+export {
+  automaticGraphWidth,
+  draggedWidth,
+  drawnWidths,
+  graphDragCeiling,
+  MIN_DESCRIPTION_WIDTH,
+  READABLE_DESCRIPTION_WIDTH,
+} from './column-widths';
 export type { ColumnWidths } from './column-widths';
 
 /** Where a reference label sits, and how far right a row's lines reach (E01-M02-S07). */

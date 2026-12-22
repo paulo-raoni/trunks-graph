@@ -140,7 +140,7 @@ export interface GraphOptions {
   readonly authorWidth: number;
   /** How wide the Commit column is wanted, in pixels. */
   readonly commitWidth: number;
-  /** How wide the Graph column is wanted, or `null` for the width its lanes and labels need. */
+  /** How wide the Graph column is wanted, or `null` for the width its lanes and labels need, as the window allows. */
   readonly graphWidth: number | null;
   /** The entries of the context menus that are hidden, each by its menu and action, in `MENU_ACTION_KEYS`' order. */
   readonly hiddenMenuActions: readonly MenuActionKey[];
@@ -154,6 +154,13 @@ export const MAX_COLUMN_WIDTH = 600;
 
 /** The narrowest the Graph column is wanted, in pixels: a copy of `MIN_GRAPH_WIDTH` of `src/ui/geometry.ts`. */
 export const MIN_GRAPH_COLUMN_WIDTH = 64;
+
+/**
+ * The widest a kept Graph width may be, in pixels: a sanity bound on a file, not a design
+ * limit. How far a drag goes is the window's room (`graphDragCeiling` of
+ * `./column-widths`), and a graph of 700 lanes needs about this much.
+ */
+export const MAX_GRAPH_COLUMN_WIDTH = 10_000;
 
 /**
  * The options a person who never chose one has: the author date, as date and
@@ -188,11 +195,13 @@ function isBoolean(value: unknown): value is boolean {
   return typeof value === 'boolean';
 }
 
-/** Whether `value` is a whole number from `floor` to {@link MAX_COLUMN_WIDTH}. */
-export function isWidth(value: unknown, floor: number): value is number {
-  return (
-    Number.isInteger(value) && (value as number) >= floor && (value as number) <= MAX_COLUMN_WIDTH
-  );
+/** Whether `value` is a whole number from `floor` to `ceiling`, which is {@link MAX_COLUMN_WIDTH} unless given. */
+export function isWidth(
+  value: unknown,
+  floor: number,
+  ceiling = MAX_COLUMN_WIDTH,
+): value is number {
+  return Number.isInteger(value) && (value as number) >= floor && (value as number) <= ceiling;
 }
 
 /** One colour as a colour control reports it: `#`, then six lower-case hex digits. */
@@ -306,7 +315,7 @@ function checkedWidths(
     !isWidth(dateWidth, MIN_COLUMN_WIDTH) ||
     !isWidth(authorWidth, MIN_COLUMN_WIDTH) ||
     !isWidth(commitWidth, MIN_COLUMN_WIDTH) ||
-    (graphWidth !== null && !isWidth(graphWidth, MIN_GRAPH_COLUMN_WIDTH))
+    (graphWidth !== null && !isWidth(graphWidth, MIN_GRAPH_COLUMN_WIDTH, MAX_GRAPH_COLUMN_WIDTH))
   ) {
     return null;
   }

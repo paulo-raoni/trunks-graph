@@ -5,7 +5,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { rightmostLane } from '../../src/contracts/index';
 import type { LayoutRows } from '../../src/contracts/index';
-import { laneCentreX, LANE_WIDTH, ROW_HEIGHT } from '../../src/ui/geometry';
+import { graphColumnWidth, laneCentreX, LANE_WIDTH, ROW_HEIGHT } from '../../src/ui/geometry';
 
 import { readCanvas } from './support/budgets-page';
 import { fixture, ownFixture, removeOwnFixtures, withOwnProfile } from './support/fixtures';
@@ -287,7 +287,8 @@ test('on chaos, angular and aligned labels hold over the first 300 rows and the 
     const normalWidth = await widthNow();
     await style.selectOption({ label: 'Angular' });
     await alignment(page).selectOption({ label: ALIGNED });
-    await expect.poll(widthNow).toBeGreaterThan(normalWidth);
+    // E01-M05-S01: the same rule under both, but for the floor of 320 or 480.
+    await expect.poll(widthNow).toBe(Math.min(graphColumnWidth(74), Math.max(480, normalWidth)));
     process.stdout.write(
       `  Graph column on chaos: normal ${String(normalWidth)} px, aligned ${String(await widthNow())} px\n`,
     );
