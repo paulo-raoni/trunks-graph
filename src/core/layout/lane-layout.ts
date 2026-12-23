@@ -92,9 +92,9 @@ const COLOUR_MASK = 0x7f;
  * The index is the lane's **low seven bits**, so it never reaches
  * `UNCOMMITTED_COLOUR`, 255, which is the uncommitted row's alone. Until
  * E04-M01-S14 it was the lane's low eight bits. The two differ only for a lane of
- * 128 or more, and the column clips the graph at 320 pixels (`graphColumnWidth`
- * of `src/ui/geometry.ts`), past which no lane above 21 is drawn: 12 + 21 × 14 is
- * 306. A mask and not `lane % 255`, which kept every lane but 255 as it was:
+ * 128 or more, past 1800 pixels of lanes (`graphColumnWidth` of
+ * `src/ui/geometry.ts`: 12 + 128 × 14 is 1804), which the Graph column draws only
+ * where the window or a drag gives it that width. A mask and not `lane % 255`, which kept every lane but 255 as it was:
  * measured by E04-M01-S14, the modulo made the timed layout benchmark
  * (`perf/layout.timed.perf.test.ts`) read 0.70 to 0.81 microseconds a commit
  * against 0.58 to 0.62 at the base, and the mask 0.57 to 0.613 against 0.569 to

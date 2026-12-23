@@ -90,10 +90,10 @@ test('every slot holds one row of the drawn window, and the rest hold none', () 
   expect(short.filter((row) => row === -1)).toHaveLength(size - 2);
 });
 
-test('the graph column is as wide as its page needs, between two bounds', () => {
+test('the graph column is as wide as its page needs, and no less than 64', () => {
   expect(graphColumnWidth(3)).toBe(2 * GRAPH_PADDING + 3 * LANE_WIDTH);
   expect(graphColumnWidth(0)).toBe(64);
-  expect(graphColumnWidth(400)).toBe(320);
+  expect(graphColumnWidth(400)).toBe(2 * GRAPH_PADDING + 400 * LANE_WIDTH);
   expect(laneCentreX(0)).toBe(GRAPH_PADDING);
   expect(laneCentreX(3)).toBe(GRAPH_PADDING + 3 * LANE_WIDTH);
 });

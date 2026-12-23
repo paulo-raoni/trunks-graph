@@ -137,7 +137,9 @@ export const STASH_CENTRE_RADIUS = VERTEX_RADIUS / 3;
 export const VERTEX_HIT_RADIUS = VERTEX_RADIUS * 2;
 
 /**
- * The narrowest and widest the graph column is allowed to be drawn.
+ * The narrowest the graph column is allowed to be drawn: it has no widest, because the
+ * column is as wide as its lanes need and the window decides how much of that is drawn
+ * (`automaticGraphWidth` and `drawnWidths` of the contracts ring, E01-M05-S01).
  *
  * The floor is not about the graph, which needs 38 pixels for a page one lane
  * wide: it is the column's own heading. At 48 pixels the head read `Gra…` in
@@ -145,7 +147,6 @@ export const VERTEX_HIT_RADIUS = VERTEX_RADIUS * 2;
  * fit beside the eight pixels of padding each row's cells carry.
  */
 const MIN_GRAPH_WIDTH = 64;
-const MAX_GRAPH_WIDTH = 320;
 
 /**
  * Rows a viewport of this height can show at once.
@@ -243,14 +244,13 @@ export function laneCentreX(lane: number): number {
  * This is the width the page wants, settled once per page rather than per frame,
  * and it is the one number about the column that the page gets to decide. A
  * width a person dragged the column to (E01-M02-S09) replaces it, and a narrow
- * window may draw the column narrower (`drawnWidths`). It is clamped at both ends: a
- * one-lane repository still gets a column wide enough to read, and a graph wider
- * than twenty lanes stops widening and has its right-hand lanes clipped by the
- * canvas rather than squeezing every text column off the window.
+ * window may draw the column narrower (`drawnWidths`). It is clamped at the floor
+ * only: a one-lane repository still gets a column wide enough to read, and a wide
+ * graph gets all the width its lanes need, which the window then limits.
  */
 export function graphColumnWidth(maxLane: number): number {
   const wanted = 2 * GRAPH_PADDING + Math.max(maxLane, 0) * LANE_WIDTH;
-  return Math.min(Math.max(wanted, MIN_GRAPH_WIDTH), MAX_GRAPH_WIDTH);
+  return Math.max(wanted, MIN_GRAPH_WIDTH);
 }
 
 /** Half a row: from a row's edge to its centre height. */

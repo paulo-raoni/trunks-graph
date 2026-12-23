@@ -186,7 +186,7 @@ test('the select starts on UTF-8, rereads the same file under another encoding, 
       'Chinese Traditional (Big5)',
       'Korean (EUC-KR)',
     ]);
-    expect((await rowsOf(page)).join('\n')).toContain('�');
+    await expect.poll(async () => (await rowsOf(page)).join('\n')).toContain('�');
     await select.selectOption('windows-1252');
     await expect.poll(() => rowsOf(page)).toEqual(WEST_ROWS);
     // A key on the focused select is the select's: Escape does not close the view.
@@ -216,7 +216,7 @@ test('the select starts on UTF-8, rereads the same file under another encoding, 
   await withWindow(home, other, async (page) => {
     await openFile(page, WEST);
     await expect(page.locator(SELECT)).toHaveValue('utf-8');
-    expect((await rowsOf(page)).join('\n')).toContain('�');
+    await expect.poll(async () => (await rowsOf(page)).join('\n')).toContain('�');
   });
 });
 

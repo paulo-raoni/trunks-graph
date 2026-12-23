@@ -192,8 +192,9 @@ export function diffTitleOf(
 
 /**
  * The place the details area is drawn in: docked while a diff is shown, because the
- * diff covers the list and the area must stay where a person can reach it, and the
- * place a person chose otherwise. The chosen place is never changed by this.
+ * diff takes the list's width to the right of the Graph column and the area must stay
+ * where a person can reach it, and the place a person chose otherwise. The chosen
+ * place is never changed by this.
  */
 export function placeInForce(chosen: DetailsPlace, diffShown: boolean): DetailsPlace {
   return diffShown ? 'docked' : chosen;

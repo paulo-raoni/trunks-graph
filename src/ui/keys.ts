@@ -24,9 +24,11 @@ import type { PanelParts, PanelState } from './details-panel';
  * - a key with Alt held, and Shift without Ctrl;
  * - an arrow with no details open: what the window already does with it stays
  *   (the view scrolling by arrows is E01-M03's);
- * - an arrow while a diff is shown (E04-M02-S05): the list they move through is
- *   covered, and the diff's body, which has the focus, scrolls by them. The files menu
- *   still comes first, for the arrows as for Escape.
+ * - an arrow while a diff is shown (E04-M02-S05): it never moves to another commit,
+ *   though the graph is beside the diff (E01-M05-S02), and is left to the browser, which
+ *   scrolls the diff's body while it has the focus, as each opening gives it, and the
+ *   list after a click in the graph. The files menu still comes first, for the arrows
+ *   as for Escape.
  *
  * Ctrl is `ctrlKey` or `metaKey` on every platform, so that Cmd works on macOS
  * without a platform test.

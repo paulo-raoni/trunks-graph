@@ -62,7 +62,8 @@ function labelledRows(page: GraphPage): readonly number[] {
  *
  * Under the aligned value it is the greater of the column the lanes need and, over
  * every row holding a label placed in the Graph column, that row's left edge plus
- * the labels' width plus {@link LABEL_GAP}, at most {@link MAX_ALIGNED_WIDTH}. The
+ * the labels' width plus {@link LABEL_GAP} capped at {@link MAX_ALIGNED_WIDTH}: the cap is
+ * for the room labels ask for, and the lanes are never cut by it (E01-M05-S01). The
  * labels are built by the function the row write uses, laid out but not seen in a
  * holder inside `host`, and every width is read after one layout. It is called
  * once per page and once per change of the options, never per frame. Under the
@@ -93,10 +94,10 @@ export function graphWidthOf(
     }
   }
   host.append(measure);
-  let widest = base;
+  let widest = 0;
   for (const [at, holder] of [...measure.children].entries()) {
     widest = Math.max(widest, (lefts[at] ?? 0) + holder.getBoundingClientRect().width + LABEL_GAP);
   }
   measure.remove();
-  return Math.min(widest, MAX_ALIGNED_WIDTH);
+  return Math.max(base, Math.min(widest, MAX_ALIGNED_WIDTH));
 }

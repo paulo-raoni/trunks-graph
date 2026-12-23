@@ -34,7 +34,7 @@ import { forgetRows, resizePool, writeRows } from './pool-rows';
 import type { PoolState } from './pool-rows';
 import { listenKeys } from './keys';
 import { buildEmptyState, element } from './table-build';
-import { buildHead, createHeadMenu, listenHead, watchWidth, writeColumns } from './column-header';
+import { buildHead, createHeadMenu, listenHead, sizeColumns, watchWidth } from './column-header';
 import type { ColumnState } from './column-header';
 import { createTooltip, listenHover, setHovered, tooltipControlsOf } from './vertex-tooltip';
 
@@ -136,9 +136,9 @@ export interface GraphTableView extends ControlsView, ContextView {
   /** Register the listener that is asked to read the details of the row just opened. */
   readonly onDetails: (listener: DetailsListener) => void;
   /**
-   * Open the details of layout row `row` under it, or close them when they are
-   * that row's already: what a click on the row does, and what following a
-   * parent link does. A key does not call it: it opens a row with
+   * Open the details of layout row `row` under it. When they are that row's
+   * already, close the diff view and keep them, or close them when no diff is shown:
+   * what a click on the row does, and what following a parent link does. A key does not call it: it opens a row with
    * `openDetails` of `./details-panel` and never closes (`./keys`, E04-M01-S11).
    */
   readonly toggleDetails: (row: number) => void;
@@ -293,7 +293,7 @@ function paint(parts: TableParts, state: TableState): void {
 /** Size the columns for `page` under the options and the look in force. */
 function writeGraphWidth(parts: TableParts, state: TableState, page: GraphPage): void {
   state.wantedGraph = graphWidthOf(page, state.options, state.look, parts.view);
-  writeColumns(parts.view, state);
+  sizeColumns(parts, state);
 }
 
 /** Find the commits HEAD reaches, for muting the others, which `ancestorsOfHead` says when it can. */

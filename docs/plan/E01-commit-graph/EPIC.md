@@ -19,6 +19,10 @@ hidden, the drawing itself, reference labels, the columns, message rendering, re
 - Everything reached **from** a row: the details view (E04), filtering and find (E03), actions (E05).
 - Repository management around the view (E02), repository settings (E06), packaging (E07).
 
+One exception, approved by the owner on 2026-12-21 with E01-M05: that milestone moves where E04-M02's diff view sits, beside the
+graph instead of over it, because the change is about keeping the graph in view and shares its files with the Graph
+column's width (`M05-graph-in-view/MILESTONE.md`).
+
 ## Milestones
 
 | ID | title | state |
@@ -27,5 +31,7 @@ hidden, the drawing itself, reference labels, the columns, message rendering, re
 | E01-M02 | Graph fidelity | delivered, `v0.6.0` (2026-12-14) |
 | E01-M03 | Live view | planned |
 | E01-M04 | Message rendering | planned |
+| E01-M05 | Graph in view | in flight |
 
-Outcomes are in `docs/PLAN.md` §2. Approved with the plan on 2026-09-11 (`AGENTS.md` §2).
+Outcomes are in `docs/PLAN.md` §2. Approved with the plan on 2026-09-11 (`AGENTS.md` §2). E01-M05 was
+approved by the owner on 2026-12-21.

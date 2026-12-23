@@ -7,8 +7,8 @@ import { fixture, withOwnProfile } from './support/fixtures';
  * What the diff view stacks over and what it keeps (E04-M02-S05), in a second view fed
  * by hand as `diff-view-race.spec.ts` feeds one, with sixty files so that the files
  * pane scrolls and a message of eighty lines so that the info pane does: the area keeps
- * the scroll of both when it changes home, the list's sticky head is under the view and
- * the Branches list over it, and the panel dragged to its room leaves the view a head and
+ * the scroll of both when it changes home, the list's sticky head is under the view past
+ * the Graph heading and the Branches list over it, and the panel dragged to its room leaves the view a head and
  * a body of three rows to read, the notes scrolling above it.
  *
  * The constants are literals: 18 pixels a diff row (`DIFF_ROW_HEIGHT` of
@@ -172,6 +172,23 @@ async function withSecondView(body: (page: Page) => Promise<void>): Promise<void
   });
 }
 
+/** Whether a hit at the centre of the Graph heading lands in the list's head, not the view. */
+function headingIsHit(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const scope = globalThis as unknown as {
+      document: {
+        querySelector: (at: string) => {
+          getBoundingClientRect: () => { x: number; y: number; width: number; height: number };
+        };
+        elementFromPoint: (x: number, y: number) => { closest: (at: string) => unknown } | null;
+      };
+    };
+    const box = scope.document.querySelector('.graph__heading--graph').getBoundingClientRect();
+    const found = scope.document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return found?.closest('.graph__head') !== null;
+  });
+}
+
 test('the area keeps the scroll of its files pane and of its info pane through the diff view', async () => {
   test.setTimeout(240_000);
   await withSecondView(async (page) => {
@@ -207,7 +224,7 @@ test('the area keeps the scroll of its files pane and of its info pane through t
   });
 });
 
-test('the list head is under the view and the Branches list over it', async () => {
+test('the list head is under the view past the Graph heading, and the Branches list over it', async () => {
   test.setTimeout(240_000);
   await withSecondView(async (page) => {
     await show(page, 'f03.txt');
@@ -228,6 +245,7 @@ test('the list head is under the view and the Branches list over it', async () =
       };
     });
     expect(head).toEqual({ inside: true, ofHead: false });
+    expect(await headingIsHit(page)).toBe(true);
     await page.locator('.branches__box').click();
     const options = page.locator('.branches__popup [role=option]');
     await expect(options.first()).toBeVisible();
