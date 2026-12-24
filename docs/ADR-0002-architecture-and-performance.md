@@ -70,7 +70,8 @@ collide, because the only thing they share is `contracts/`, which is frozen befo
 >   stands, in a browser.
 > - Nothing imports either of them, and `ui/` still talks only through the bridge and does not know which one it has.
 >
-> The slice that creates each folder adds its rule to `gates:boundaries` and watches it fail. The alternative weighed was to
+> E08-M01-S02, which creates `export/`, adds the rules of both folders to `gates:boundaries` and watches each fail,
+> because E08-M01-S03 creates `web/` beside it and two lanes of a wave share no file. The alternative weighed was to
 > put both under `app/`. It was not taken: `app/` is where Electron is allowed, and neither program may reach it.
 
 ## Decision 2 · Processes, and where work happens
