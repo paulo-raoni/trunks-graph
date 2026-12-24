@@ -37,9 +37,9 @@ The snapshot is UTF-8 JSON, minified by default. Its keys are short because ever
     "commitUrl": "https://github.com/<owner>/<repo>/commit/{hash}"   // optional; {hash} is replaced
   },
   "window": { "count": <commits in this file>, "truncated": <true if older commits exist> },
-  "head": { "n": "<checked-out branch, or null when detached>", "c": <commit index, or -1 when outside the window> },
+  "head": { "n": "<checked-out branch, or null when detached>", "c": <commit index, or -1 when unborn or outside the window> },
   "authors": [ "<author name>" ],
-  "refs": [ { "n": "<name>", "k": "branch|remote|remote-head|tag", "c": <commit index>, "f": <flags, absent when 0> } ],
+  "refs": [ { "n": "<name>", "k": "branch|remote|remote-head|tag", "c": <commit index, or -1 for a remote-head outside the window>, "f": <flags, absent when 0> } ],
   "commits": [
     {
       "h": "<full hash>",
@@ -47,6 +47,8 @@ The snapshot is UTF-8 JSON, minified by default. Its keys are short because ever
       "a": <index into authors>,
       "t": <author time, Unix seconds>,
       "d": <commit time, Unix seconds, absent when it equals t>,
+      "z": <author's offset from UTC in minutes, absent when 0>,
+      "w": <committer's offset from UTC in minutes, absent when it equals z, or 0 when z is absent>,
       "s": "<subject>",
       "x": <lane column>,
       "k": <lane colour index>,
@@ -63,7 +65,11 @@ The snapshot is UTF-8 JSON, minified by default. Its keys are short because ever
   bits of `RowFlag` and `RefFlag` in `src/contracts/`. Changed on 2026-12-24, before the first slice of E08-M01.
 - `authors` lists each name once, in the order it first appears. Two people with one name are one entry, because nothing
   else about them is in the file.
-- A reference whose commit is outside the window is not listed.
+- A reference whose commit is outside the window is not listed, except a `remote-head`, which is listed with `c` -1: the
+  renderer learns the names of the remotes from these, and combines the labels inside the window by them.
+- `z` and `w` are there because the desktop application spells each date in the offset recorded with it (`dateText` in
+  `src/contracts/date-text.ts`). Without them the demo would show another hour, and near midnight another day.
+- `commitUrl`, when present, starts with `https://` or `http://` and contains `{hash}`.
 - Commits are listed newest first, in the order the desktop application draws them. An index is a position in
   `commits`.
 - **The layout is computed by the exporter**, with the same lane layout engine the desktop application uses. The
@@ -74,7 +80,9 @@ The snapshot is UTF-8 JSON, minified by default. Its keys are short because ever
   snapshot gives a clean diff.
 - The format is frozen when schema version 1 is released, at the promotion of E08-M01. Before then this section may
   change.
-- A change that an older component cannot read raises `schemaVersion`.
+- A reader ignores a key it does not know, so a key may be added without raising `schemaVersion` when a reader that
+  ignores it still draws a right graph. Any other change raises `schemaVersion`.
+- A key that may be absent reads the same when it is written with the value its absence stands for.
 
 **Size target (the consumer's):** at most about 300 KB uncompressed for the default window.
 
