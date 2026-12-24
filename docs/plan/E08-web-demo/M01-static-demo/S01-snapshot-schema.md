@@ -25,6 +25,11 @@ application calls them yet; the exporter and the browser build of this milestone
 - **What a page read back does not have**: e-mail addresses (empty strings), committers (the author stands for them),
   and a working tree beyond HEAD (clean).
 
+- **The round-trip test checks a layout before joining it to a page.** `addPage` sizes its arrays from the last
+  segment offset. Under the mutant of `pushSegment` that counts segments downwards, the offsets wrap to about four
+  thousand million, and the test's process passed 4 GB in 4 s (measured by this slice's executor on 2026-12-24, the
+  mutant applied by hand in a Linux container). With the check it fails a named case at under 0.4 GB.
+
 ## What was measured, and how
 
 A throwaway script, not committed, read the newest 1000 commits through the application's git adapter with stashes

@@ -114,7 +114,11 @@ function pageOf(repository: Repository): GraphPage {
     hasMore,
   };
   const block = createRowBlock();
-  return addPage(block, layoutReading(createLayoutState(), block, read), read);
+  const rows = layoutReading(createLayoutState(), block, read);
+  // Checked before the rows are appended: `addPage` sizes its arrays from the last
+  // offset, so a layout whose offsets are wrong would allocate without bound.
+  expect(rows.segmentOffsets[rows.rowCount]).toBe(rows.segmentFromLane.length);
+  return addPage(block, rows, read);
 }
 
 /** What a snapshot keeps of each commit. */
@@ -201,20 +205,25 @@ const REPOSITORIES: Readonly<Record<string, Repository>> = {
   },
 };
 
-describe.each(Object.entries(REPOSITORIES))('the round trip of %s', (_, repository) => {
+/** A repository's page, its snapshot's text and the page read back from it. */
+function roundTripOf(repository: Repository): { page: GraphPage; text: string; back: GraphPage } {
   const page = pageOf(repository);
   const text = written(page);
   const result = readSnapshot(JSON.parse(text));
   if (!result.ok) {
     throw new Error(result.message);
   }
-  const back = result.value.page;
+  return { page, text, back: result.value.page };
+}
 
+describe.each(Object.entries(REPOSITORIES))('the round trip of %s', (_, repository) => {
   it('draws the same layout', () => {
+    const { page, back } = roundTripOf(repository);
     expect(back.layout).toEqual(page.layout);
   });
 
   it('holds the same commits, references and head', () => {
+    const { page, back } = roundTripOf(repository);
     expect(commitsRead(back)).toEqual(commitsRead(page));
     expect(refsRead(back)).toEqual(refsRead(page));
     expect(refCount(back.refs)).toBe(refsRead(page).length);
@@ -223,6 +232,7 @@ describe.each(Object.entries(REPOSITORIES))('the round trip of %s', (_, reposito
   });
 
   it('is written again as the same bytes', () => {
+    const { page, text, back } = roundTripOf(repository);
     expect(written(back)).toBe(text);
     expect(written(page)).toBe(text);
   });
