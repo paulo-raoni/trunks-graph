@@ -41,7 +41,7 @@ static files.
 
 | ID | title | state |
 | --- | --- | --- |
-| E08-M01 | Static demo | approved, planned after E01-M05 |
+| E08-M01 | Static demo | in flight |
 
 Outcomes are in `docs/PLAN.md` §2.
 

@@ -31,7 +31,7 @@ column's width (`M05-graph-in-view/MILESTONE.md`).
 | E01-M02 | Graph fidelity | delivered, `v0.6.0` (2026-12-14) |
 | E01-M03 | Live view | planned |
 | E01-M04 | Message rendering | planned |
-| E01-M05 | Graph in view | in flight |
+| E01-M05 | Graph in view | delivered, `v0.9.0` (2026-12-24) |
 
 Outcomes are in `docs/PLAN.md` §2. Approved with the plan on 2026-09-11 (`AGENTS.md` §2). E01-M05 was
 approved by the owner on 2026-12-21.

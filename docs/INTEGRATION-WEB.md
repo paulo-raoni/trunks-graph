@@ -31,28 +31,39 @@ The snapshot is UTF-8 JSON, minified by default. Its keys are short because ever
 ```
 {
   "schemaVersion": 1,
-  "generator": "git-graphical-standalone <version>",
+  "generator": "trunks-graph <version>",
   "repository": {
     "name": "<display name>",
     "commitUrl": "https://github.com/<owner>/<repo>/commit/{hash}"   // optional; {hash} is replaced
   },
   "window": { "count": <commits in this file>, "truncated": <true if older commits exist> },
-  "refs": [ { "n": "<name>", "k": "head|branch|remote|tag", "c": <commit index> } ],
+  "head": { "n": "<checked-out branch, or null when detached>", "c": <commit index, or -1 when outside the window> },
+  "authors": [ "<author name>" ],
+  "refs": [ { "n": "<name>", "k": "branch|remote|remote-head|tag", "c": <commit index>, "f": <flags, absent when 0> } ],
   "commits": [
     {
       "h": "<full hash>",
       "p": [<parent commit index, or -1 when the parent is outside the window>],
-      "a": "<author name>",
+      "a": <index into authors>,
       "t": <author time, Unix seconds>,
+      "d": <commit time, Unix seconds, absent when it equals t>,
       "s": "<subject>",
       "x": <lane column>,
-      "k": <lane colour index>
+      "k": <lane colour index>,
+      "f": <row flags, absent when 0>,
+      "e": [<lane at the row's top>, <lane at its foot>, <colour index>, ...]
     }
-  ],
-  "edges": [ [<from commit index>, <to commit index>, <colour index>, [<column at each row between them>]] ]
+  ]
 }
 ```
 
+- `e` holds the lines crossing the commit's row, three numbers to a line, in the order they are drawn. It takes the place
+  of the draft's top-level `edges`: it is what the desktop application's renderer reads (`LayoutRows` in
+  `src/contracts/layout.ts`), so nothing lays a line out a second time. The flags of a row and of a reference are the
+  bits of `RowFlag` and `RefFlag` in `src/contracts/`. Changed on 2026-12-24, before the first slice of E08-M01.
+- `authors` lists each name once, in the order it first appears. Two people with one name are one entry, because nothing
+  else about them is in the file.
+- A reference whose commit is outside the window is not listed.
 - Commits are listed newest first, in the order the desktop application draws them. An index is a position in
   `commits`.
 - **The layout is computed by the exporter**, with the same lane layout engine the desktop application uses. The
@@ -61,8 +72,8 @@ The snapshot is UTF-8 JSON, minified by default. Its keys are short because ever
   or the stash. A snapshot carries only what the page shows.
 - **Deterministic:** the same repository state and the same options produce the same bytes, so that regenerating a
   snapshot gives a clean diff.
-- The exact encoding of `edges` is settled by the slice that writes the exporter, and is frozen when schema
-  version 1 is released. Before then this section may change.
+- The format is frozen when schema version 1 is released, at the promotion of E08-M01. Before then this section may
+  change.
 - A change that an older component cannot read raises `schemaVersion`.
 
 **Size target (the consumer's):** at most about 300 KB uncompressed for the default window.
