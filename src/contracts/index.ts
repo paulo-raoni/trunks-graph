@@ -399,3 +399,18 @@ export {
   vertexTooltipOf,
 } from './vertex-tooltip';
 export type { TooltipPlace, TooltipSize, VertexTooltip } from './vertex-tooltip';
+
+/**
+ * A graph page written as a schema-version-1 snapshot and read back
+ * (`docs/INTEGRATION-WEB.md` §2), for the exporter and the browser build of E08-M01.
+ */
+export { SNAPSHOT_SCHEMA_VERSION } from './snapshot';
+export type {
+  Snapshot,
+  SnapshotCommit,
+  SnapshotRead,
+  SnapshotRef,
+  SnapshotSource,
+} from './snapshot';
+export { snapshotOf } from './snapshot-write';
+export { readSnapshot } from './snapshot-read';

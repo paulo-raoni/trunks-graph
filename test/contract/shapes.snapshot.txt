@@ -531,11 +531,59 @@ value SHOW_ALL: BranchMenu
 
 value SHOW_ALL_LABEL: "Show All"
 
+value SNAPSHOT_SCHEMA_VERSION: 1
+
 interface ShownReferences {
     readonly showCommitsOnlyReferencedByTags: boolean
     readonly showRemoteBranches: boolean
     readonly showStashes: boolean
     readonly showTags: boolean
+}
+
+interface Snapshot {
+    readonly authors: readonly string[]
+    readonly commits: readonly SnapshotCommit[]
+    readonly generator: string
+    readonly head: { readonly n: string | null; readonly c: number; }
+    readonly refs: readonly SnapshotRef[]
+    readonly repository: { readonly name: string; readonly commitUrl?: string; }
+    readonly schemaVersion: number
+    readonly window: { readonly count: number; readonly truncated: boolean; }
+}
+
+interface SnapshotCommit {
+    readonly a: number
+    readonly d?: number
+    readonly e: readonly number[]
+    readonly f?: number
+    readonly h: string
+    readonly k: number
+    readonly p: readonly number[]
+    readonly s: string
+    readonly t: number
+    readonly w?: number
+    readonly x: number
+    readonly z?: number
+}
+
+interface SnapshotRead {
+    readonly commitUrl?: string
+    readonly generator: string
+    readonly name: string
+    readonly page: GraphPage
+}
+
+interface SnapshotRef {
+    readonly c: number
+    readonly f?: number
+    readonly k: "branch" | "tag" | "remote" | "remote-head"
+    readonly n: string
+}
+
+interface SnapshotSource {
+    readonly commitUrl?: string
+    readonly generator: string
+    readonly name: string
 }
 
 interface StartupRepository {
@@ -757,6 +805,8 @@ value pressShowAll: (menu: BranchMenu, clicks: number, entries: readonly BranchE
 
 value reachingMarks: (commits: CommitColumns, commit: number) => Uint8Array
 
+value readSnapshot: (value: unknown) => Result<SnapshotRead>
+
 value refCommitOf: (refs: Refs, ref: number) => number
 
 value refCount: (refs: Refs) => number
@@ -782,6 +832,8 @@ value selectionOf: (menu: BranchMenu, shown: ShownReferences, walk?: CommitWalk)
 value showingRemotes: (menu: BranchMenu, show: boolean) => BranchMenu
 
 value shownReferences: (selection: BranchSelection) => ShownReferences
+
+value snapshotOf: (page: GraphPage, source: SnapshotSource) => Snapshot
 
 value subjectOf: (columns: CommitColumns, row: number) => string
 
