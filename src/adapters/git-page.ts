@@ -60,8 +60,9 @@ import {
 import { runGit } from './git-process';
 
 /**
- * One page of a repository: five git invocations (six under a selection that follows
- * only first parents), four parsers (five), one store.
+ * One page of a repository: four git invocations (five under a selection that follows
+ * only first parents) and a fifth, the probe, only when one of them fails; four parsers
+ * (five), one store.
  *
  * This module holds no rule about what the output means
  * (`docs/ADR-0002-architecture-and-performance.md` decision 1). It obtains
@@ -75,9 +76,9 @@ import { runGit } from './git-process';
  * stream (`interleaveStashes` of `src/core/parse/stash-list.ts`). The stashes'
  * references join the reference listing after it, as they did when the listing
  * read them itself, so the references keep their order. The invocations are the
- * same five.
+ * same ones.
  *
- * **Under a selection that follows only first parents there is a sixth, read
+ * **Under a selection that follows only first parents there is one more, read
  * before the log** (E01-M02-S05): `git rev-list --first-parent` with the log's
  * revisions lists the commits the log will list, and each parent entry of the page
  * is marked drawn or not by it (`src/core/parse/listed-parents.ts`), because
@@ -351,24 +352,11 @@ function assemble(
   };
 }
 
-/**
- * One page of the repository at `request.repositoryPath`.
- *
- * The probe runs first and is the only place `FailureKind.NotARepository` comes
- * from: every other command would fail the same way on a path that is not a
- * repository, but only this one is asked a question whose whole answer is
- * whether it is.
- */
-export async function readGitPage(
+/** The reads of a page, each failing as git fails it. */
+async function readPageParts(
   executable: string,
   request: PageRequest,
 ): Promise<Result<RepositoryPage>> {
-  const probe = await runGit({ executable, args: repositoryProbeArgs(request.repositoryPath) });
-  if (!probe.ok) {
-    return probe.kind === FailureKind.GitMissing
-      ? probe
-      : { ...probe, kind: FailureKind.NotARepository };
-  }
   const stashes = await readShownStashes(executable, request);
   if (!stashes.ok) {
     return stashes;
@@ -386,4 +374,32 @@ export async function readGitPage(
     return status;
   }
   return { ok: true, value: assemble(request, commits.value, references.value, status.value) };
+}
+
+/**
+ * One page of the repository at `request.repositoryPath`.
+ *
+ * The page's reads run first. **The probe runs only when one of them fails**, and
+ * is the only place `FailureKind.NotARepository` comes from: every read would fail
+ * on a path that is not a repository, but only the probe is asked a question whose
+ * whole answer is whether it is one. When the probe fails too, its failure is the
+ * answer; when it succeeds, the read's own failure is. A cancelled read runs
+ * nothing more. An open of a repository starts no process for it, which pays for
+ * the read of the settings that stands before the page (`./git-trust.ts`).
+ */
+export async function readGitPage(
+  executable: string,
+  request: PageRequest,
+): Promise<Result<RepositoryPage>> {
+  const page = await readPageParts(executable, request);
+  if (page.ok || page.kind === FailureKind.Cancelled) {
+    return page;
+  }
+  const probe = await runGit({ executable, args: repositoryProbeArgs(request.repositoryPath) });
+  if (probe.ok) {
+    return page;
+  }
+  return probe.kind === FailureKind.GitMissing
+    ? probe
+    : { ...probe, kind: FailureKind.NotARepository };
 }

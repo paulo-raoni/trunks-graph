@@ -128,15 +128,15 @@
     "unit": "canvas redraws for 25 scroll events dispatched in one task"
   },
   "gitProcessesPerOpen": {
-    "baseline": 7,
-    "unit": "git processes started to open a repository named on the command line, counted by GIT_TRACE2_EVENT, with no stash: [without a stash: --version config rev-parse stash log for-each-ref status], seven, which is the baseline; with a stash one more, because git's own `stash list` starts a `log` of refs/stash: [with a stash: --version config rev-parse stash log log for-each-ref status]. Each command is the first word of the arguments; the lists are read by openedProcessesOf (perf/baselines.ts) and held by budgets-git.spec.ts and perf/baselines.perf.test.ts"
+    "baseline": 6,
+    "unit": "git processes started to open a repository named on the command line, counted by GIT_TRACE2_EVENT, with no stash: [without a stash: --version config stash log for-each-ref status], six, which is the baseline; with a stash one more, because git's own `stash list` starts a `log` of refs/stash: [with a stash: --version config stash log log for-each-ref status]. Each command is the first word of the arguments; the lists are read by openedProcessesOf (perf/baselines.ts) and held by budgets-git.spec.ts and perf/baselines.perf.test.ts"
   },
   "gitProcessesPerRefresh": {
-    "baseline": 6,
+    "baseline": 5,
     "unit": "git processes started per Refresh, counted by GIT_TRACE2_EVENT"
   },
   "gitProcessesPerLoadMore": {
-    "baseline": 6,
+    "baseline": 5,
     "unit": "git processes started per Load More, the worst of five presses, counted by GIT_TRACE2_EVENT"
   },
   "loadMoreReadGrowth": {

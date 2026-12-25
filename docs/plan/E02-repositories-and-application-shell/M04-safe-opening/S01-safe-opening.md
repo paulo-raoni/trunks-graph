@@ -56,6 +56,12 @@ The settings are read with `git config --local --includes`, and with `--worktree
 `extensions.worktreeconfig` listed is true and the worktree's file exists. A repository whose settings cannot be
 read is not read.
 
+That read costs one git process, and a page pays for it with the one it no longer starts: a page's reads run
+without asking first whether the path is a repository, and `git rev-parse --git-dir` runs only when one of them
+fails (`src/adapters/git-page.ts`). If it fails too, its failure is the answer; otherwise the read's own is.
+`test/e2e/budgets-git.spec.ts` counts the processes of an open, a refresh and a load more against
+`perf/baselines.json`.
+
 ## The question and the answer
 
 The main process asks with a message box of the system, so the page cannot answer. `Don't open` is the default.
