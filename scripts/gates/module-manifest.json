@@ -72,6 +72,7 @@
     "repository.cjs": [
       "src/adapters/git-archive.ts",
       "src/adapters/git-commands.ts",
+      "src/adapters/git-configuration.ts",
       "src/adapters/git-details.ts",
       "src/adapters/git-directory-diff.ts",
       "src/adapters/git-executable.ts",

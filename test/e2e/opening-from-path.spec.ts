@@ -12,6 +12,7 @@ import {
   HOOK_ENDS,
   processesNaming,
   reading,
+  slowEnvironment,
   slowRepository,
   watchedWindow,
 } from './support/opening-frames';
@@ -40,9 +41,9 @@ import {
  * after its open has ended is shown, and what Escape does before the notice, are
  * the cases of `./opening-late-notice.spec.ts`.
  *
- * **A slow open is made, not waited for**, as in `./opening-notice.spec.ts`: the
- * repository's `core.fsmonitor` hook sleeps inside `git status`, the open's last
- * git command, and each case waits for the hook to be gone before it ends.
+ * **A slow open is made, not waited for**, as in `./opening-notice.spec.ts`: a
+ * clean filter sleeps inside `git status`, the open's last git command
+ * (`slowRepository`), and each case waits for the filter to be gone before it ends.
  */
 
 test.describe.configure({ timeout: 240_000 });
@@ -115,7 +116,7 @@ test.afterEach(removeOwnFixtures);
 
 test('an open named on the command line shows the empty window, then its notice until its first page', async () => {
   const slow = slowRepository();
-  await withOwnProfile({ open: slow }, async (application) => {
+  await withOwnProfile({ open: slow, env: slowEnvironment(slow) }, async (application) => {
     const page = await watchedWindow(application);
     await expectNotice(page, slow, 'slow-open');
     await expect.poll(() => processesNaming('git.exe', slow)).toBeGreaterThan(0);
@@ -154,7 +155,7 @@ test('an open named on the command line shows the empty window, then its notice 
 
 test('a cancel of an open named on the command line leaves the window as if started with none', async () => {
   const slow = slowRepository();
-  await withOwnProfile({ open: slow }, async (application) => {
+  await withOwnProfile({ open: slow, env: slowEnvironment(slow) }, async (application) => {
     const page = await application.firstWindow();
     await expectNotice(page, slow, 'slow-open');
     await expect.poll(() => processesNaming('git.exe', slow)).toBeGreaterThan(0);
@@ -165,7 +166,7 @@ test('a cancel of an open named on the command line leaves the window as if star
     expect(await page.evaluate(loadMoreOnce, FURTHER_PAGE_COMMITS)).toBe(false);
     await expect.poll(() => processesNaming('git.exe', slow), { timeout: ENDED_WITHIN }).toBe(0);
     await expect
-      .poll(() => processesNaming('sh.exe', 'sleeping-fsmonitor'), { timeout: HOOK_ENDS })
+      .poll(() => processesNaming('sh.exe', 'sleeping-filter'), { timeout: HOOK_ENDS })
       .toBe(0);
     await expectEmpty(page);
   });
@@ -188,13 +189,13 @@ test('a failed open named on the command line shows the failure page an Open sho
 test('a folder whose name holds what an address escapes is named and opened whole', async () => {
   const name = 'odd & name #1 %20+';
   const odd = slowRepository(name);
-  await withOwnProfile({ open: odd }, async (application) => {
+  await withOwnProfile({ open: odd, env: slowEnvironment(odd) }, async (application) => {
     const page = await application.firstWindow();
     await expectNotice(page, odd, name);
     await expect(page.locator(PATH)).toHaveText(odd, { timeout: HOOK_ENDS });
     await expect(page.locator('.row').first()).toContainText('commit 5');
     await expect
-      .poll(() => processesNaming('sh.exe', 'sleeping-fsmonitor'), { timeout: HOOK_ENDS })
+      .poll(() => processesNaming('sh.exe', 'sleeping-filter'), { timeout: HOOK_ENDS })
       .toBe(0);
   });
 });

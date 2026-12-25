@@ -96,6 +96,9 @@ const FIRST_DOCUMENTED: ReadonlyMap<string, readonly [number, number]> = new Map
   // Read by E05-M01-S02 the same way, 2026-12-14, with `gh api` on Documentation/ of git/git at each `vX.Y.0` tag;
   // its slice document has the table. `--output=<file>` of `git-archive.txt` is named at v1.6.3 and not at v1.6.2.
   ['--output', [1, 6]],
+  // Read by E02-M04-S01, 2026-12-25, from Documentation/ of git/git at release tags:
+  // `--ignore-submodules[=<when>]` is named at v1.7.2 and not at v1.7.1.
+  ['--ignore-submodules=dirty', [1, 7]],
 ]);
 
 /** The requirement `docs/SETUP.md` states. */

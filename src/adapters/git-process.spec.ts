@@ -49,7 +49,27 @@ describe('readingEnvironment', () => {
       GIT_NAMESPACE: 'ns',
       PATH: '/usr/bin',
     });
-    expect(Object.keys(kept)).toEqual(['PATH']);
+    expect(Object.keys(kept)).toEqual([
+      'PATH',
+      'GIT_ALLOW_PROTOCOL',
+      'GIT_NO_LAZY_FETCH',
+      'GIT_TERMINAL_PROMPT',
+    ]);
+  });
+});
+
+describe('readingEnvironment, on what a read may reach', () => {
+  it('allows no transport, no lazy fetch and no prompt, whatever the person’s environment says', () => {
+    const kept = readingEnvironment({
+      GIT_ALLOW_PROTOCOL: 'https:ssh:file',
+      GIT_NO_LAZY_FETCH: '0',
+      GIT_TERMINAL_PROMPT: '1',
+    });
+    expect(kept).toEqual({
+      GIT_ALLOW_PROTOCOL: '_',
+      GIT_NO_LAZY_FETCH: '1',
+      GIT_TERMINAL_PROMPT: '0',
+    });
   });
 });
 

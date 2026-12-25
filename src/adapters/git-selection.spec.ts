@@ -79,24 +79,32 @@ const remote = (name: string): string => `${String(RefKind.RemoteBranch)}:${name
 
 const shown = (...branches: string[]): BranchSelection => ({ branches, showRemoteBranches: true });
 
+/** What every invocation starts with. */
+const before = [
+  '--no-pager',
+  '--no-optional-locks',
+  '-C',
+  'repository',
+  '-c',
+  'log.showSignature=false',
+  '-c',
+  'i18n.logOutputEncoding=UTF-8',
+  '-c',
+  'color.diff=never',
+  '-c',
+  'core.fsmonitor=',
+  '-c',
+  'safe.bareRepository=explicit',
+  '-c',
+  'lfs.url=invalid',
+];
+
 describe('every branch, as the arguments that were run before selections existed', () => {
   // Today's argument lists, written out by hand from the base of this slice
   // (4c7ff80), so that the default changing in any way fails here by name. The
-  // one change since is `color.diff=never`, which E03-M01-S11 added to the
-  // configuration every invocation carries, and which no format read today
-  // answers to (`git-colour.spec.ts`).
-  const before = [
-    '--no-pager',
-    '--no-optional-locks',
-    '-C',
-    'repository',
-    '-c',
-    'log.showSignature=false',
-    '-c',
-    'i18n.logOutputEncoding=UTF-8',
-    '-c',
-    'color.diff=never',
-  ];
+  // changes since are to the configuration every invocation carries:
+  // `color.diff=never` (E03-M01-S11, `git-colour.spec.ts`) and, from E02-M04-S01,
+  // the three settings below it.
 
   it('runs exactly the log it ran before, with remote-tracking branches shown', () => {
     const log = [
