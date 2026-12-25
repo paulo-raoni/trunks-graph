@@ -86,9 +86,9 @@ function messageOf(value: unknown): string {
 }
 
 describe('a snapshot read back as a page', () => {
-  const { page, ...source } = read(SAMPLE);
-
   it('gives what the page does not hold', () => {
+    const { page, ...source } = read(SAMPLE);
+    expect(page.commits.count).toBe(3);
     expect(source).toEqual({
       generator: 'trunks-graph 0.0.0',
       name: 'sample',
@@ -102,6 +102,7 @@ describe('a snapshot read back as a page', () => {
   });
 
   it('decodes the commits, the committer being the author and no address known', () => {
+    const { page } = read(SAMPLE);
     const { commits } = page;
     expect(commits.count).toBe(3);
     expect([0, 1, 2].map((row) => hexHashOf(commits, row))).toEqual(HASHES);
@@ -128,9 +129,8 @@ describe('a snapshot read back as a page', () => {
 });
 
 describe('the layout, the references and the head read back', () => {
-  const { page } = read(SAMPLE);
-
   it('rebuilds the layout, its offsets and its widest lane', () => {
+    const { page } = read(SAMPLE);
     expect(page.layout).toEqual({
       rowCount: 3,
       laneIndex: Uint16Array.of(0, 0, 1),
@@ -145,6 +145,7 @@ describe('the layout, the references and the head read back', () => {
   });
 
   it('decodes the references, one outside the window included', () => {
+    const { page } = read(SAMPLE);
     expect(page.refs).toEqual({
       count: 4,
       kind: Uint8Array.of(0, 3, 2, 1),
@@ -156,6 +157,7 @@ describe('the layout, the references and the head read back', () => {
   });
 
   it('gives a clean working tree with the head, and whether older commits exist', () => {
+    const { page } = read(SAMPLE);
     expect(page.workingTree).toEqual({
       hasChanges: false,
       changedFileCount: 0,
