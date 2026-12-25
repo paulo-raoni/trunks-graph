@@ -10,6 +10,7 @@ import { openSelectionStore } from './selections';
 import { carryFormerSettings } from './settings-copy';
 import { startupRepositoryPath } from './startup';
 import { openThemeStore } from './theme';
+import { openTrustStore } from './trust';
 import { createMainWindow } from './window';
 
 /**
@@ -85,6 +86,7 @@ function start(): void {
     windowOf: () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0] ?? null,
     theme,
     selections: openSelectionStore(home),
+    trust: openTrustStore(home),
     details: openDetailsStore(home),
     graphOptions: openGraphOptionsStore(home),
   });

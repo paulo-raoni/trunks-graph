@@ -777,6 +777,21 @@ export function directoryDiffArgs(
 }
 
 /**
+ * List the settings the repository's own configuration holds, includes followed, as
+ * `key`, a line feed, `value` and a NUL each, a key with no value without the line
+ * feed: `--local`, or `--worktree` for the worktree's own file (E02-M04-S01,
+ * `./git-settings.ts`).
+ */
+export function settingsArgs(repositoryPath: string, file: '--local' | '--worktree'): string[] {
+  return [...baseArgs(repositoryPath), 'config', file, '--includes', '-z', '--list'];
+}
+
+/** Ask git where the worktree's own configuration file is, whether or not it exists. */
+export function worktreeSettingsFileArgs(repositoryPath: string): string[] {
+  return [...baseArgs(repositoryPath), 'rev-parse', '--git-path', 'config.worktree'];
+}
+
+/**
  * The standard input that goes with `commitLogArgs(…, true)`: one name a line,
  * the stash bases on every branch and the selected names that are read under a
  * selection, in the order the command line would have given them.

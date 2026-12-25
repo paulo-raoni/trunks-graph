@@ -1,0 +1,98 @@
+/**
+ * Which of a repository's own settings the person is asked about before git reads
+ * the repository (E02-M04-S01).
+ *
+ * **A closed list asks, and everything else is quiet**, because tools write
+ * sections of their own names into a repository's configuration, and an ordinary
+ * repository must never be asked about. A setting is on the list when git, or
+ * git-lfs, would run a program it names, or would read or write outside the folder
+ * because of it, while this application reads.
+ *
+ * Keys arrive as `git config --list` prints them: section and key in lower case,
+ * and the name between them as it is written, which may hold dots, spaces and
+ * carriage returns. So every pattern lets `.` match any character.
+ */
+
+/** One entry of a configuration as git lists it. */
+export interface ListedSetting {
+  readonly key: string;
+  /** `null` for a key written with no value. */
+  readonly value: string | null;
+}
+
+/** The keys that are asked about whatever their value, but for the exceptions below. */
+const ASKED: readonly RegExp[] = [
+  /^filter\..*\.(?:clean|smudge|process)$/s,
+  /^lfs\.extension\..*\.(?:clean|smudge)$/s,
+  /^lfs\.customtransfer\./s,
+  /^lfs\.(?:.*\.)?standalonetransferagent$/s,
+  /^(?:diff|merge)\.(?:gui)?tool$/,
+  /^(?:difftool|mergetool)\..*\.(?:cmd|path)$/s,
+  /^tar\..*\.command$/s,
+  /^gpg\.(?:.*\.)?program$/s,
+  /^includeif\.hasconfig:.*\.path$/s,
+  /^core\.(?:worktree|excludesfile|attributesfile)$/,
+  /^(?:mailmap\.file|diff\.orderfile|lfs\.storage)$/,
+];
+
+/** The keys that rewrite an address. */
+const REWRITE = /^url\..*\.(?:insteadof|pushinsteadof)$/s;
+
+/**
+ * The address the application gives git-lfs (`lfs.url`), which a rewrite whose
+ * value is a prefix of it would turn into another.
+ */
+const UNREACHABLE = 'invalid';
+
+/** The keys of the `lfs` filter. */
+const LFS_FILTER = /^filter\.lfs\.(?:clean|smudge|process)$/;
+
+/** Every value `git lfs install --local` writes for them. */
+const LFS_INSTALLS: readonly string[] = [
+  'git-lfs clean -- %f',
+  'git-lfs smudge -- %f',
+  'git-lfs smudge --skip -- %f',
+  'git-lfs filter-process',
+  'git-lfs filter-process --skip',
+];
+
+/** The values git reads as false. */
+const FALSE_VALUES: readonly string[] = ['false', 'no', 'off', '0', ''];
+
+/**
+ * Whether `setting` is asked about. `ownWorktree` is whether git's top level is the
+ * first folder at or above the opened path that holds a `.git`, which is where a
+ * submodule's `core.worktree` puts it.
+ */
+function isAsked({ key, value }: ListedSetting, ownWorktree: boolean): boolean {
+  if (REWRITE.test(key)) {
+    return value !== null && value !== '' && UNREACHABLE.startsWith(value);
+  }
+  if (LFS_FILTER.test(key) && value !== null && LFS_INSTALLS.includes(value)) {
+    return false;
+  }
+  if (key === 'core.worktree' && ownWorktree) {
+    return false;
+  }
+  return ASKED.some((pattern) => pattern.test(key));
+}
+
+/** The settings of `listed` to ask about, in the order listed. */
+export function askedSettings(
+  listed: readonly ListedSetting[],
+  ownWorktree: boolean,
+): ListedSetting[] {
+  return listed.filter((setting) => isAsked(setting, ownWorktree));
+}
+
+/**
+ * Whether git reads the worktree's own configuration file too: the last
+ * `extensions.worktreeconfig` listed is true. A key with no value is true.
+ */
+export function readsWorktreeSettings(listed: readonly ListedSetting[]): boolean {
+  const last = listed.findLast((setting) => setting.key === 'extensions.worktreeconfig');
+  if (last === undefined) {
+    return false;
+  }
+  return last.value === null || !FALSE_VALUES.includes(last.value.toLowerCase());
+}

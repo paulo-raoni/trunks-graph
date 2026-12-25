@@ -44,6 +44,7 @@
       "src/app/settings-copy.ts",
       "src/app/startup.ts",
       "src/app/theme.ts",
+      "src/app/trust.ts",
       "src/app/window.ts",
       "src/contracts/archive.ts",
       "src/contracts/branch-menu.ts",
@@ -81,7 +82,9 @@
       "src/adapters/git-page.ts",
       "src/adapters/git-process.ts",
       "src/adapters/git-repository-reader.ts",
+      "src/adapters/git-settings.ts",
       "src/adapters/git-tag-details.ts",
+      "src/adapters/git-trust.ts",
       "src/adapters/text-encoding.ts",
       "src/adapters/untracked-file.ts",
       "src/app/listed-page.ts",
@@ -125,7 +128,8 @@
       "src/core/store/commit-store.ts",
       "src/core/store/growth.ts",
       "src/core/store/hash-index.ts",
-      "src/core/store/pending-parents.ts"
+      "src/core/store/pending-parents.ts",
+      "src/core/trust/asked-settings.ts"
     ],
     "renderer.js": [
       "src/contracts/branch-labels.ts",

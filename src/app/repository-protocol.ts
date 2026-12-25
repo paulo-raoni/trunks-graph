@@ -46,6 +46,11 @@ export type RepositoryQuestion =
        * process chose (`./handlers.ts`).
        */
       readonly selection: BranchSelection;
+      /**
+       * The digest of the settings the person has said to trust at this path, or
+       * `null` when they have said so of none (`./trust.ts`).
+       */
+      readonly trust: string | null;
     }
   | {
       /**
