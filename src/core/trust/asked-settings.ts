@@ -49,7 +49,7 @@ const UNREACHABLE = 'invalid';
 const LFS_FILTER = /^filter\.lfs\.(?:clean|smudge|process)$/;
 
 /** Every value `git lfs install --local` writes for them. */
-const LFS_INSTALLS: readonly string[] = [
+const LFS_INSTALLS: readonly (string | null)[] = [
   'git-lfs clean -- %f',
   'git-lfs smudge -- %f',
   'git-lfs smudge --skip -- %f',
@@ -67,9 +67,10 @@ const FALSE_VALUES: readonly string[] = ['false', 'no', 'off', '0', ''];
  */
 function isAsked({ key, value }: ListedSetting, ownWorktree: boolean): boolean {
   if (REWRITE.test(key)) {
-    return value !== null && value !== '' && UNREACHABLE.startsWith(value);
+    // Neither no value nor an empty one rewrites anything.
+    return value ? UNREACHABLE.startsWith(value) : false;
   }
-  if (LFS_FILTER.test(key) && value !== null && LFS_INSTALLS.includes(value)) {
+  if (LFS_FILTER.test(key) && LFS_INSTALLS.includes(value)) {
     return false;
   }
   if (key === 'core.worktree' && ownWorktree) {

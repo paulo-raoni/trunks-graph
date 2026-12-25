@@ -152,6 +152,11 @@ describe('the lfs filter', () => {
     expect(asks('filter.lfs.clean', null)).toBe(true);
   });
 
+  it('excepts no key that only holds one of the three inside it', () => {
+    expect(asks('filter.a.filter.lfs.clean', 'git-lfs clean -- %f')).toBe(true);
+    expect(asks('filter.lfs.clean.a.clean', 'git-lfs clean -- %f')).toBe(true);
+  });
+
   it('keeps the exception to the three keys it is written for', () => {
     expect(asks('lfs.extension.x.clean', 'git-lfs clean -- %f')).toBe(true);
     expect(asks('xfilter.lfs.clean', 'git-lfs clean -- %f')).toBe(false);
