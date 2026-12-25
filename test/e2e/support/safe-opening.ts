@@ -109,8 +109,10 @@ export function scratchOf(): Scratch {
       GIT_CONFIG_NOSYSTEM: '1',
       GIT_CONFIG_GLOBAL: global,
       SAFE_OPENING_APPLICATION: repositoryRoot,
+      SAFE_OPENING_MARKER: marker.replaceAll('\\', '/'),
     },
-    command: `echo ran >> '${marker.replaceAll('\\', '/')}'; cat`,
+    // Short whatever the temporary folder is called, so that the box shows it whole.
+    command: 'echo ran >> "$SAFE_OPENING_MARKER"; cat',
     ran: () => existsSync(marker),
     clear: () => {
       rmSync(marker, { force: true });
@@ -122,9 +124,13 @@ export function scratchOf(): Scratch {
   };
 }
 
-/** Run git in `repository`. */
+/**
+ * Run git in `repository`, writing files with the line endings they were committed
+ * with: the application reads with the machine's configuration hidden, so a checkout
+ * that converted them under it would read as changed.
+ */
 export function git(repository: string, ...args: string[]): void {
-  execFileSync('git', ['-C', repository, ...args], { stdio: 'pipe' });
+  execFileSync('git', ['-C', repository, '-c', 'core.autocrlf=false', ...args], { stdio: 'pipe' });
 }
 
 /**
