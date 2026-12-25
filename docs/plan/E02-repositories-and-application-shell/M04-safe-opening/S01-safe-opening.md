@@ -7,10 +7,12 @@ offers no switch for that, the person is asked once before git reads the reposit
 
 For every git process a read starts:
 
-- `core.fsmonitor` is empty, `safe.bareRepository` is `explicit` and `lfs.url` is `invalid`, given on the command
-  line beside the other configuration every invocation carries (`src/adapters/git-configuration.ts`);
+- `core.fsmonitor` is empty, `safe.bareRepository` is `explicit`, `lfs.url` is `invalid` and `core.hooksPath` is
+  the null device, given on the command line beside the other configuration every invocation carries
+  (`src/adapters/git-configuration.ts`), so no hook in a repository's hooks folder runs;
 - no transport is allowed, no missing object is fetched and nothing prompts, whatever the person's environment
-  says (`src/adapters/git-process.ts`);
+  says, and `GIT_CONFIG` is removed with the variables that redirect what git reads
+  (`src/adapters/git-process.ts`);
 - the changes inside a submodule are not looked into, so a submodule's own settings are not read for them;
 - no external diff is passed to the checks that only ask whether something changed, and the revisions of the
   directory diff end with `--`;
@@ -35,6 +37,7 @@ Tools write sections of their own names into a repository's configuration, and a
 asked about. So the check names what asks and lets the rest be (`src/core/trust/asked-settings.ts`):
 
 - a clean, smudge or process filter, except the exact values `git lfs install --local` writes;
+- the command of a hook the configuration defines (`hook.<name>.command`);
 - the programs of git-lfs extensions and transfer agents, of the diff and merge tools, of an archive format and
   of `gpg`;
 - an address rewrite that would change the address given to git-lfs;
@@ -49,7 +52,7 @@ The check is put around the repository reader where the process that reads repos
 member, so a read added to the port does not compile until it is checked too. Nothing is remembered between
 reads: a setting added while a repository is open refuses the next read, and the window says the settings changed.
 
-The settings are read with `git config --local --includes`, and with `--worktree` as well when the last
+The settings are read with `git config --local --includes`, and with `--worktree` as well when any
 `extensions.worktreeconfig` listed is true and the worktree's file exists. A repository whose settings cannot be
 read is not read.
 
@@ -69,6 +72,9 @@ tell one folder from another later put at the same path with the same settings.
 - A partial clone's missing objects are not fetched: what needs one says that it could not be read. A diff tool
   started by the application inherits the same environment, so it cannot fetch either.
 - A submodule with changes of its own and no new commit is not shown as changed.
+- A diff tool started by the application, and any git it starts, runs no hook from a hooks folder either.
+- A repository that turns the worktree file on only in an included file, and has a linked worktree, is not
+  opened: git refuses to list that file.
 
 ## When git changes
 

@@ -1,3 +1,5 @@
+import { devNull } from 'node:os';
+
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { HASH_BYTE_LENGTH, RefKind, UNKNOWN_INDEX } from '../contracts/index';
@@ -97,6 +99,8 @@ const before = [
   'safe.bareRepository=explicit',
   '-c',
   'lfs.url=invalid',
+  '-c',
+  `core.hooksPath=${devNull}`,
 ];
 
 describe('every branch, as the arguments that were run before selections existed', () => {
@@ -104,7 +108,7 @@ describe('every branch, as the arguments that were run before selections existed
   // (4c7ff80), so that the default changing in any way fails here by name. The
   // changes since are to the configuration every invocation carries:
   // `color.diff=never` (E03-M01-S11, `git-colour.spec.ts`) and, from E02-M04-S01,
-  // the three settings below it.
+  // the four settings below it.
 
   it('runs exactly the log it ran before, with remote-tracking branches shown', () => {
     const log = [

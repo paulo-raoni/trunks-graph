@@ -35,10 +35,12 @@ import type { Result } from '../contracts/index';
  * Variables that redirect which repository git reads.
  *
  * Everything else the user has set is left exactly as it is, which is the whole
- * reason `docs/ADR-0001-stack.md` chose the command-line interface. These seven
- * are removed because each one silently overrides the `-C <path>` this
- * application asked for: an application launched from a shell inside another
- * repository would otherwise read that one and say nothing.
+ * reason `docs/ADR-0001-stack.md` chose the command-line interface. These are
+ * removed because each one silently overrides the `-C <path>` this application
+ * asked for: an application launched from a shell inside another repository would
+ * otherwise read that one and say nothing. `GIT_CONFIG` overrides which file
+ * `git config` reads, and with it set git refuses the read of a repository's own
+ * settings, so no repository would open.
  */
 const REDIRECTING = [
   'GIT_DIR',
@@ -48,6 +50,7 @@ const REDIRECTING = [
   'GIT_ALTERNATE_OBJECT_DIRECTORIES',
   'GIT_COMMON_DIR',
   'GIT_NAMESPACE',
+  'GIT_CONFIG',
 ];
 
 /**

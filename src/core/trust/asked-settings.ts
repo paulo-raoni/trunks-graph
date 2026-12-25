@@ -23,6 +23,7 @@ export interface ListedSetting {
 /** The keys that are asked about whatever their value, but for the exceptions below. */
 const ASKED: readonly RegExp[] = [
   /^filter\..*\.(?:clean|smudge|process)$/s,
+  /^hook\..*\.command$/s,
   /^lfs\.extension\..*\.(?:clean|smudge)$/s,
   /^lfs\.customtransfer\./s,
   /^lfs\.(?:.*\.)?standalonetransferagent$/s,
@@ -86,13 +87,16 @@ export function askedSettings(
 }
 
 /**
- * Whether git reads the worktree's own configuration file too: the last
- * `extensions.worktreeconfig` listed is true. A key with no value is true.
+ * Whether the worktree's own configuration file is to be read too: **any**
+ * `extensions.worktreeconfig` listed is true. Not the last one: git reads that
+ * extension without following includes and the list follows them, so a later value
+ * in an included file does not undo one git goes by. A key with no value is true,
+ * and so is any value that is not one of git's words for false.
  */
 export function readsWorktreeSettings(listed: readonly ListedSetting[]): boolean {
-  const last = listed.findLast((setting) => setting.key === 'extensions.worktreeconfig');
-  if (last === undefined) {
-    return false;
-  }
-  return last.value === null || !FALSE_VALUES.includes(last.value.toLowerCase());
+  return listed.some(
+    ({ key, value }) =>
+      key === 'extensions.worktreeconfig' &&
+      (value === null || !FALSE_VALUES.includes(value.toLowerCase())),
+  );
 }

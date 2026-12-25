@@ -10,7 +10,7 @@ import type { RepositoryReader } from '../ports/index';
 import { createGitRepositoryReader } from './git-repository-reader';
 import { scratch, slashed, touch } from './git-reading.spec-support';
 import type { Scratch } from './git-reading.spec-support';
-import { checkedReader, digestOf, settingsText } from './git-trust';
+import { checkedReader, digestOf } from './git-trust';
 
 /**
  * A repository whose own settings name a program, or a file outside its folder, is
@@ -157,6 +157,26 @@ describe('where the setting is written', () => {
     expect(asked(await page(linked))).toBe(`filter.x.clean = ${made.command}`);
     expect(asked(await page(where))).toBe('read');
   });
+});
+
+describe('the extension that turns the worktree’s own file on', () => {
+  it('is the worktree’s own file, turned off again by an included file git does not go by', async () => {
+    const where = made.repository('turned-off');
+    const included = join(where, '.git', 'more');
+    made.git(where, 'config', 'extensions.worktreeConfig', 'true');
+    made.git(where, 'config', '--file', included, 'extensions.worktreeConfig', 'false');
+    made.git(where, 'config', 'include.path', 'more');
+    filtered(where, (command) => {
+      const own = join(where, '.git', 'config.worktree');
+      made.git(where, 'config', '--file', own, 'filter.x.clean', command);
+    });
+    made.git(where, 'status');
+    expect(made.ran(), 'git itself runs it').toBe(true);
+    made.clear();
+    touch(join(where, 'f'));
+    expect(asked(await page(where))).toBe(`filter.x.clean = ${made.command}`);
+    expect(made.ran()).toBe(false);
+  });
 
   it('leaves a linked worktree opening when the extension is off', async () => {
     const where = made.repository('off');
@@ -202,6 +222,15 @@ describe('a setting whose section git reads under a condition', () => {
   });
 });
 
+describe('a hook the configuration defines', () => {
+  it('is asked about by its command', async () => {
+    const where = made.repository('defined-hook');
+    made.git(where, 'config', 'hook.x.command', made.command);
+    expect(asked(await page(where))).toBe(`hook.x.command = ${made.command}`);
+    expect(made.ran()).toBe(false);
+  });
+});
+
 describe('a rewrite of addresses', () => {
   it('is asked about when it would rewrite the address git-lfs is given', async () => {
     const where = made.repository('rewrite');
@@ -241,7 +270,15 @@ describe('a repository whose settings cannot be read', () => {
   });
 
   it('answers what the settings read said where git opens it, and never asks the read', async () => {
-    const where = made.repository('one-file-only');
+    // The extension is off for git and on in an included file, so the worktree's own
+    // file is asked for, and git refuses `--worktree` beside a linked worktree.
+    const where = made.repository('refused-read');
+    made.git(where, 'worktree', 'add', '--quiet', join(made.folder, 'refused-linked'));
+    made.git(where, 'config', 'extensions.worktreeConfig', 'false');
+    const included = join(where, '.git', 'more');
+    made.git(where, 'config', '--file', included, 'extensions.worktreeConfig', 'true');
+    made.git(where, 'config', 'include.path', 'more');
+    writeFileSync(join(where, '.git', 'config.worktree'), '');
     let pages = 0;
     const counted = checkedReader(
       {
@@ -253,16 +290,9 @@ describe('a repository whose settings cannot be read', () => {
       },
       () => undefined,
     );
-    // With `GIT_CONFIG` set, `git config` takes one file only and refuses `--local`,
-    // while the rest of git reads the repository as ever.
-    process.env['GIT_CONFIG'] = made.global;
-    try {
-      const read = await page(where, counted);
-      expect(read.ok ? 'read' : read.kind).toBe(FailureKind.GitFailed);
-      expect(pages).toBe(0);
-    } finally {
-      delete process.env['GIT_CONFIG'];
-    }
+    const read = await page(where, counted);
+    expect(read.ok ? 'read' : read.kind).toBe(FailureKind.GitFailed);
+    expect(pages).toBe(0);
   });
 
   it('is answered as not found where git is not', async () => {
@@ -280,40 +310,14 @@ describe('a repository whose settings cannot be read', () => {
   });
 });
 
-describe('what the person is shown', () => {
-  /** `text` as the bytes git would print it, one character a byte. */
-  const bytes = (text: string): string => Buffer.from(text, 'utf8').toString('latin1');
-
-  it('is one line a setting, with a key that has no value alone', () => {
-    expect(
-      settingsText([
-        { key: 'diff.tool', value: 'mine' },
-        { key: 'gpg.program', value: null },
-      ]),
-    ).toBe('diff.tool = mine\ngpg.program');
-  });
-
-  it.each([
-    ['a line feed in a value', 'k', 'a\nb', 'k = a\\u{a}b'],
-    ['a backslash, so that the escape itself cannot be written', 'k', 'a\\u{a}b', 'k = a\\\\u{a}b'],
-    ['a character that reorders text', 'k', bytes('a\u202eb'), 'k = a\\u{202e}b'],
-    [
-      'a zero-width space and line separators',
-      'k',
-      bytes('\u200b\u2028\u2029'),
-      'k = \\u{200b}\\u{2028}\\u{2029}',
-    ],
-    ['a byte that is not UTF-8', 'k', 'a\xffb\xc3', 'k = a\\xffb\\xc3'],
-    ['letters beyond ASCII', 'k', bytes('é€𝕏'), 'k = é€𝕏'],
-    ['a byte-order mark', 'k', bytes('\ufeffa'), 'k = \\u{feff}a'],
-    ['a key with a space and an equals sign', 'a.b = c', 'd', '"a.b = c" = d'],
-    ['a quote in a quoted key', 'a."b', 'd', '"a.\\"b" = d'],
-  ])('escapes %s', (_name, key, value, shown) => {
-    expect(settingsText([{ key, value }])).toBe(shown);
-  });
-
-  it('is kept as the digest of the whole of it', () => {
-    expect(digestOf('a')).toBe('ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb');
-    expect(digestOf('a\n')).not.toBe(digestOf('a'));
+describe('the variable that names one configuration file', () => {
+  it('does not keep a repository from being read', async () => {
+    const where = made.repository('one-file-only');
+    process.env['GIT_CONFIG'] = made.global;
+    try {
+      expect(asked(await page(where))).toBe('read');
+    } finally {
+      delete process.env['GIT_CONFIG'];
+    }
   });
 });

@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -61,6 +61,30 @@ describe('a file-system monitor the repository names', () => {
     expect(made.ran(), 'git itself runs it').toBe(true);
     made.clear();
     expect((await page(where)).ok).toBe(true);
+    expect(made.ran()).toBe(false);
+  });
+});
+
+describe('a hook in the repository’s hooks folder', () => {
+  it('is not run by the directory diff', async () => {
+    const where = made.repository('hooked');
+    writeFileSync(join(where, 'f'), 'two\n');
+    made.git(where, 'commit', '--quiet', '-am', 'two');
+    const [base, revision] = [
+      made.git(where, 'rev-parse', 'HEAD~1'),
+      made.git(where, 'rev-parse', 'HEAD'),
+    ];
+    const hook = join(where, '.git', 'hooks', 'post-index-change');
+    mkdirSync(join(where, '.git', 'hooks'), { recursive: true });
+    writeFileSync(hook, `#!/bin/sh\n${made.command} </dev/null\n`);
+    chmodSync(hook, 0o755);
+    made.git(where, 'config', '--file', made.global, 'difftool.t.cmd', 'true');
+    const dirDiff = ['difftool', '--dir-diff', '--no-symlinks', '--no-prompt', '--tool=t'];
+    made.git(where, ...dirDiff, base, revision);
+    expect(made.ran(), 'git itself runs it').toBe(true);
+    made.clear();
+    const args = directoryDiffArgs(where, 't', base, revision);
+    expect(await runGit({ executable, args })).toEqual({ ok: true, value: undefined });
     expect(made.ran()).toBe(false);
   });
 });

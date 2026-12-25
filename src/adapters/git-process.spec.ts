@@ -47,6 +47,7 @@ describe('readingEnvironment', () => {
       GIT_ALTERNATE_OBJECT_DIRECTORIES: '/other/objects',
       GIT_COMMON_DIR: '/elsewhere/common',
       GIT_NAMESPACE: 'ns',
+      GIT_CONFIG: '/elsewhere/config',
       PATH: '/usr/bin',
     });
     expect(Object.keys(kept)).toEqual([

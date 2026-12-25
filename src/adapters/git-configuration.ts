@@ -1,3 +1,5 @@
+import { devNull } from 'node:os';
+
 /**
  * The configuration every git invocation of this application starts with, and the
  * words every argument list of `./git-commands.ts` begins with.
@@ -26,7 +28,10 @@ export const PARSING_CONFIGURATION: readonly string[] = [
  *   as a bare repository is not opened as one. Git before 2.38 does not know it;
  * - `lfs.url=invalid`: the address git-lfs would take from a committed
  *   `.lfsconfig` is replaced by one it cannot reach. Not `none:`, which git-lfs
- *   reads as an ssh host.
+ *   reads as an ssh host;
+ * - `core.hooksPath`, the null device, so that no hook of the repository's hooks
+ *   folder is run: the diff tool's `difftool --dir-diff` ran a `post-index-change`
+ *   one. A diff tool, and any git it starts, inherits it with the rest.
  */
 export const SAFE_CONFIGURATION: readonly string[] = [
   '-c',
@@ -35,6 +40,8 @@ export const SAFE_CONFIGURATION: readonly string[] = [
   'safe.bareRepository=explicit',
   '-c',
   'lfs.url=invalid',
+  '-c',
+  `core.hooksPath=${devNull}`,
 ];
 
 /**

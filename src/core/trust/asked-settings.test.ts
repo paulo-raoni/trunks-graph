@@ -12,6 +12,7 @@ const asks = (key: string, value: string | null = 'program', ownWorktree = false
 
 /** Every line of the closed list, spelled out. */
 const ASKED = [
+  `hook.${NAME}.command`,
   `filter.${NAME}.clean`,
   `filter.${NAME}.smudge`,
   `filter.${NAME}.process`,
@@ -41,6 +42,33 @@ const ASKED = [
   'lfs.storage',
 ];
 
+/** Keys close to the list's that are not on it. */
+const QUIET = [
+  'filter.lfs.required',
+  'filter.clean',
+  'lfs.extension.clean',
+  'lfs.url',
+  'lfs.customtransfer',
+  'diff.external',
+  'diff.x.textconv',
+  'merge.x.driver',
+  'difftool.cmd',
+  'difftool.prompt',
+  'tar.command',
+  'gpg.format',
+  'includeif.gitdir:/x/.path',
+  'include.path',
+  'core.hookspath',
+  'hook.x.event',
+  'hook.command',
+  'core.fsmonitor',
+  'remote.origin.url',
+  'branch.main.merge',
+  'user.name',
+  'extensions.worktreeconfig',
+  'sometool.clean',
+];
+
 describe('the settings that are asked about', () => {
   it.each(ASKED)('asks about %j', (key) => {
     expect(asks(key)).toBe(true);
@@ -58,29 +86,7 @@ describe('the settings that are asked about', () => {
     },
   );
 
-  it.each([
-    'filter.lfs.required',
-    'filter.clean',
-    'lfs.extension.clean',
-    'lfs.url',
-    'lfs.customtransfer',
-    'diff.external',
-    'diff.x.textconv',
-    'merge.x.driver',
-    'difftool.cmd',
-    'difftool.prompt',
-    'tar.command',
-    'gpg.format',
-    'includeif.gitdir:/x/.path',
-    'include.path',
-    'core.hookspath',
-    'core.fsmonitor',
-    'remote.origin.url',
-    'branch.main.merge',
-    'user.name',
-    'extensions.worktreeconfig',
-    'sometool.clean',
-  ])('is quiet about %j', (key) => {
+  it.each(QUIET)('is quiet about %j', (key) => {
     expect(asks(key)).toBe(false);
   });
 
@@ -182,8 +188,9 @@ describe('whether the worktree’s own file is read', () => {
     expect(readsWorktreeSettings([worktree(value)])).toBe(false);
   });
 
-  it('goes by the last one listed', () => {
-    expect(readsWorktreeSettings([worktree('true'), worktree('false')])).toBe(false);
+  it('is when any one listed is true, whichever comes last', () => {
+    expect(readsWorktreeSettings([worktree('true'), worktree('false')])).toBe(true);
     expect(readsWorktreeSettings([worktree('false'), worktree('true')])).toBe(true);
+    expect(readsWorktreeSettings([worktree('false'), worktree('off')])).toBe(false);
   });
 });
