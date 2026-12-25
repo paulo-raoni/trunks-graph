@@ -146,9 +146,13 @@ export function filteredRepository(name: string, command: string): string {
   return repository;
 }
 
-/** Give the repository's file another modification time and the same bytes. */
+/** The seconds `changeTime` has handed out, so that no two of them are the same. */
+let changes = 0;
+
+/** Give the repository's file a modification time it has not had and the same bytes. */
 export function changeTime(repository: string): void {
-  const then = new Date(2001, 0, 1, 0, 0, Math.floor(Math.random() * 60));
+  changes += 1;
+  const then = new Date(2001, 0, 1, 0, 0, changes);
   utimesSync(join(repository, 'file.txt'), then, then);
 }
 

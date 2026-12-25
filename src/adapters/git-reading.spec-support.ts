@@ -70,12 +70,16 @@ export function scratch(): Scratch {
   };
 }
 
+/** The seconds `touch` has handed out, so that no two of them are the same. */
+let touches = 0;
+
 /**
- * Give `file` another modification time and the same bytes, so that git has to run a
- * clean filter to know whether it changed.
+ * Give `file` a modification time it has not had and the same bytes, so that git has
+ * to run a clean filter to know whether it changed.
  */
 export function touch(file: string): void {
-  const then = new Date(2001, 0, 1, 0, 0, Math.floor(Math.random() * 60));
+  touches += 1;
+  const then = new Date(2001, 0, 1, 0, 0, touches);
   utimesSync(file, then, then);
 }
 
