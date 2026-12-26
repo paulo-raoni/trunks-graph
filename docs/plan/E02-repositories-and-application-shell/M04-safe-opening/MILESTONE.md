@@ -2,7 +2,7 @@
 
 **Epic:** E02 · Repositories and the application shell
 **Base tag:** v0.9.0
-**State:** approved, in flight
+**State:** delivered as v0.10.0
 
 ## Goal
 
@@ -50,8 +50,8 @@ Filled in before promotion (`AGENTS.md` §8.5).
 
 | field | value |
 | --- | --- |
-| base tag | |
-| reviewed commit | |
-| review rounds | |
-| tasks | |
-| tag created | |
+| base tag | v0.9.0 |
+| reviewed commit | `00c8b0ab5a0da6c010d35fb52e8f5e9c16971bcb` (review round 01, `FAIL`, repaired by FIX-01 and FIX-02) |
+| review rounds | 1, and a second context that tried to get past the guarantee, before the repairs and after them |
+| tasks | S01, FIX-01, FIX-02 merged |
+| tag created | v0.10.0 |
