@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { basename, join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
@@ -8,27 +8,24 @@ import type { ElectronApplication, Page } from '@playwright/test';
 import { CHANNELS } from '../../src/contracts/index';
 import type { GitGraphicalBridge } from '../../src/contracts/index';
 import { FURTHER_PAGE_COMMITS } from '../../src/core/page/index';
-import {
-  fixture,
-  fixtureRoot,
-  ownFixture,
-  removeOwnFixtures,
-  withOwnProfile,
-} from './support/fixtures';
+import { fixture, fixtureRoot, removeOwnFixtures, withOwnProfile } from './support/fixtures';
+import { HOOK_ENDS, slowEnvironment, slowRepository } from './support/opening-frames';
 
 /**
  * While a repository opens, the window names it, shows that work goes on, and
  * can cancel it (E07-M01-S06).
  *
  * **A slow open is made, not waited for.** Each case that cancels an open while
- * git reads gives the repository a `core.fsmonitor` hook that sleeps
- * {@link HOOK_SECONDS} seconds, which `git status`, the last of the open's five git
- * commands, runs and waits on: measured in this lane on 2026-11-21 with a hook
- * sleeping 5 s, that status took 6.2 s. So the open is still reading when the case
- * presses Escape, on any machine. A hook git started is not ended with git: when
- * the cancel lands inside that status, the case's late reply came about
- * {@link HOOK_SECONDS} seconds later in this lane's runs, so each case waits for the
- * hook to be gone before it ends, and its repository can be removed.
+ * git reads opens a repository whose clean filter sleeps thirty seconds
+ * (`slowRepository` of `./support/opening-frames.ts`), which `git status`, the last
+ * of the open's git commands, runs and waits on. So the open is still reading when
+ * the case presses Escape, on any machine. Far longer than the {@link ENDED_WITHIN}
+ * a case gives git to be gone after a cancel: with an 8 s sleep, a cancel that
+ * ended nothing was not told from one that ended git, because the sleep ran out
+ * inside the wait (a probe of E07-M01-S06). What git started is not ended with
+ * git: when the cancel lands inside that status, a case's late reply came about
+ * thirty seconds later in E07-M01-S06's runs, so each case waits for the filter to
+ * be gone before it ends, and its repository can be removed.
  *
  * **A late page is made by holding a reply in the main process.** The bridge in
  * the page is frozen, so the case that needs a page to arrive after the cancel
@@ -46,29 +43,9 @@ test.describe.configure({ timeout: 240_000 });
 /** How long after a cancel the git of the open it cancelled may still be seen. */
 const ENDED_WITHIN = 5_000;
 
-/**
- * How long the slow repository's hook sleeps, and so how long its open would read.
- * Far longer than the {@link ENDED_WITHIN} a case gives git to be gone after a
- * cancel: with an 8 s sleep, a cancel that ended nothing was not told from one that
- * ended git, because the sleep ran out inside the wait (a probe of this lane).
- */
-const HOOK_SECONDS = 30;
-
-/** How long a case waits for what the slow repository's hook holds to end. */
-const HOOK_ENDS = (HOOK_SECONDS + 30) * 1_000;
-
 const NOTICE = '.opening';
 const ROW = '.row';
 const PATH = '.bar__path';
-
-/** A repository whose open reads for {@link HOOK_SECONDS} seconds in `git status`. */
-function slowRepository(): string {
-  const repository = ownFixture('slow-open', 'linear', 5);
-  const hook = join(dirname(repository), 'sleeping-fsmonitor.sh');
-  writeFileSync(hook, `#!/bin/sh\nsleep ${String(HOOK_SECONDS)}\n`);
-  execFileSync('git', ['-C', repository, 'config', 'core.fsmonitor', hook.replaceAll('\\', '/')]);
-  return repository;
-}
 
 /** How many processes of `name` have a command line holding `text`. */
 function processesNaming(name: string, text: string): number {
@@ -199,7 +176,7 @@ test.afterEach(removeOwnFixtures);
 test('the notice names the folder opening, and Escape ends its git and puts back the one shown', async () => {
   const small = fixture('tags', 'tags', 3);
   const slow = slowRepository();
-  await withOwnProfile({ open: small }, async (application) => {
+  await withOwnProfile({ open: small, env: slowEnvironment(slow) }, async (application) => {
     const page = await application.firstWindow();
     await expectShown(page, small, 'commit 3');
     await application.evaluate(holdOpens, { channel: CHANNELS.openRepository, hold: false });
@@ -221,7 +198,7 @@ test('the notice names the folder opening, and Escape ends its git and puts back
     await expectShown(page, small, 'commit 3');
     expect(await page.evaluate(loadMoreOnce, FURTHER_PAGE_COMMITS)).toEqual({ ok: true, rows: 3 });
     await expect
-      .poll(() => processesNaming('sh.exe', 'sleeping-fsmonitor'), { timeout: HOOK_ENDS })
+      .poll(() => processesNaming('sh.exe', 'sleeping-filter'), { timeout: HOOK_ENDS })
       .toBe(0);
   });
 });
@@ -252,7 +229,7 @@ test('a page that arrives after Cancel is not drawn, and the repository it repla
 
 test('a cancel from the empty window leaves the empty window, and less motion fades the ring', async () => {
   const slow = slowRepository();
-  await withOwnProfile({}, async (application) => {
+  await withOwnProfile({ env: slowEnvironment(slow) }, async (application) => {
     const page = await application.firstWindow();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(page.locator('.empty-state__message')).toBeVisible();
@@ -272,7 +249,7 @@ test('a cancel from the empty window leaves the empty window, and less motion fa
     });
     await expect.poll(() => processesNaming('git.exe', slow), { timeout: ENDED_WITHIN }).toBe(0);
     await expect
-      .poll(() => processesNaming('sh.exe', 'sleeping-fsmonitor'), { timeout: HOOK_ENDS })
+      .poll(() => processesNaming('sh.exe', 'sleeping-filter'), { timeout: HOOK_ENDS })
       .toBe(0);
   });
 });

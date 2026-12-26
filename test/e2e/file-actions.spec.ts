@@ -302,7 +302,7 @@ test('each action starts the git processes it needs and no more', async () => {
         const uncommitted = await counted(() => menu(page, 'untracked ünï.txt', 'Open File'), {
           shown: 1,
         });
-        expect([relative, absolute, opened, refused, uncommitted]).toEqual([0, 1, 2, 0, 1]);
+        expect([relative, absolute, opened, refused, uncommitted]).toEqual([0, 2, 3, 0, 2]);
       },
       { ...(process.env as Record<string, string>), GIT_TRACE2_EVENT: trace },
     );

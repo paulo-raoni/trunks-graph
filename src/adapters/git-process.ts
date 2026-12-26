@@ -35,10 +35,12 @@ import type { Result } from '../contracts/index';
  * Variables that redirect which repository git reads.
  *
  * Everything else the user has set is left exactly as it is, which is the whole
- * reason `docs/ADR-0001-stack.md` chose the command-line interface. These seven
- * are removed because each one silently overrides the `-C <path>` this
- * application asked for: an application launched from a shell inside another
- * repository would otherwise read that one and say nothing.
+ * reason `docs/ADR-0001-stack.md` chose the command-line interface. These are
+ * removed because each one silently overrides the `-C <path>` this application
+ * asked for: an application launched from a shell inside another repository would
+ * otherwise read that one and say nothing. `GIT_CONFIG` overrides which file
+ * `git config` reads, and with it set git refuses the read of a repository's own
+ * settings, so no repository would open.
  */
 const REDIRECTING = [
   'GIT_DIR',
@@ -48,7 +50,27 @@ const REDIRECTING = [
   'GIT_ALTERNATE_OBJECT_DIRECTORIES',
   'GIT_COMMON_DIR',
   'GIT_NAMESPACE',
+  'GIT_CONFIG',
 ];
+
+/**
+ * Variables set over whatever the person's environment holds, so that no read
+ * contacts a network or waits for a person (E02-M04-S01).
+ *
+ * - `GIT_ALLOW_PROTOCOL=_` allows no transport. The value is a name no protocol
+ *   has: on a git that does not know `GIT_NO_LAZY_FETCH`, the empty string and
+ *   `none` were both got round through an alias, and `_` was not.
+ * - `GIT_NO_LAZY_FETCH=1`: a missing object of a partial clone is not fetched.
+ *   What needs it fails with git's own message.
+ * - `GIT_TERMINAL_PROMPT=0`: git asks nothing on a terminal.
+ *
+ * A diff tool started by `startGit` inherits them, and so does any git it starts.
+ */
+const CLOSED: Readonly<Record<string, string>> = {
+  GIT_ALLOW_PROTOCOL: '_',
+  GIT_NO_LAZY_FETCH: '1',
+  GIT_TERMINAL_PROMPT: '0',
+};
 
 /**
  * Bytes of standard error kept for the failure message.
@@ -126,7 +148,10 @@ interface RunState {
   ended: boolean;
 }
 
-/** The environment git is given: the user's own, minus what redirects it. */
+/**
+ * The environment git is given: the user's own, minus what redirects it, with
+ * {@link CLOSED} over it.
+ */
 export function readingEnvironment(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const environment: NodeJS.ProcessEnv = {};
   for (const [name, value] of Object.entries(source)) {
@@ -134,7 +159,7 @@ export function readingEnvironment(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv
       environment[name] = value;
     }
   }
-  return environment;
+  return { ...environment, ...CLOSED };
 }
 
 /** Everything git wrote to standard error, as text, up to the limit kept. */

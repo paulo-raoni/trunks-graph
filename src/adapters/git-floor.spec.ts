@@ -17,10 +17,12 @@ import {
   fileMoveDiffArgs,
   fileUnstagedArgs,
   objectTypeArgs,
+  settingsArgs,
   stashArgs,
   statusArgs,
   tagDetailsArgs,
   uncommittedDiffArgs,
+  worktreeSettingsFileArgs,
 } from './git-commands';
 import { createGitRepositoryReader } from './git-repository-reader';
 
@@ -96,6 +98,17 @@ const FIRST_DOCUMENTED: ReadonlyMap<string, readonly [number, number]> = new Map
   // Read by E05-M01-S02 the same way, 2026-12-14, with `gh api` on Documentation/ of git/git at each `vX.Y.0` tag;
   // its slice document has the table. `--output=<file>` of `git-archive.txt` is named at v1.6.3 and not at v1.6.2.
   ['--output', [1, 6]],
+  // Read by E02-M04-S01, 2026-12-25, from Documentation/ of git/git at release tags:
+  // `--ignore-submodules[=<when>]` is named at v1.7.2 and not at v1.7.1, `--includes` of `git-config.txt`
+  // at v1.7.10 and not at v1.7.9, `--local` there at v1.7.12 and not at v1.7.10, `--worktree` at v2.20.0
+  // and not at v2.19.0, and `--git-path` of `git-rev-parse.txt` at v2.5.0 and not at v2.4.0. `--list` is
+  // present at v1.6.0.
+  ['--ignore-submodules=dirty', [1, 7]],
+  ['--local', [1, 7]],
+  ['--includes', [1, 7]],
+  ['--list', [1, 6]],
+  ['--worktree', [2, 20]],
+  ['--git-path', [2, 5]],
 ]);
 
 /** The requirement `docs/SETUP.md` states. */
@@ -188,6 +201,13 @@ async function filesOf(revision: string): Promise<CommitDetails['files']> {
   return reply.value.files;
 }
 
+/** The settings read before git reads a repository (E02-M04-S01). */
+const SETTINGS_LISTS = [
+  settingsArgs('repository', '--local'),
+  settingsArgs('repository', '--worktree'),
+  worktreeSettingsFileArgs('repository'),
+];
+
 describe('the details read, on the git the setup states', () => {
   it('passes only options git documents at or below 2.25', () => {
     const lists = [
@@ -214,6 +234,7 @@ describe('the details read, on the git the setup states', () => {
       diffToolArgs('repository'),
       directoryDiffCheckArgs('repository', '0'.repeat(40), '1'.repeat(40)),
       directoryDiffArgs('repository', 'a tool', '0'.repeat(40), '1'.repeat(40)),
+      ...SETTINGS_LISTS,
     ];
     expectDocumentedAtTheFloor(lists);
   });

@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, session } from 'electron';
 import { join } from 'node:path';
 
 import { openDetailsStore } from './details-store';
@@ -10,6 +10,7 @@ import { openSelectionStore } from './selections';
 import { carryFormerSettings } from './settings-copy';
 import { startupRepositoryPath } from './startup';
 import { openThemeStore } from './theme';
+import { openTrustStore } from './trust';
 import { createMainWindow } from './window';
 
 /**
@@ -85,9 +86,13 @@ function start(): void {
     windowOf: () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0] ?? null,
     theme,
     selections: openSelectionStore(home),
+    trust: openTrustStore(home),
     details: openDetailsStore(home),
     graphOptions: openGraphOptionsStore(home),
   });
+  // No spelling dictionary, which Electron would otherwise ask a server for. Before
+  // the first window: the window's own `spellcheck: false` does not stop the request.
+  session.defaultSession.setSpellCheckerLanguages([]);
   openWindow(startupPath);
 
   // macOS keeps the application running with no window, and reopens one when the

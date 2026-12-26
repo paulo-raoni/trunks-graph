@@ -10,6 +10,10 @@ import {
   TAG_DETAILS_FORMAT,
 } from '../core/parse/index';
 
+import { baseArgs, PARSING_CONFIGURATION } from './git-configuration';
+
+export { PARSING_CONFIGURATION };
+
 /**
  * Every git invocation this application makes, in one place.
  *
@@ -24,7 +28,9 @@ import {
  * ({@link commitDetailsArgs}), each because a user who has set it would otherwise
  * change the shape of the output rather than its content. A file's diff overrides
  * the rest of what it needs with options of `git diff` rather than settings
- * ({@link fileDiffArgs}). The three of every invocation:
+ * ({@link fileDiffArgs}). Every invocation also carries the settings that keep a
+ * read from running what a repository names (`SAFE_CONFIGURATION` of
+ * `./git-configuration.ts`). The three of every invocation that keep the shape:
  *
  * - `log.showSignature=false`. With it on, `git log` runs the signature verifier
  *   and writes its lines into the log output, between the records. They are not
@@ -69,27 +75,6 @@ import {
  * `--no-use-mailmap` passed too, so a list differs from the unmapped one in its
  * `--format=` alone. `PersonTable` says which identity a page holds.
  */
-
-/** Configuration overridden for every invocation, and nothing beyond it. */
-export const PARSING_CONFIGURATION: readonly string[] = [
-  '-c',
-  'log.showSignature=false',
-  '-c',
-  'i18n.logOutputEncoding=UTF-8',
-  '-c',
-  'color.diff=never',
-];
-
-/**
- * What every invocation starts with.
- *
- * `--no-optional-locks` is what makes this milestone's promise true: `git status`
- * refreshes the index by default, which is a write to the user's repository that
- * nothing here asked for.
- */
-function baseArgs(repositoryPath: string): string[] {
-  return ['--no-pager', '--no-optional-locks', '-C', repositoryPath, ...PARSING_CONFIGURATION];
-}
 
 /** Ask git whether this path is a repository at all. */
 export function repositoryProbeArgs(repositoryPath: string): string[] {
@@ -449,6 +434,11 @@ export function stashArgs(repositoryPath: string, useMailmap = false): string[] 
  * `WorkingTree.untrackedFileCount` is documented as files: the default reports an
  * untracked directory as one entry, so a directory of forty new files would be
  * counted as one.
+ *
+ * `--ignore-submodules=dirty`, here and in every read of the working tree's
+ * changes, because git otherwise runs `status` inside each submodule under that
+ * submodule's own settings. A submodule whose only change is edited files is not
+ * listed as changed; one checked out at another commit is.
  */
 export function statusArgs(repositoryPath: string): string[] {
   return [
@@ -457,6 +447,7 @@ export function statusArgs(repositoryPath: string): string[] {
     '--porcelain=v2',
     '--branch',
     '--untracked-files=all',
+    '--ignore-submodules=dirty',
     '-z',
   ];
 }
@@ -555,6 +546,7 @@ export function uncommittedDiffArgs(repositoryPath: string, base: string): strin
     ...CHANGED_FILE_CONFIGURATION,
     'diff',
     ...CHANGED_FILE_OPTIONS,
+    '--ignore-submodules=dirty',
     base,
     '--',
   ];
@@ -622,6 +614,9 @@ export function fileAtRevisionArgs(top: string, revision: string, path: string):
  * - `--inter-hunk-context=0`: with `diff.interHunkContext=10`, two hunks eight
  *   lines apart were printed as one.
  *
+ * And `--ignore-submodules=dirty`, so that git does not run `status` inside a
+ * submodule (`statusArgs`).
+ *
  * Each was measured by E04-M02-S04 on scratch repositories and is held by
  * `git-file-diff-configuration.spec.ts`. `GIT_DIFF_OPTS=--unified=10` widened the
  * context to ten lines with `-U3` given as well, and nothing on the command line
@@ -631,6 +626,7 @@ const FILE_DIFF_OPTIONS = [
   '--no-ext-diff',
   '--no-textconv',
   '--submodule=short',
+  '--ignore-submodules=dirty',
   '-M',
   '-U3',
   '--inter-hunk-context=0',
@@ -718,6 +714,8 @@ export function fileUnstagedArgs(top: string, path: string, literal: boolean): s
     ...baseArgs(top),
     ...CHANGED_FILE_CONFIGURATION,
     'diff',
+    '--no-ext-diff',
+    '--ignore-submodules=dirty',
     '--quiet',
     '--',
     literal ? path : `:(literal)${path}`,
@@ -741,7 +739,7 @@ export function diffToolArgs(top: string): string[] {
  * names the reader checked, so neither can be read as an option.
  */
 export function directoryDiffCheckArgs(top: string, base: string, revision: string): string[] {
-  return [...baseArgs(top), 'diff', '--quiet', base, revision];
+  return [...baseArgs(top), 'diff', '--no-ext-diff', '--quiet', base, revision, '--'];
 }
 
 /**
@@ -774,7 +772,23 @@ export function directoryDiffArgs(
     `--tool=${tool}`,
     base,
     revision,
+    '--',
   ];
+}
+
+/**
+ * List the settings the repository's own configuration holds, includes followed, as
+ * `key`, a line feed, `value` and a NUL each, a key with no value without the line
+ * feed: `--local`, or `--worktree` for the worktree's own file (E02-M04-S01,
+ * `./git-settings.ts`).
+ */
+export function settingsArgs(repositoryPath: string, file: '--local' | '--worktree'): string[] {
+  return [...baseArgs(repositoryPath), 'config', file, '--includes', '-z', '--list'];
+}
+
+/** Ask git where the worktree's own configuration file is, whether or not it exists. */
+export function worktreeSettingsFileArgs(repositoryPath: string): string[] {
+  return [...baseArgs(repositoryPath), 'rev-parse', '--git-path', 'config.worktree'];
 }
 
 /**

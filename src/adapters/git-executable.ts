@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix, win32 } from 'node:path';
 
 import { FailureKind } from '../contracts/index';
 import type { Result } from '../contracts/index';
@@ -96,7 +96,9 @@ export function parseGitVersion(text: string): GitVersion | null {
 }
 
 /**
- * Every `PATH` entry with the executable's name joined onto it.
+ * Every absolute `PATH` entry with the executable's name joined onto it. A relative
+ * entry is skipped: it is read against the current folder, which may be a
+ * repository's.
  *
  * The separator comes from `options.platform` rather than from `node:path`'s own
  * `delimiter`, so that the whole search is a function of what it was told. They
@@ -107,9 +109,10 @@ function pathCandidates(options: DiscoveryOptions): string[] {
   const search = options.environment['PATH'] ?? options.environment['Path'] ?? '';
   const windows = options.platform === 'win32';
   const name = windows ? 'git.exe' : 'git';
+  const paths = windows ? win32 : posix;
   const candidates: string[] = [];
   for (const entry of search.split(windows ? ';' : ':')) {
-    if (entry.length > 0) {
+    if (paths.isAbsolute(entry)) {
       candidates.push(join(entry, name));
     }
   }

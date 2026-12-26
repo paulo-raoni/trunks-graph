@@ -1,5 +1,6 @@
 import { endedBy } from '../adapters/git-process';
 import { createGitRepositoryReader } from '../adapters/git-repository-reader';
+import { checkedReader } from '../adapters/git-trust';
 import { FailureKind } from '../contracts/index';
 import type { BranchSelection, CancelledOpen, GraphPage, Result } from '../contracts/index';
 import { createLayoutState } from '../core/layout/index';
@@ -86,8 +87,23 @@ import type { RepositoryReply, RepositoryRequest } from './repository-protocol';
  * `docs/plan/E01-commit-graph/M01-first-graph/S06-open-a-repository.md`.
  */
 
-/** The git this process runs. Discovery is inside it, memoised on success. */
-const reader = createGitRepositoryReader();
+/**
+ * The digest of the settings the person has said to trust, by the path opened, as
+ * the opens sent it. What one says stays until another open of the path says
+ * otherwise, so an open answered *Don't open* leaves the repository that is open
+ * with its own.
+ */
+const trusted = new Map<string, string>();
+
+/**
+ * The git this process runs. Discovery is inside it, memoised on success. Every
+ * read of a repository is checked against the settings it holds just before it
+ * runs (`../adapters/git-trust.ts`).
+ */
+const reader = checkedReader(createGitRepositoryReader(), (path) => trusted.get(path));
+
+/** What a refusal says before the settings, for a request that is not an open. */
+const SETTINGS_CHANGED = 'The repository’s settings changed. Open it again.';
 
 /**
  * Everything one open repository needs between pages, under one branch selection.
@@ -307,7 +323,11 @@ function startOver(repository: OpenRepository): void {
 async function openRepository(
   path: string,
   selection: BranchSelection,
+  trust: string | null,
 ): Promise<Result<GraphPage>> {
+  if (trust !== null) {
+    trusted.set(path, trust);
+  }
   asked += 1;
   const ticket = asked;
   latestOpen = ticket;
@@ -447,7 +467,7 @@ const reads: OpenReads = { reader, current: () => open };
 async function answer(request: RepositoryRequest): Promise<Result<unknown>> {
   switch (request.kind) {
     case 'open':
-      return openRepository(request.path, request.selection);
+      return openRepository(request.path, request.selection, request.trust);
     case 'cancel-open':
       return cancelOpen();
     case 'load-more':
@@ -459,6 +479,19 @@ async function answer(request: RepositoryRequest): Promise<Result<unknown>> {
     default:
       return answerRead(reads, request);
   }
+}
+
+/**
+ * `result`, with a refusal over the repository's settings saying first that they
+ * changed, for every request but an open: the details, a diff and the menus'
+ * dialogs print a failure's message without its headline. An open's is left as it
+ * is, because its message is what the person is asked about.
+ */
+function said(request: RepositoryRequest, result: Result<unknown>): Result<unknown> {
+  if (result.ok || result.kind !== FailureKind.NeedsTrust || request.kind === 'open') {
+    return result;
+  }
+  return { ...result, message: `${SETTINGS_CHANGED}\n${result.message}` };
 }
 
 /**
@@ -475,7 +508,7 @@ async function answer(request: RepositoryRequest): Promise<Result<unknown>> {
 async function handle(port: Electron.ParentPort, request: RepositoryRequest): Promise<void> {
   let result: Result<unknown>;
   try {
-    result = await answer(request);
+    result = said(request, await answer(request));
   } catch (error: unknown) {
     result = failed(FailureKind.GitFailed, error instanceof Error ? error.message : String(error));
   }

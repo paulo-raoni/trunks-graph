@@ -28,11 +28,13 @@ import {
   PARSING_CONFIGURATION,
   referenceArgs,
   repositoryProbeArgs,
+  settingsArgs,
   stashArgs,
   statusArgs,
   tagDetailsArgs,
   topLevelArguments,
   uncommittedDiffArgs,
+  worktreeSettingsFileArgs,
 } from './git-commands';
 import { createGitRepositoryReader } from './git-repository-reader';
 import { referenceFixtureAt } from './reference-fixtures.spec-support';
@@ -323,6 +325,9 @@ function exportedLists(where: string): readonly (readonly [string, readonly stri
     ['objectTypeArgs', objectTypeArgs(where, `${hash}:a`), 'cat-file'],
     ['fileAtRevisionArgs', fileAtRevisionArgs(where, hash, 'a'), 'cat-file'],
     ['diffToolArgs', diffToolArgs(where), 'config'],
+    ['settingsArgs', settingsArgs(where, '--local'), 'config'],
+    ['settingsArgs, the worktree’s file', settingsArgs(where, '--worktree'), 'config'],
+    ['worktreeSettingsFileArgs', worktreeSettingsFileArgs(where), 'rev-parse'],
     ['directoryDiffCheckArgs', directoryDiffCheckArgs(where, hash, '1'.repeat(40)), 'diff'],
     ['directoryDiffArgs', directoryDiffArgs(where, 'a tool', hash, '1'.repeat(40)), 'difftool'],
     // A tag's details and an archive (E05-M01-S02).
