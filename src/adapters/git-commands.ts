@@ -436,9 +436,9 @@ export function stashArgs(repositoryPath: string, useMailmap = false): string[] 
  * counted as one.
  *
  * `--ignore-submodules=dirty`, here and in every read of the working tree's
- * changes, because git otherwise runs `status` inside each submodule under that
- * submodule's own settings. A submodule whose only change is edited files is not
- * listed as changed; one checked out at another commit is.
+ * changes, so that no submodule's own settings are read. A submodule whose only
+ * change is edited files is not listed as changed; one checked out at another
+ * commit is.
  */
 export function statusArgs(repositoryPath: string): string[] {
   return [
@@ -776,14 +776,18 @@ export function directoryDiffArgs(
   ];
 }
 
+/** How the settings are listed. */
+const LISTING = ['--show-origin', '--includes', '-z', '--list'];
+
 /**
- * List the settings the repository's own configuration holds, includes followed, as
- * `key`, a line feed, `value` and a NUL each, a key with no value without the line
- * feed: `--local`, or `--worktree` for the worktree's own file (E02-M04-S01,
- * `./git-settings.ts`).
+ * List the settings the repository's own configuration holds, includes followed:
+ * for each, the file it was read from and a NUL, then `key`, a line feed, `value`
+ * and a NUL, a key with no value without the line feed. `--local`, `--worktree` for
+ * the worktree's own file, or `--file` for one a conditional include names
+ * (E02-M04-S01, `./git-settings.ts`).
  */
-export function settingsArgs(repositoryPath: string, file: '--local' | '--worktree'): string[] {
-  return [...baseArgs(repositoryPath), 'config', file, '--includes', '-z', '--list'];
+export function settingsArgs(repositoryPath: string, file: string): string[] {
+  return [...baseArgs(repositoryPath), 'config', file, ...LISTING];
 }
 
 /** Ask git where the worktree's own configuration file is, whether or not it exists. */

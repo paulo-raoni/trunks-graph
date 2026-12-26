@@ -1,13 +1,28 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:net';
 import type { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { afterAll, beforeAll } from 'vitest';
+
+import { FailureKind } from '../contracts/index';
+import type { Result } from '../contracts/index';
+import type { RepositoryReader } from '../ports/index';
+
 /**
  * What the suites that hold what a read of a repository may run and reach share
- * (`./git-reading.spec.ts`, `./git-trust.spec.ts`): scratch repositories, a command
+ * (`./git-reading.spec.ts`, `./git-trust.spec.ts`, `./git-stable-path.spec.ts`,
+ * `./git-file-diff.spec.ts`, `./git-file-place.spec.ts`): scratch repositories, a command
  * that writes a marker file when something runs it, and a listener that counts who
  * reaches it.
  */
@@ -115,4 +130,140 @@ export async function listener(): Promise<{
         }
       }),
   };
+}
+
+/**
+ * A scratch with a diff tool for the cases of one `describe`, which hides the
+ * machine's configuration from then on; `use` is given it before they run.
+ */
+export function ofItsOwn(use: (made: Scratch) => void): void {
+  let made: Scratch | undefined;
+  beforeAll(() => {
+    made = scratch();
+    withDiffTool(made);
+    use(made);
+  });
+  afterAll(() => {
+    made?.remove();
+  });
+}
+
+/** Give the diff of a whole commit a tool to start. */
+export function withDiffTool(made: Scratch): void {
+  made.git(made.folder, 'config', '--file', made.global, 'diff.tool', 't');
+  made.git(made.folder, 'config', '--file', made.global, 'difftool.t.cmd', 'true');
+}
+
+/** What a read answered: `read`, the kind of its failure, or the settings it asks about. */
+export function outcome(result: Result<unknown>): string {
+  if (result.ok) {
+    return 'read';
+  }
+  return result.kind === FailureKind.NeedsTrust ? result.message : result.kind;
+}
+
+/** What the page of `repositoryPath` answered. */
+export const pageOutcome = async (
+  reader: RepositoryReader,
+  repositoryPath: string,
+): Promise<string> => outcome(await reader.readPage({ repositoryPath, pageSize: 10 }));
+
+const FILE = { path: 'f', oldPath: null, untracked: false, encoding: 'utf-8' } as const;
+
+type Read = (at: { readonly repositoryPath: string }, hash: string) => Promise<Result<unknown>>;
+type Reads = Readonly<Record<string, Read>>;
+
+/** The reads made at the top level, the one of the uncommitted changes' file among them. */
+const atTheTop = (made: Scratch, reader: RepositoryReader): Reads => ({
+  place: (at, hash) =>
+    reader.readFilePlace({ ...at, target: { kind: 'commit', hash }, path: 'f', follow: false }),
+  uncommitted: (at) =>
+    reader.readFileDiff({ ...at, ...FILE, target: { kind: 'uncommitted' }, compare: 'changes' }),
+  'with the working file': (at, hash) =>
+    reader.readFileDiff({
+      ...at,
+      ...FILE,
+      target: { kind: 'commit', hash },
+      compare: 'with-working-file',
+    }),
+  'the diff tool': (at, hash) =>
+    reader.openDirectoryDiff({ ...at, target: { kind: 'commit', hash } }),
+  archive: (at) =>
+    reader.writeArchive({
+      ...at,
+      reference: 'refs/heads/main',
+      format: 'tar',
+      output: join(made.folder, 'archive.tar'),
+    }),
+});
+
+/** What the reads answered, and whether anything ran the marker. */
+export interface Answered {
+  readonly answers: Readonly<Record<string, string>>;
+  readonly ran: boolean;
+}
+
+/** Make the reads at the top level of the repository opened at `opened`. */
+export async function readsOf(
+  made: Scratch,
+  reader: RepositoryReader,
+  opened: string,
+  hash: string,
+): Promise<Answered> {
+  const answers: Record<string, string> = {};
+  for (const [name, read] of Object.entries(atTheTop(made, reader))) {
+    answers[name] = outcome(await read({ repositoryPath: opened }, hash));
+  }
+  // The diff tool is started and not waited for, and so is what it runs.
+  if (answers['the diff tool'] === 'read') {
+    await new Promise((settle) => setTimeout(settle, 2000));
+  }
+  return { answers, ran: made.ran() };
+}
+
+/** The reads at the top level, each answering `answer`, and nothing run. */
+export function every(made: Scratch, reader: RepositoryReader, answer: string): Answered {
+  const names = Object.keys(atTheTop(made, reader));
+  return { answers: Object.fromEntries(names.map((name) => [name, answer])), ran: false };
+}
+
+export const head = (made: Scratch, where: string): string => made.git(where, 'rev-parse', 'HEAD');
+
+/** Name the marker's command as the clean and smudge filter in the settings file `file`. */
+export function harmful(made: Scratch, file: string): void {
+  made.git(made.folder, 'config', '--file', file, 'filter.x.clean', made.command);
+  made.git(made.folder, 'config', '--file', file, 'filter.x.smudge', made.command);
+}
+
+/** Commit everything of `where`, the file `f` changed, and give `f` a time git has not seen. */
+export function committed(made: Scratch, where: string): string {
+  writeFileSync(join(where, 'f'), 'two\n');
+  made.git(where, 'add', '-A');
+  made.git(where, 'commit', '--quiet', '-m', 'two');
+  const hash = head(made, where);
+  touch(join(where, 'f'));
+  return hash;
+}
+
+/** A repository `name` whose file `f` has the filter `x`, which no setting of its own names. */
+export function filtering(made: Scratch, name: string): string {
+  const where = made.repository(name);
+  writeFileSync(join(where, '.gitattributes'), 'f filter=x\n');
+  return where;
+}
+
+/** A repository `name` of two commits, and no setting of its own that is asked about. */
+export function quiet(made: Scratch, name: string): [string, string] {
+  const where = filtering(made, name);
+  return [where, committed(made, where)];
+}
+
+/** A copy of the repository `where` at `name`, so with its commit, that names the marker's command. */
+export function neighbour(made: Scratch, name: string, where: string): string {
+  const copy = join(made.folder, name);
+  cpSync(where, copy, { recursive: true });
+  harmful(made, join(copy, '.git', 'config'));
+  // So that git has to run the filter to know whether the file changed.
+  touch(join(copy, 'f'));
+  return copy;
 }

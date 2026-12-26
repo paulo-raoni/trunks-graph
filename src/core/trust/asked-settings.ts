@@ -20,6 +20,27 @@ export interface ListedSetting {
   readonly value: string | null;
 }
 
+/** The keys that name a file git reads more settings from. */
+const INCLUDE = /^include(?:if\..*)?\.path$/s;
+
+/** Whether `key` names a file git reads more settings from. */
+export function isInclude(key: string): boolean {
+  return INCLUDE.test(key);
+}
+
+/** Whether `key` names a file git reads more settings from only under a condition. */
+export function isConditionalInclude(key: string): boolean {
+  return isInclude(key) && key !== 'include.path';
+}
+
+/**
+ * Whether only git can say which file an include's `value` names: a home folder
+ * other than the person's own (`~name`), or a path below git's installation (`%`).
+ */
+export function isExpandedByGit(value: string): boolean {
+  return /^(?:%|~(?!\/))/.test(value);
+}
+
 /** The keys that are asked about whatever their value, but for the exceptions below. */
 const ASKED: readonly RegExp[] = [
   /^filter\..*\.(?:clean|smudge|process)$/s,
@@ -63,7 +84,8 @@ const FALSE_VALUES: readonly string[] = ['false', 'no', 'off', '0', ''];
 /**
  * Whether `setting` is asked about. `ownWorktree` is whether git's top level is the
  * first folder at or above the opened path that holds a `.git`, which is where a
- * submodule's `core.worktree` puts it.
+ * submodule's `core.worktree` puts it. An include written as a path is quiet: what
+ * is in the file it names is listed and judged with the rest (`git-settings.ts`).
  */
 function isAsked({ key, value }: ListedSetting, ownWorktree: boolean): boolean {
   if (REWRITE.test(key)) {
@@ -72,6 +94,9 @@ function isAsked({ key, value }: ListedSetting, ownWorktree: boolean): boolean {
   }
   if (LFS_FILTER.test(key) && LFS_INSTALLS.includes(value)) {
     return false;
+  }
+  if (isInclude(key) && value !== null && isExpandedByGit(value)) {
+    return true;
   }
   if (key === 'core.worktree' && ownWorktree) {
     return false;

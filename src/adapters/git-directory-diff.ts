@@ -11,6 +11,7 @@ import {
   directoryDiffCheckArgs,
 } from './git-commands';
 import { runGit, startGit } from './git-process';
+import { placePrinted } from './git-stable-path';
 
 /**
  * A commit's changes opened in the diff tool configured for git (E04-M02-S11): up to
@@ -54,8 +55,12 @@ function refused(message: string): Result<never> {
   return { ok: false, kind: FailureKind.BadRequest, message };
 }
 
-/** Run git to completion and answer what it printed on standard output. */
-async function printedBy(executable: string, args: string[]): Promise<Result<string>> {
+/** Run git to completion and answer what it printed on standard output, as `encoding` reads it. */
+async function printedBy(
+  executable: string,
+  args: string[],
+  encoding: 'utf8' | 'latin1' = 'utf8',
+): Promise<Result<string>> {
   const chunks: Uint8Array[] = [];
   const outcome = await runGit({
     executable,
@@ -67,7 +72,7 @@ async function printedBy(executable: string, args: string[]): Promise<Result<str
   if (!outcome.ok) {
     return outcome;
   }
-  return { ok: true, value: Buffer.concat(chunks).toString('utf8') };
+  return { ok: true, value: Buffer.concat(chunks).toString(encoding) };
 }
 
 /** The top level and the commit's parents, from one `git rev-parse`. */
@@ -76,8 +81,16 @@ async function readPlace(
   repositoryPath: string,
   hash: string,
 ): Promise<Result<DiffPlace>> {
-  const printed = await printedBy(executable, diffPlaceArgs(repositoryPath, hash));
-  return printed.ok ? { ok: true, value: diffPlaceOf(printed.value) } : printed;
+  const printed = await printedBy(executable, diffPlaceArgs(repositoryPath, hash), 'latin1');
+  if (!printed.ok) {
+    return printed;
+  }
+  const place = placePrinted(repositoryPath, Buffer.from(printed.value, 'latin1'));
+  if (!place.ok) {
+    return place;
+  }
+  const { top, names } = place.value;
+  return { ok: true, value: { ...diffPlaceOf(['.', ...names].join('\n')), top } };
 }
 
 /** The tool git would run for `--gui`, or `null`; `git config` ends with status 1 when no key is set. */
