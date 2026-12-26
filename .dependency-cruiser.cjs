@@ -15,13 +15,15 @@
 /**
  * Entry points: by definition nothing imports them, so they are not orphans.
  *
- * There are four, one per bundle `scripts/build.js` makes. `app/repository-host`
- * is the utility process of
+ * There are six: one per bundle `scripts/build.js` makes, `export/main`, which
+ * `scripts/export.js` bundles, and `web/bridge`, the bridge of the browser build.
+ * `app/repository-host` is the utility process of
  * `docs/ADR-0002-architecture-and-performance.md` decision 2: it is started by
  * the main process by path, never imported, so without a line here the rule
  * against dead modules would refuse it.
  */
-const ENTRY_POINTS = '^src/(app/main|app/repository-host|preload/bridge|ui/renderer)\\.ts$';
+const ENTRY_POINTS =
+  '^src/(app/main|app/repository-host|preload/bridge|ui/renderer|export/main|web/bridge)\\.ts$';
 
 /** The rings that may not reach the platform. */
 const PURE_RINGS = '^src/(core|ports)/';
@@ -181,6 +183,48 @@ module.exports = {
         'an import from another ring.',
       from: { path: '^src/', pathNot: '^src/app/' },
       to: { path: '^src/app/' },
+    },
+    {
+      name: 'export-no-outer-rings',
+      severity: 'error',
+      comment:
+        'src/export/ is the command that writes a snapshot, a composition root of its own ' +
+        '(ADR-0002 decision 1). It uses adapters, core and contracts, and nothing of the ' +
+        'desktop application or of the browser build.',
+      from: { path: '^src/export/' },
+      to: { path: '^src/(app|preload|ui|web)/|node_modules/electron' },
+    },
+    {
+      name: 'export-is-private',
+      severity: 'error',
+      comment: 'Nothing imports src/export/: it is reached only as the entry of its own bundle.',
+      from: { path: '^src/', pathNot: '^src/export/' },
+      to: { path: '^src/export/' },
+    },
+    {
+      name: 'web-only-contracts',
+      severity: 'error',
+      comment:
+        'src/web/ runs in a browser and reads a snapshot. It names the shared vocabulary and ' +
+        'itself: no other ring, no Node builtin and no Electron.',
+      from: { path: '^src/web/', pathNot: TEST_FILES },
+      to: { pathNot: '^src/(contracts|web)/' },
+    },
+    {
+      name: 'web-tests-only-the-runner',
+      severity: 'error',
+      comment:
+        'A colocated test of src/web/ obeys its ring and names one thing besides: the test ' +
+        'runner, as ui-tests-only-the-runner does.',
+      from: { path: '^src/web/.*\\.test\\.ts$' },
+      to: { pathNot: '^src/(contracts|web)/|^node_modules/vitest/' },
+    },
+    {
+      name: 'web-is-private',
+      severity: 'error',
+      comment: 'Nothing imports src/web/: it is reached only as the entry of its own build.',
+      from: { path: '^src/', pathNot: '^src/web/' },
+      to: { path: '^src/web/' },
     },
     {
       name: 'no-circular',
