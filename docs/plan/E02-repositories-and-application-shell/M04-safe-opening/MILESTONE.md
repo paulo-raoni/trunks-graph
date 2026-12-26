@@ -31,10 +31,10 @@ after this milestone's promotion. So `dev` carries one milestone's work (`AGENTS
 - **The system's own box asks**, from the main process, so that the page cannot answer for the person. E04-M01-S13 took
   a notice out of such a box because a notice must not block; this question must.
 - **On refresh nothing is asked**: the read is refused and the window says to open the repository again, which asks.
-- **A partial clone no longer fetches what it lacks.** Its page opens; a commit whose objects are absent says so with
+- **A partial clone does not fetch what it lacks.** Its page opens; a commit whose objects are absent says so with
   git's message. A second read that would list files without counts helps one kind of partial clone only, and is not
   built until somebody needs it.
-- **Edited files inside a submodule no longer mark the submodule as changed.** Another commit in it still does.
+- **Edited files inside a submodule do not mark the submodule as changed.** Another commit in it still does.
 
 ## Gates
 
