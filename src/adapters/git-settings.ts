@@ -1,4 +1,4 @@
-import { dirname, basename } from 'node:path';
+import { dirname, basename, resolve } from 'node:path';
 
 import type { Result } from '../contracts/index';
 import {
@@ -150,7 +150,9 @@ function includedPaths(value: string, origin: string, folders: readonly string[]
 }
 
 /** One name for one folder entry, however the path to its folder is written. */
-const entryOf = (path: string): string => `${followed(dirname(path))}/${basename(path)}`;
+const entryOf = (path: string): string =>
+  // Windows keeps both separators, doubled ones too, in a path that is not followed.
+  resolve(`${followed(dirname(path))}/${basename(path)}`);
 
 /**
  * The file the include of `path` adds to the list, or `null` where it adds none:
