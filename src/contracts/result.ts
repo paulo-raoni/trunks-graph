@@ -15,6 +15,11 @@ export const FailureKind = /* @__PURE__ */ Object.freeze({
    * name that is not a commit or a file that leads out of the working tree.
    */
   BadRequest: 'bad-request',
+  /**
+   * The repository's own settings name programs or files the person has not said
+   * to trust, so nothing was read. The message lists them, one a line, `key = value`.
+   */
+  NeedsTrust: 'needs-trust',
   /** The user dismissed a dialog, or the request was superseded. */
   Cancelled: 'cancelled',
 } as const);

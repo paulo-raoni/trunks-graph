@@ -53,6 +53,8 @@ import type { GraphOptionsStore } from './graph-options-store';
 import type { RepositoryClient } from './repository-client';
 import type { SelectionStore } from './selections';
 import type { ThemeStore } from './theme';
+import { openTrusted } from './trust';
+import type { TrustStore } from './trust';
 
 /**
  * Every channel of `src/contracts/ipc.ts`, answered.
@@ -134,6 +136,8 @@ export interface HandlerContext {
   readonly theme: ThemeStore;
   /** The branch selection kept for each repository. */
   readonly selections: SelectionStore;
+  /** The settings each repository was trusted with (E02-M04-S01). */
+  readonly trust: TrustStore;
   /** The Commit Details View's options and each repository's layout (E04-M01-S12). */
   readonly details: DetailsStore;
   /** The options of the graph, kept per person (E01-M02-S01). */
@@ -286,8 +290,11 @@ function registerOpenHandlers(context: HandlerContext, opens: Opens): void {
         return OPEN_CANCELLED;
       }
       const selection = openingSelection(kept, request.showRemoteBranches);
-      opens.posted = number;
-      const reply = await context.client.ask<GraphPage>({ kind: 'open', path, selection });
+      // Asks the person first, when the repository's settings need their trust.
+      const reply = await openTrusted(context, opens, { path, number }, (trust) => {
+        opens.posted = number;
+        return context.client.ask<GraphPage>({ kind: 'open', path, selection, trust });
+      });
       if (number <= opens.cancelled) {
         return OPEN_CANCELLED;
       }

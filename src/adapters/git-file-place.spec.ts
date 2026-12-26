@@ -1,5 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+  renameSync,
+  symlinkSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -11,6 +19,18 @@ import type { FilePlace } from '../ports/repository-reader';
 
 import { PARSING_CONFIGURATION, topLevelArguments } from './git-commands';
 import { createGitRepositoryReader } from './git-repository-reader';
+import {
+  every,
+  head,
+  pageOutcome,
+  quiet,
+  readsOf,
+  slashed,
+  neighbour,
+  ofItsOwn,
+} from './git-reading.spec-support';
+import type { Scratch } from './git-reading.spec-support';
+import { checkedReader, digestOf } from './git-trust';
 
 /**
  * Where a changed file is (E04-M01-S10), read through the adapter from a
@@ -184,3 +204,139 @@ describe('a request that names no target', () => {
     expect(commands).toEqual(['rev-parse', 'diff']);
   });
 });
+
+/** A scratch of its own, and the reader that asks, for the cases below. */
+let made: Scratch;
+const accepted = new Map<string, string>();
+const asking = checkedReader(createGitRepositoryReader(), (path) => accepted.get(path));
+
+const windows = process.platform === 'win32';
+
+/** Ordinary repositories, each answering the folder to open. */
+const ORDINARY: [string, () => string][] = [
+  ['a plain clone', (): string => clone('cloned', quiet(made, 'origin-of-clone')[0])],
+  [
+    'a folder of a clone',
+    (): string => folderOf(clone('cloned-twice', quiet(made, 'origin-twice')[0])),
+  ],
+  [
+    'a linked worktree',
+    (): string => {
+      const [where] = quiet(made, 'main-of-linked');
+      made.git(where, 'worktree', 'add', '--quiet', join(made.folder, 'the-linked'));
+      return join(made.folder, 'the-linked');
+    },
+  ],
+  ['a submodule', (): string => submodule('holder')],
+  ['a folder of a submodule', (): string => folderOf(submodule('holder-twice'))],
+  [
+    'what `git lfs install --local` writes',
+    (): string => {
+      const [where] = quiet(made, 'large');
+      made.git(where, 'config', 'filter.lfs.clean', 'git-lfs clean -- %f');
+      made.git(where, 'config', 'filter.lfs.smudge', 'git-lfs smudge -- %f');
+      made.git(where, 'config', 'filter.lfs.process', 'git-lfs filter-process');
+      return where;
+    },
+  ],
+  [
+    'relative, absolute and conditional includes of ordinary settings',
+    (): string => {
+      const [where] = quiet(made, 'including');
+      const absolute = join(made.folder, 'ordinary.gitconfig');
+      for (const file of [absolute, join(where, '.git', 'more'), join(made.folder, 'other')]) {
+        made.git(where, 'config', '--file', file, 'user.name', 'b');
+      }
+      made.git(where, 'config', 'include.path', 'more');
+      made.git(where, 'config', '--add', 'include.path', slashed(absolute));
+      made.git(where, 'config', 'includeIf.gitdir:**.path', '../../other');
+      made.git(where, 'config', 'includeIf.onbranch:main.path', 'more');
+      return where;
+    },
+  ],
+  [
+    '`--separate-git-dir`',
+    (): string => {
+      const [where] = quiet(made, 'separate');
+      made.git(where, 'init', '--quiet', `--separate-git-dir=${join(made.folder, 'the-store')}`);
+      return where;
+    },
+  ],
+];
+
+if (!windows) {
+  ORDINARY.push(
+    [
+      'a `.git` that is a link to a folder elsewhere',
+      (): string => {
+        const [where] = quiet(made, 'git-elsewhere');
+        renameSync(join(where, '.git'), join(made.folder, 'elsewhere.git'));
+        symlinkSync('../elsewhere.git', join(where, '.git'));
+        return where;
+      },
+    ],
+    [
+      'a `.git/config` that is a link to another repository’s',
+      (): string => {
+        const [other] = quiet(made, 'config-lender');
+        const [where] = quiet(made, 'config-borrower');
+        rmSync(join(where, '.git', 'config'));
+        symlinkSync(join(other, '.git', 'config'), join(where, '.git', 'config'));
+        return where;
+      },
+    ],
+  );
+}
+
+function clone(name: string, origin: string): string {
+  made.git(made.folder, 'clone', '--quiet', origin, name);
+  return join(made.folder, name);
+}
+
+function folderOf(where: string): string {
+  mkdirSync(join(where, 'sub'));
+  return join(where, 'sub');
+}
+
+function submodule(name: string): string {
+  const [where] = quiet(made, name);
+  const [origin] = quiet(made, `${name}-module`);
+  made.git(where, '-c', 'protocol.file.allow=always', 'submodule', 'add', origin, 'module');
+  return join(where, 'module');
+}
+
+describe('an ordinary repository', () => {
+  ofItsOwn((scratched) => (made = scratched));
+
+  it.each(ORDINARY)('is not asked about, and every read reads it: %s', async (_name, make) => {
+    const opened = make();
+    const hash = head(made, opened);
+    made.clear();
+    expect(await pageOutcome(asking, opened)).toBe('read');
+    // The file is as committed, which the uncommitted changes answer as no change.
+    const { answers } = every(made, asking, 'read');
+    expect(await readsOf(made, asking, opened, hash)).toEqual({
+      answers: { ...answers, uncommitted: 'bad-request' },
+      ran: false,
+    });
+  });
+});
+
+if (!windows) {
+  describe('`core.worktree` naming another repository', () => {
+    ofItsOwn((scratched) => (made = scratched));
+
+    it('is asked about, its top level not being read, and has no read made there once answered', async () => {
+      const [where, hash] = quiet(made, 'pointing');
+      const other = neighbour(made, 'pointed-at', where);
+      made.git(where, 'config', 'core.worktree', other);
+      const message = await pageOutcome(asking, where);
+      expect(message).toBe(`core.worktree = ${other}`);
+      accepted.set(where, digestOf(message));
+      made.clear();
+      expect(await readsOf(made, asking, where, hash)).toEqual(
+        every(made, asking, FailureKind.GitFailed),
+      );
+    });
+  });
+}

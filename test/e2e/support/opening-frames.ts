@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { expect } from '@playwright/test';
@@ -11,7 +11,8 @@ import { ownFixture } from './fixtures';
 /**
  * What the cases of an open named on the command line share
  * (`../opening-from-path.spec.ts`, `../opening-late-notice.spec.ts`): the slow
- * repository, the count of the git it runs, and the frame reader.
+ * repository, the count of the git it runs, and the frame reader. The slow
+ * repository is `../opening-notice.spec.ts`'s too.
  *
  * **What each frame showed is read in the page, frame by frame.** An init script
  * observes the document and, after every change, reads in an animation-frame
@@ -41,22 +42,47 @@ import { ownFixture } from './fixtures';
  * document it was in from its start.
  */
 
-/** How long the slow repository's hook sleeps. */
+/** How long the slow repository's filter sleeps. */
 export const HOOK_SECONDS = 30;
 
-/** How long a case waits for what the slow repository's hook holds to end. */
+/** How long a case waits for what the slow repository's filter holds to end. */
 export const HOOK_ENDS = (HOOK_SECONDS + 30) * 1_000;
+
+/** The script the slow repository's clean filter runs, beside the repository. */
+function sleepingFilter(repository: string): string {
+  return join(dirname(repository), 'sleeping-filter.sh');
+}
 
 /**
  * A repository whose open reads for {@link HOOK_SECONDS} seconds in `git status`:
- * its `core.fsmonitor` hook sleeps there, as in `../opening-notice.spec.ts`.
+ * the clean filter of its one tracked file sleeps there. The file has another
+ * modification time than git recorded and the same bytes, so git runs the filter
+ * to know whether it changed; with other bytes git would see another size and run
+ * nothing. The filter is named by {@link slowEnvironment}, which the application
+ * is launched with: the repository's own settings name no program, so it is not
+ * asked about.
  */
 export function slowRepository(name = 'slow-open'): string {
   const repository = ownFixture(name, 'linear', 5);
-  const hook = join(dirname(repository), 'sleeping-fsmonitor.sh');
-  writeFileSync(hook, `#!/bin/sh\nsleep ${String(HOOK_SECONDS)}\n`);
-  execFileSync('git', ['-C', repository, 'config', 'core.fsmonitor', hook.replaceAll('\\', '/')]);
+  writeFileSync(sleepingFilter(repository), `#!/bin/sh\nsleep ${String(HOOK_SECONDS)}\ncat\n`, {
+    mode: 0o755,
+  });
+  const info = join(repository, '.git', 'info');
+  mkdirSync(info, { recursive: true });
+  writeFileSync(join(info, 'attributes'), 'file.txt filter=slow\n');
+  const then = new Date(2001, 0, 1);
+  utimesSync(join(repository, 'file.txt'), then, then);
   return repository;
+}
+
+/** The environment in which git runs the sleeping filter of `repository`. */
+export function slowEnvironment(repository: string): Record<string, string> {
+  return {
+    ...(process.env as Record<string, string>),
+    GIT_CONFIG_COUNT: '1',
+    GIT_CONFIG_KEY_0: 'filter.slow.clean',
+    GIT_CONFIG_VALUE_0: `"${sleepingFilter(repository).replaceAll('\\', '/')}"`,
+  };
 }
 
 /** How many processes of `name` have a command line holding `text`. */

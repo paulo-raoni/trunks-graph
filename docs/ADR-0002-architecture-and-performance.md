@@ -55,6 +55,25 @@ lane; this one cannot.
 give a natural, stable seam. The git adapter, the layout core and the renderer are three lanes that cannot
 collide, because the only thing they share is `contracts/`, which is frozen before any of them starts.
 
+> **Amended 2026-12-24, before E08-M01's first task**, as approved by the owner with that milestone on 2026-12-21. The
+> application gains two composition roots beside `app/`, because two programs besides the desktop one are now built from the
+> same rings:
+>
+> ```
+> export/   the snapshot exporter, a command-line program: injects the git adapter, lays the page out, writes a file.
+> web/      the browser build's side of the bridge: implements GitGraphicalBridge over snapshots, for the same ui/.
+> ```
+>
+> - `export/` may import `contracts/`, `core/`, `ports/` and `adapters/`, as `app/` does, and never `app/`, `preload/`, `ui/`
+>   or `electron`.
+> - `web/` may import `contracts/` only, as `preload/` does, and no Node builtin: it stands where the preload bridge
+>   stands, in a browser.
+> - Nothing imports either of them, and `ui/` still talks only through the bridge and does not know which one it has.
+>
+> E08-M01-S02, which creates `export/`, adds the rules of both folders to `gates:boundaries` and watches each fail,
+> because E08-M01-S03 creates `web/` beside it and two lanes of a wave share no file. The alternative weighed was to
+> put both under `app/`. It was not taken: `app/` is where Electron is allowed, and neither program may reach it.
+
 ## Decision 2 · Processes, and where work happens
 
 | process | owns | why |

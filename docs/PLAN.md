@@ -161,6 +161,7 @@ What the editor provided around the extension, rebuilt as a desktop application.
 | E02-M01 | Repository management | Open, remember, switch, discover and remove repositories. |
 | E02-M02 | Git executable and diagnostics | Discovery, error pages, command log, version info, askpass, terminal. |
 | E02-M03 | Settings and themes | Every setting with scopes and a UI; three themes. |
+| E02-M04 | Safe opening | Reading a repository runs no program it names and contacts no network; where git has no switch, the window asks once. |
 
 ### E03 · Branch filtering and find
 
@@ -1078,6 +1079,9 @@ task file (`AGENTS.md` §2), and its slices are written then.
 
 **Approved by the owner on 2026-12-21** ("aprova os dois, E01-M05 primeiro"): E01-M05, *Graph in view*, from two defects the
 owner met using v0.8.0 on a real work repository, comes first; E08-M01, *Static demo*, follows it.
+
+**Changed by the owner on 2026-12-25:** E02-M04, *Safe opening*, comes before E08-M01, which was already in flight and is
+paused until E02-M04 is promoted: "Aprovo o E02-M04".
 
 **Changed by the owner on 2026-12-16:** every epic with a milestone not yet delivered has an issue on the hosted
 repository, and each such milestone an issue of its own under it. They are done when time allows, or when a

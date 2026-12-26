@@ -6,6 +6,7 @@ import {
   HOOK_ENDS,
   processesNaming,
   reading,
+  slowEnvironment,
   slowRepository,
   watchedWindow,
 } from './support/opening-frames';
@@ -75,7 +76,7 @@ test('a notice due after its open named on the command line has ended is never s
 
 test('an Escape before the notice of an open named on the command line leaves the open to finish', async () => {
   const slow = slowRepository();
-  await withOwnProfile({ open: slow }, async (application) => {
+  await withOwnProfile({ open: slow, env: slowEnvironment(slow) }, async (application) => {
     const page = await watchedWindow(application, true);
     // The window has drawn, its first contentful paint is held, and git is running.
     await expect
@@ -102,7 +103,7 @@ test('an Escape before the notice of an open named on the command line leaves th
     await expect(page.locator('.row').first()).toContainText('commit 5');
     await expectNoLateNotice(page, slow);
     await expect
-      .poll(() => processesNaming('sh.exe', 'sleeping-fsmonitor'), { timeout: HOOK_ENDS })
+      .poll(() => processesNaming('sh.exe', 'sleeping-filter'), { timeout: HOOK_ENDS })
       .toBe(0);
   });
 });

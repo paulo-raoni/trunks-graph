@@ -72,14 +72,18 @@ function scratchOf(): Scratch {
   return { home, marks: marks ?? '', temporary: temporary ?? '', trace, env };
 }
 
-/** Configure the tool `rec` in `repository`: it writes the files of its two folders to `out`. */
-function configureTool(repository: string): void {
+/**
+ * Configure the tool `rec` in the case's own global file: it writes the files of its two
+ * folders to `out`. A repository whose own settings name a tool is asked about first.
+ */
+function configureTool(made: Scratch): void {
   const list = (folder: string): string => `(cd "${folder}" && find . -type f | sort)`;
   const command =
     `{ echo rec; ${list('$LOCAL')}; echo ---; ${list('$REMOTE')}; } ` +
     '> "$MARK/out.tmp" && mv "$MARK/out.tmp" "$MARK/out"';
-  execFileSync('git', ['-C', repository, 'config', 'difftool.rec.cmd', command]);
-  execFileSync('git', ['-C', repository, 'config', 'diff.tool', 'rec']);
+  const global = made.env['GIT_CONFIG_GLOBAL'] ?? '';
+  execFileSync('git', ['config', '--file', global, 'difftool.rec.cmd', command]);
+  execFileSync('git', ['config', '--file', global, 'diff.tool', 'rec']);
 }
 
 /** Open the commit whose subject is `subject`, in the list view of its files. */
@@ -133,7 +137,7 @@ async function inCase(
   const repository = ownFixture('details', 'script', 6);
   try {
     if (tooled) {
-      configureTool(repository);
+      configureTool(made);
     }
     await withOwnProfile({ open: repository, env: made.env }, async (application) => {
       const page = await application.firstWindow();
@@ -263,7 +267,7 @@ test('the request handed to the process that reads repositories holds the target
   const made = scratchOf();
   const repository = ownFixture('details', 'script', 6);
   try {
-    configureTool(repository);
+    configureTool(made);
     // Launched on no folder, so that the process that reads repositories is started by the open
     // below, after the main process's `utilityProcess.fork` was replaced by one that records
     // every message posted to the process it makes.

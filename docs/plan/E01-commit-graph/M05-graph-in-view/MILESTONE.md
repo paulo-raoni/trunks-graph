@@ -2,7 +2,7 @@
 
 **Epic:** E01 · The commit graph
 **Base tag:** v0.8.0
-**State:** approved, in flight
+**State:** delivered, promoted as v0.9.0
 
 ## Goal
 

@@ -32,6 +32,12 @@ describe('the sentence above git’s own message', () => {
     );
   });
 
+  it('says the settings changed and to open again, for a read refused over them', () => {
+    expect(failureHeadline(FailureKind.NeedsTrust)).toBe(
+      'The repository’s settings changed. Open it again.',
+    );
+  });
+
   it('says git failed only for git’s own failure, never for a refusal', () => {
     expect(failureHeadline(FailureKind.GitFailed)).toMatch(/^Git /);
     expect(failureHeadline(FailureKind.BadRequest)).not.toMatch(/git/i);

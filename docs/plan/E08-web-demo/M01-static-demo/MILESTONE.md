@@ -1,8 +1,8 @@
 # E08-M01 · Static demo
 
 **Epic:** E08 · Web demo
-**Base tag:** the tag of the promotion before it, set when the milestone starts
-**State:** approved, planned after E01-M05
+**Base tag:** v0.9.0
+**State:** approved, paused on 2026-12-25 for E02-M04, no slice merged
 
 ## Goal
 
@@ -36,12 +36,18 @@ runs after S02.
 
 - **The snapshot carries the layout as the renderer already reads it.** `LayoutRows` in `src/contracts/layout.ts`
   draws each row from its own segments (a lane at the row's top to a lane at its foot), read by the orchestrator on
-  2026-12-21. `docs/INTEGRATION-WEB.md` §2 sketches `edges` as whole lines from commit to commit with their columns
+  2026-12-21. `docs/INTEGRATION-WEB.md` §2 sketched `edges` as whole lines from commit to commit with their columns
   between; it leaves the exact encoding to this milestone. S01 encodes the rows' segments, so that reading a snapshot
   back gives the renderer the same `LayoutRows` it would get from the desktop application, and the round trip is
   what its tests assert. A whole-line form would need the renderer, or the reader, to lay lines out again. The size
   this costs is measured by S02 against the 300 KB target, and S01's encoding is revised before the freeze if it
   misses.
+- **The encoding, chosen by a measurement of 2026-12-24.** The orchestrator wrote this repository's 783 commits and the
+  first 1000 of the `chaos` fixture, minified, with a throwaway script over the real reader and layout. The form now in
+  `docs/INTEGRATION-WEB.md` §2 took 155 KB here (5 as the widest lane, about 200 bytes a commit) and 741 KB on `chaos`
+  (82 as the widest lane). Leaving out each row whose lines only pass straight on took 141 KB and 405 KB, and after gzip the two
+  forms differ by under a tenth (44.6 against 44.1 KB, and 55.2 against 50.9). The simpler form is kept: it is
+  inside the target on a history like this one, and a very wide history misses the target in either form.
 - **The format is frozen at promotion**, when schema version 1 is released, not when S01 merges.
 - **The commit's details in the demo show what the snapshot holds**: hash, parents, author name, date and subject.
   Files, diffs, the full message body and the working tree are not in a snapshot (`docs/INTEGRATION-WEB.md` §2), so

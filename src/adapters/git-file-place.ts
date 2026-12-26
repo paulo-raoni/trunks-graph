@@ -10,6 +10,7 @@ import type { FilePlace, FilePlaceQuery } from '../ports/repository-reader';
 
 import { topLevelArguments, uncommittedDiffArgs } from './git-commands';
 import { runGit } from './git-process';
+import { topLevelOf } from './git-stable-path';
 
 /**
  * Where a changed file is (E04-M01-S10): the repository's top level, which an
@@ -32,7 +33,10 @@ import { runGit } from './git-process';
 const NOT_A_TARGET =
   'The file asked for is in neither a commit by its full object name nor the uncommitted changes.';
 
-/** The top level, from `git rev-parse --show-toplevel`. */
+/**
+ * The top level, from `git rev-parse --show-toplevel`, refused when it is not the
+ * folder whose settings were checked (`topLevelOf` of `./git-stable-path.ts`).
+ */
 export async function readTopLevel(
   executable: string,
   repositoryPath: string,
@@ -45,14 +49,7 @@ export async function readTopLevel(
       chunks.push(chunk);
     },
   });
-  if (!outcome.ok) {
-    return outcome;
-  }
-  const text = new TextDecoder().decode(Buffer.concat(chunks)).replace(/\r?\n$/, '');
-  if (text === '') {
-    return { ok: false, kind: FailureKind.GitFailed, message: 'Git printed no top level.' };
-  }
-  return { ok: true, value: text };
+  return outcome.ok ? topLevelOf(repositoryPath, Buffer.concat(chunks)) : outcome;
 }
 
 /** The changes of the working tree's tracked files against `hash`. */

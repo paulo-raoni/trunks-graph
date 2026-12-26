@@ -107,6 +107,15 @@ describe('candidateGitPaths, on how PATH is read', () => {
     expect(candidates[0]).toBe(join('/usr/bin', 'git'));
   });
 
+  it.each([
+    ['linux', '.:bin:../bin:/usr/bin', join('/usr/bin', 'git')],
+    ['win32', '.;bin;..\\bin;C:tools;C:\\tools', join('C:\\tools', 'git.exe')],
+  ])('looks in the absolute entries of PATH alone, on %s', (platform, path, only) => {
+    const candidates = candidateGitPaths({ platform, environment: { PATH: path } });
+    expect(candidates[0]).toBe(only);
+    expect(candidates.filter((candidate) => /^(?:\.|bin|C:tools)/.test(candidate))).toEqual([]);
+  });
+
   it('looks nowhere at all when the environment names nowhere', () => {
     expect(candidateGitPaths({ platform: 'win32', environment: {} })).toEqual([]);
   });

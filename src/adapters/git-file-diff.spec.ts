@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, renameSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -9,6 +9,16 @@ import type { DiffHunk, FileDiff, FileDiffRequest, Result } from '../contracts/i
 
 import { fixtureAt, gitLines } from './fixtures.spec-support';
 import { createGitRepositoryReader } from './git-repository-reader';
+import {
+  every,
+  neighbour,
+  pageOutcome,
+  quiet,
+  readsOf,
+  ofItsOwn,
+} from './git-reading.spec-support';
+import type { Scratch } from './git-reading.spec-support';
+import { checkedReader } from './git-trust';
 
 /**
  * One file's diff read through the adapter from the `details` fixture
@@ -277,3 +287,60 @@ describe('a request that is not one, and git’s own failures', () => {
     expect(gone.reply).toMatchObject({ ok: false, kind: FailureKind.GitFailed });
   });
 });
+
+/** A scratch of its own, and the reader that asks, for the cases below. */
+let made: Scratch;
+const asking = checkedReader(createGitRepositoryReader(), () => undefined);
+
+if (process.platform !== 'win32') {
+  describe('a folder whose name git’s answer could be taken for another', () => {
+    ofItsOwn((scratched) => (made = scratched));
+
+    it('is read as itself when it ends in a carriage return', async () => {
+      const [where, hash] = quiet(made, 'cr\r');
+      neighbour(made, 'cr', where);
+      const link = join(made.folder, 'to-cr');
+      symlinkSync(where, link);
+      // Git is asked, and answers that the file is as committed.
+      const { answers } = every(made, asking, 'read');
+      expect(await readsOf(made, asking, link, hash)).toEqual({
+        answers: { ...answers, uncommitted: 'bad-request' },
+        ran: false,
+      });
+    });
+
+    it('is not taken for the folder its first line names', async () => {
+      // The diffs take a last line that reads as an object name for one, and refuse.
+      const [where, hash] = quiet(made, `lf\n${'1'.repeat(40)}`);
+      neighbour(made, 'lf', where);
+      made.clear();
+      const { answers } = every(made, asking, FailureKind.GitFailed);
+      expect(await readsOf(made, asking, where, hash)).toEqual({
+        answers: { ...answers, place: 'read', archive: 'read' },
+        ran: false,
+      });
+    });
+  });
+}
+
+if (process.platform === 'linux') {
+  describe('a folder whose name is not UTF-8', () => {
+    ofItsOwn((scratched) => (made = scratched));
+
+    const notText = (path: string): Buffer =>
+      Buffer.concat([Buffer.from(path), Buffer.from([0xff])]);
+
+    it('is not taken for the folder of the character that replaces it', async () => {
+      const [text, hash] = quiet(made, 'bytes');
+      neighbour(made, 'bytes\ufffd', text);
+      renameSync(text, notText(join(made.folder, 'bytes')));
+      const link = join(made.folder, 'to-bytes');
+      symlinkSync(notText('bytes'), link);
+      made.clear();
+      expect(await pageOutcome(asking, link)).toBe('read');
+      expect(await readsOf(made, asking, link, hash)).toEqual(
+        every(made, asking, FailureKind.GitFailed),
+      );
+    });
+  });
+}

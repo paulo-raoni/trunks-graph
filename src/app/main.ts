@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, session } from 'electron';
 import { join } from 'node:path';
 
 import { openDetailsStore } from './details-store';
@@ -10,6 +10,7 @@ import { openSelectionStore } from './selections';
 import { carryFormerSettings } from './settings-copy';
 import { startupRepositoryPath } from './startup';
 import { openThemeStore } from './theme';
+import { openTrustStore } from './trust';
 import { createMainWindow } from './window';
 
 /**
@@ -85,9 +86,15 @@ function start(): void {
     windowOf: () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0] ?? null,
     theme,
     selections: openSelectionStore(home),
+    trust: openTrustStore(home),
     details: openDetailsStore(home),
     graphOptions: openGraphOptionsStore(home),
   });
+  // The languages are emptied before the first window, so that no spelling
+  // dictionary is requested over the network. Measured by E02-M04-S01 on 2026-12-25
+  // on Linux, a local listener set as the application's proxy: no connection to a
+  // dictionary host.
+  session.defaultSession.setSpellCheckerLanguages([]);
   openWindow(startupPath);
 
   // macOS keeps the application running with no window, and reopens one when the
