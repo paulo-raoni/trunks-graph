@@ -88,7 +88,8 @@ describe('a partial clone that lacks what the page needs', () => {
     const done = run([partial, '--out', out]);
     expect(missing(partial)).toEqual(before);
     expect(done.status).toBe(1);
-    expect(done.error).toContain('fatal:');
+    // git's own message, which one version opens with `fatal:` and another with `error:`.
+    expect(done.error).toMatch(/^(?:fatal|error): /m);
     expect(readFileSync(out, 'utf8')).toBe('as before');
   });
 });
