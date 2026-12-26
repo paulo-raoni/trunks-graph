@@ -44,7 +44,7 @@ import {
  * any process, or the repository is refused (`./git-stable-path.ts`). A condition of
  * an include is not judged: a process run elsewhere or later may judge it another
  * way, so the file of every conditional include is listed as though its condition
- * held, one git process for each such file.
+ * held, with every file it includes, one git process for each such file.
  *
  * **Keys and values are the bytes git printed**, each byte one character
  * (`latin1`), so that nothing is replaced before the person is shown them
@@ -153,17 +153,32 @@ function includedPaths(value: string, origin: string, folders: readonly string[]
 const entryOf = (path: string): string => `${followed(dirname(path))}/${basename(path)}`;
 
 /**
- * The file a conditional include adds to the list, or `null` where the include of
- * `path` adds none. The file is followed whether or not it is there, and whatever the
- * condition: another process must not find another.
+ * The file the include of `path` adds to the list, or `null` where it adds none:
+ * that of a conditional include, and of any include found `underCondition`. It is
+ * followed whether or not it is there: another process must not find another.
  */
-function addedBy(key: string, path: string): string | null {
+function addedBy(key: string, path: string, underCondition: boolean): string | null {
   const kind = kindOf(followed(path));
   // A pipe would keep git waiting.
   if (kind === 'other') {
     throw new Error('an include that is no file');
   }
-  return isConditionalInclude(key) && kind !== null ? path : null;
+  return (underCondition || isConditionalInclude(key)) && kind !== null ? path : null;
+}
+
+/**
+ * The entries written in `file` itself. Those of the files it includes are listed
+ * from each of them, so that no condition decides what is listed or in which order.
+ */
+async function writtenIn(
+  executable: string,
+  repositoryPath: string,
+  file: string,
+): Promise<Result<ReadSetting[]>> {
+  const entries = await listed(executable, repositoryPath, `--file=${textOf(file)}`);
+  return entries.ok
+    ? { ok: true, value: entries.value.filter(({ origin }) => origin === file) }
+    : entries;
 }
 
 /** The entries `found` in conditional files put after the others, and taken out of them. */
@@ -193,7 +208,7 @@ function pathsIncluded(
 
 /**
  * Follow the file of every include of `direct`, the entries git listed, and list the
- * file of every conditional one, and of the conditional ones found in them, each file
+ * file of every conditional one, and of every include found in those, each file
  * once. The entries of those files are answered after the others, and are taken out
  * of the others, so that the whole reads the same whether a condition holds or not.
  */
@@ -206,15 +221,15 @@ async function withConditional(
   const found: ReadSetting[] = [];
   const read = new Set<string>();
   const queue = [...direct];
-  // The queue grows as files are listed.
-  for (const setting of queue) {
+  // The queue grows as files are listed, with entries from under a condition.
+  for (const [at, setting] of queue.entries()) {
     for (const { key, path } of pathsIncluded(setting, folders)) {
-      const file = addedBy(key, path);
+      const file = addedBy(key, path, at >= direct.length);
       if (file === null || read.has(entryOf(file))) {
         continue;
       }
       read.add(entryOf(file));
-      const entries = await listed(executable, repositoryPath, `--file=${textOf(file)}`);
+      const entries = await writtenIn(executable, repositoryPath, file);
       if (!entries.ok) {
         return entries;
       }

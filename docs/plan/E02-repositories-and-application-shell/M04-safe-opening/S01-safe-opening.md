@@ -79,7 +79,7 @@ The settings are read with `git config --local --show-origin --includes`, and wi
 `extensions.worktreeconfig` listed is true and the worktree's file exists. A repository whose settings cannot be
 read is not read.
 
-That read costs one git process, one more for a worktree file's path, one for each file of a conditional include
+That read costs one git process, one more for a worktree file's path, one for each file a conditional include leads to
 and one for the top level where `core.worktree` is set. A page's reads run without asking first whether the path is a repository, and `git rev-parse --git-dir` runs only when one of them
 fails (`src/adapters/git-page.ts`). If it fails too, its failure is the answer; otherwise the read's own is.
 `test/e2e/budgets-git.spec.ts` counts the processes of an open, a refresh and a load more against

@@ -252,14 +252,17 @@ describe('the file of a conditional include', () => {
     const git = join(where, '.git');
     mkdirSync(join(git, 'deep'));
     harmful(made, join(git, 'deep', 'last'));
-    // One condition that holds, one that does not, and a file that names the first again.
+    // Conditions that hold and that do not, and a file that names the first again.
     made.git(where, 'config', 'includeIf.gitdir:**.path', 'deep/first');
     made.git(where, 'config', 'includeIf.gitdir:/nowhere/.path', 'deep/first');
     const first = join(git, 'deep', 'first');
-    made.git(where, 'config', '--file', first, 'includeIf.onbranch:none.path', 'second');
+    made.git(where, 'config', '--file', first, 'includeIf.onbranch:other.path', 'second');
     const second = join(git, 'deep', 'second');
     made.git(where, 'config', '--file', second, 'include.path', 'last');
     made.git(where, 'config', '--file', second, 'includeIf.onbranch:none.path', 'first');
+    expect(await pageOutcome(reader, where)).toBe(BOTH());
+    // The same list where the condition inside the included file holds.
+    made.git(where, 'checkout', '--quiet', '-b', 'other');
     expect(await pageOutcome(reader, where)).toBe(BOTH());
     expect(made.ran()).toBe(false);
   });
