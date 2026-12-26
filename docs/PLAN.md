@@ -1081,7 +1081,7 @@ task file (`AGENTS.md` §2), and its slices are written then.
 owner met using v0.8.0 on a real work repository, comes first; E08-M01, *Static demo*, follows it.
 
 **Changed by the owner on 2026-12-25:** E02-M04, *Safe opening*, comes before E08-M01, which was already in flight and is
-paused until E02-M04 is promoted: "Aprovo o E02-M04".
+was paused until E02-M04 was promoted: "Aprovo o E02-M04".
 
 **Changed by the owner on 2026-12-16:** every epic with a milestone not yet delivered has an issue on the hosted
 repository, and each such milestone an issue of its own under it. They are done when time allows, or when a

@@ -1,8 +1,8 @@
 # E08-M01 · Static demo
 
 **Epic:** E08 · Web demo
-**Base tag:** v0.9.0
-**State:** approved, paused on 2026-12-25 for E02-M04, no slice merged
+**Base tag:** v0.10.0
+**State:** approved, in flight; it was paused from 2026-12-25 to 2026-12-26 for E02-M04
 
 ## Goal
 
