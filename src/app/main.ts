@@ -90,8 +90,10 @@ function start(): void {
     details: openDetailsStore(home),
     graphOptions: openGraphOptionsStore(home),
   });
-  // No spelling dictionary, which Electron would otherwise ask a server for. Before
-  // the first window: the window's own `spellcheck: false` does not stop the request.
+  // The languages are emptied before the first window, so that no spelling
+  // dictionary is requested over the network. Measured by E02-M04-S01 on 2026-12-25
+  // on Linux, a local listener set as the application's proxy: no connection to a
+  // dictionary host.
   session.defaultSession.setSpellCheckerLanguages([]);
   openWindow(startupPath);
 
