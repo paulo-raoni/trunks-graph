@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -90,6 +90,8 @@ function demo(checkout) {
       COMMIT_URL,
     );
     node('web.js', '--snapshots', snapshots, '--out', out);
+    const page = join(out, 'index.html');
+    writeFileSync(page, readFileSync(page, 'utf8').replace('src="bridge.js"', 'src="/bridge.js"'));
     openToReaders(out);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
