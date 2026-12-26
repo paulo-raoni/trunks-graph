@@ -15,8 +15,8 @@ and any commit's details and changed files, without opening an editor.
 [![Platform](https://img.shields.io/badge/platform-Windows-111?style=flat-square)](#install)
 [![Read-only](https://img.shields.io/badge/writes%20to%20your%20repo-never-2dd4bf?style=flat-square)](#safe-by-design)
 
-[Install](#install) · [Features](#features) · [Why](#why-trunks-graph) · [Roadmap](#roadmap) ·
-[Contributing](#contributing) · [FAQ](#faq)
+[Live demo](https://paulo-raoni.github.io/trunks-graph/) · [Install](#install) · [Features](#features) ·
+[Why](#why-trunks-graph) · [Roadmap](#roadmap) · [Contributing](#contributing) · [FAQ](#faq)
 
 </div>
 
@@ -29,6 +29,9 @@ and any commit's details and changed files, without opening an editor.
 > **Status: early preview.** It works today on Windows, reading repositories without ever changing them.
 > Download the installer or the portable executable from the
 > [latest release](https://github.com/paulo-raoni/trunks-graph/releases/latest).
+>
+> Or look first: the [live demo](https://paulo-raoni.github.io/trunks-graph/) draws this repository's own
+> history in your browser, read-only.
 
 ## Why Trunks Graph?
 
@@ -140,7 +143,8 @@ The MVP (graph, branch filter, commit details) is done. Next, in order:
 - [x] Graph fidelity: styles, columns, ordering ([#1](https://github.com/paulo-raoni/trunks-graph/issues/1))
 - [x] Context menus and read-only actions ([#2](https://github.com/paulo-raoni/trunks-graph/issues/2))
 - [x] A release with both Windows builds for every version ([#134](https://github.com/paulo-raoni/trunks-graph/issues/134))
-- [ ] Web component and live demo for websites ([#20](https://github.com/paulo-raoni/trunks-graph/issues/20))
+- [x] [Live demo](https://paulo-raoni.github.io/trunks-graph/) in the browser
+- [ ] Web component for websites ([#20](https://github.com/paulo-raoni/trunks-graph/issues/20))
 - [ ] Branch, commit, tag and stash actions ([#6](https://github.com/paulo-raoni/trunks-graph/issues/6),
       [#10](https://github.com/paulo-raoni/trunks-graph/issues/10))
 - [ ] macOS and Linux builds ([#19](https://github.com/paulo-raoni/trunks-graph/issues/19))
@@ -178,9 +182,9 @@ The trade-offs, including the lighter shell that was weighed, are in
 memory and CPU budgets every change is measured against.
 
 **Can I embed the graph in a website?**
-Not yet. A versioned snapshot format and a `<git-graph>` web component are planned:
-[`docs/INTEGRATION-WEB.md`](docs/INTEGRATION-WEB.md) and
-[#20](https://github.com/paulo-raoni/trunks-graph/issues/20). A hosted mode is an open question
+Not yet as a component: `<git-graph>` is planned, in [`docs/INTEGRATION-WEB.md`](docs/INTEGRATION-WEB.md) and
+[#20](https://github.com/paulo-raoni/trunks-graph/issues/20). The snapshot format it will read exists,
+and the [live demo](https://paulo-raoni.github.io/trunks-graph/) is drawn from one. A hosted mode is an open question
 ([#21](https://github.com/paulo-raoni/trunks-graph/issues/21)).
 
 ## Licence

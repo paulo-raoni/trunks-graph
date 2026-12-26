@@ -1080,7 +1080,7 @@ task file (`AGENTS.md` §2), and its slices are written then.
 **Approved by the owner on 2026-12-21** ("aprova os dois, E01-M05 primeiro"): E01-M05, *Graph in view*, from two defects the
 owner met using v0.8.0 on a real work repository, comes first; E08-M01, *Static demo*, follows it.
 
-**Changed by the owner on 2026-12-25:** E02-M04, *Safe opening*, comes before E08-M01, which was already in flight and is
+**Changed by the owner on 2026-12-25:** E02-M04, *Safe opening*, comes before E08-M01, which was already in flight and
 was paused until E02-M04 was promoted: "Aprovo o E02-M04".
 
 **Changed by the owner on 2026-12-16:** every epic with a milestone not yet delivered has an issue on the hosted
