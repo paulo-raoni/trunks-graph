@@ -194,7 +194,7 @@ interface DetailsRequest {
     readonly target: { readonly kind: "commit"; readonly hash: string; } | { readonly kind: "uncommitted"; }
 }
 
-type DetailsResponse = import("./result").Failure | import("./result").Success<import("./commit-details").CommitDetails | import("./commit-details").UncommittedDetails>
+type DetailsResponse = import("./result").Failure | import("./result").Success<import("./commit-details").CommitDetails | import("./commit-details").UncommittedDetails | import("./commit-details").SnapshotDetails>
 
 type DetailsTarget = { readonly kind: "commit"; readonly hash: string; } | { readonly kind: "uncommitted"; }
 
@@ -564,6 +564,14 @@ interface SnapshotCommit {
     readonly w?: number
     readonly x: number
     readonly z?: number
+}
+
+interface SnapshotDetails {
+    readonly address: string | null
+    readonly author: { readonly name: string; readonly time: number; readonly offsetMinutes: number; }
+    readonly hash: string
+    readonly parents: readonly (string | null)[]
+    readonly subject: string
 }
 
 interface SnapshotRead {

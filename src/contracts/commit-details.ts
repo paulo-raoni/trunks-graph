@@ -92,11 +92,27 @@ export interface UncommittedDetails {
 }
 
 /**
+ * One commit's details as a snapshot holds them (`docs/INTEGRATION-WEB.md` §2),
+ * which the browser build answers in place of {@link CommitDetails}: a snapshot
+ * names no address, committer, changed file or message past the subject, and
+ * none of a commit outside its window.
+ */
+export interface SnapshotDetails {
+  readonly hash: string;
+  /** Its parents' full object names in order, `null` for one outside the window. */
+  readonly parents: readonly (string | null)[];
+  readonly author: Pick<DetailsPerson, 'name' | 'time' | 'offsetMinutes'>;
+  readonly subject: string;
+  /** The commit's address on its repository's host, or `null` when the snapshot gives none. */
+  readonly address: string | null;
+}
+
+/**
  * The details asked for, or why they could not be read: a hash that is not a
  * commit of the open repository is a failure, as is a request that names neither
  * a commit by its full object name nor the uncommitted changes.
  */
-export type DetailsResponse = Result<CommitDetails | UncommittedDetails>;
+export type DetailsResponse = Result<CommitDetails | UncommittedDetails | SnapshotDetails>;
 
 /** A full object name as git prints one: 40 lower-case hexadecimal digits (SHA-1) or 64 (SHA-256). */
 const OBJECT_NAME = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;

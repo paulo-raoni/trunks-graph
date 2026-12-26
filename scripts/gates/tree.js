@@ -26,6 +26,7 @@ export const GENERATED = [
   '.git',
   'node_modules',
   'dist',
+  'dist-web',
   'coverage',
   'reports',
   'test-results',

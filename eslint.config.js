@@ -60,6 +60,7 @@ export default tseslint.config(
     // hide a committed file.
     ignores: [
       'dist/',
+      'dist-web/',
       'node_modules/',
       'coverage/',
       '.stryker-tmp/',

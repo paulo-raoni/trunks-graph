@@ -3,6 +3,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { buildInto } from '../build.js';
+import { buildWebInto } from '../web.js';
 import { repositoryRoot, report } from './tree.js';
 
 /**
@@ -42,6 +43,10 @@ import { repositoryRoot, report } from './tree.js';
  *
  * It does not read `dist/`, so `gates:build`, `gates:e2e` and `npm start` keep
  * the development build they expect.
+ *
+ * The browser build (`scripts/web.js`, E08-M01-S03) is weighed the same way,
+ * without its snapshots, against the `web` entries of both files: a budget and a
+ * list of modules of its own.
  */
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -64,8 +69,13 @@ const BUILD_MODE = 'production';
  */
 const measured = join(repositoryRoot, 'reports', 'size', 'production');
 
-/** How that directory is spelled in a message: relative to the root, one way on every platform. */
-const measuredLabel = relative(repositoryRoot, measured).split('\\').join('/');
+/** Where the browser build goes, without a snapshot. */
+const measuredWeb = join(repositoryRoot, 'reports', 'size', 'web');
+
+/** How a directory is spelled in a message: relative to the root, one way on every platform. */
+function labelOf(directory) {
+  return relative(repositoryRoot, directory).split('\\').join('/');
+}
 
 /**
  * A module's identity: its path relative to the repository root, `/`-separated,
@@ -99,11 +109,13 @@ function moduleName(reportedPath) {
   return inside;
 }
 
-function byteFindings() {
+/** The files of `directory` against `budget`'s entry for each and its total. */
+function byteFindings(directory, budget) {
+  const measuredLabel = labelOf(directory);
   const found = [];
   let total = 0;
   for (const [name, allowed] of Object.entries(budget.files)) {
-    const file = join(measured, name);
+    const file = join(directory, name);
     if (!existsSync(file)) {
       found.push(
         `${measuredLabel}/${name} is budgeted at ${String(allowed)} bytes and was not built`,
@@ -118,7 +130,10 @@ function byteFindings() {
       );
     }
   }
-  for (const name of readdirSync(measured)) {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const { name } = entry;
+    // The browser build's folder of snapshots, which is empty here.
+    if (entry.isDirectory() && readdirSync(join(directory, name)).length === 0) continue;
     if (budget.files[name] === undefined) {
       found.push(`${measuredLabel}/${name} was built and is in nobody's budget`);
     }
@@ -163,10 +178,10 @@ function bundleFindings(bundle, listed) {
   return found;
 }
 
-function manifestFindings(built) {
+function manifestFindings(built, bundles) {
   const found = [];
   const names = built.map(({ name }) => name);
-  for (const name of Object.keys(manifest.bundles)) {
+  for (const name of Object.keys(bundles)) {
     if (!names.includes(name)) {
       found.push(
         `the manifest names a bundle ${name} that the build does not produce: delete its entry, or restore the bundle`,
@@ -174,7 +189,7 @@ function manifestFindings(built) {
     }
   }
   for (const bundle of built) {
-    const listed = manifest.bundles[bundle.name];
+    const listed = bundles[bundle.name];
     if (listed === undefined) {
       found.push(`${bundle.name} was built and is in nobody's manifest entry`);
       continue;
@@ -189,14 +204,21 @@ function manifestFindings(built) {
 
 async function findings() {
   let built;
+  let builtWeb;
   try {
     built = await buildInto(measured, true);
+    builtWeb = await buildWebInto(measuredWeb, []);
   } catch {
     // esbuild has written its own diagnostic at the line. Nothing this gate can
     // add to it is worth burying it under.
     return [`the ${BUILD_MODE} build failed, so there was nothing to weigh`];
   }
-  return [...byteFindings(), ...manifestFindings(built)];
+  return [
+    ...byteFindings(measured, budget),
+    ...manifestFindings(built, manifest.bundles),
+    ...byteFindings(measuredWeb, budget.web),
+    ...manifestFindings(builtWeb, manifest.web),
+  ];
 }
 
 report('size', await findings());

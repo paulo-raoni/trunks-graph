@@ -180,7 +180,9 @@ test('the page reads a commit’s details and the uncommitted changes’ over th
       first,
       second,
     ]);
-    expect(merged.ok ? merged.value.files : null).toEqual([file('side.txt', 'added', 1, 0)]);
+    expect(merged.ok && 'files' in merged.value ? merged.value.files : null).toEqual([
+      file('side.txt', 'added', 1, 0),
+    ]);
     expect((await page.evaluate(ask, { kind: 'uncommitted' })).reply).toEqual(UNCOMMITTED);
   });
 });
