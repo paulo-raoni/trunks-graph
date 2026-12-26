@@ -1,0 +1,82 @@
+/* The browser build's own rules, after renderer.css, whose colour tokens it takes. */
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+.web-header {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: baseline;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--raised);
+  gap: 4px 12px;
+}
+
+.web-header a {
+  color: inherit;
+}
+
+.web-header__snapshots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.web-header__snapshots [aria-current] {
+  font-weight: 700;
+}
+
+.web-header__status {
+  margin: 0;
+}
+
+#app {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+/* The desktop's limit, less the header above the application. */
+.graph-options__panel {
+  max-height: calc(100vh - 56px - var(--web-header-height, 0px));
+}
+
+/*
+ * Narrower than the desktop window can be, the panel would leave the window on the
+ * left of its button, so it keeps to the window's right edge, below the button.
+ */
+@media (max-width: 719px) {
+  .graph-options__panel {
+    position: fixed;
+    top: auto;
+    right: 8px;
+  }
+}
+
+/*
+ * What a snapshot cannot answer is not on the page: opening, refreshing and
+ * choosing branches; the options that change what is read; the menu entries of
+ * the commit order; and the changed files with their buttons.
+ */
+.bar__open,
+.bar__refresh,
+#bar-branches-label,
+.branches,
+.graph-options__read,
+label[for='bar-graph-uncommitted-changes'],
+#bar-graph-uncommitted-changes,
+.graph-options__menu,
+.graph__menu .files__menu-heading,
+.graph__menu .files__menu-heading ~ .files__menu-item,
+.details__files,
+.details__tool {
+  display: none;
+}
+
+/* The files pane's column goes with it. */
+.details {
+  grid-template-columns: var(--graph-width, 100px) minmax(0, 1fr) 32px;
+}

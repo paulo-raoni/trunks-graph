@@ -238,6 +238,7 @@ export type {
   DetailsResponse,
   DetailsTarget,
   FileStatus,
+  SnapshotDetails,
   UncommittedDetails,
 } from './commit-details';
 

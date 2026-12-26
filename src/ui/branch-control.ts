@@ -124,7 +124,7 @@ function buildParts(): Parts {
   const { popup, filter, list } = buildPopup();
   const picker = element('div', 'branches');
   picker.append(box, popup);
-  const remotesLabel = element('label', 'bar__label');
+  const remotesLabel = element('label', 'bar__label graph-options__read');
   const remotes = document.createElement('input');
   remotes.type = 'checkbox';
   // In neither state until the first page says what is kept (`open` in `./renderer.ts`).
