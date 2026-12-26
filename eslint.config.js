@@ -138,6 +138,7 @@ export default tseslint.config(
       'vitest.fixtures.config.js',
       'vitest.perf.config.js',
       'playwright.config.js',
+      'playwright.web.config.js',
       'commitlint.config.js',
     ],
     rules: { 'no-restricted-syntax': 'off' },

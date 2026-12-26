@@ -7,15 +7,18 @@
 # jobs nested inside it — so a second file is a second row for the same commit
 # and an orphan.
 #
-# Every job calls a `gates:*` script from package.json, or `npm run release` for
-# the two release jobs, and never its own inlined command, so that what runs here
-# is what an executor ran in its worktree (ADR-0003 decision 1). A gate that
-# exists only here could not be run before the work was merged, which is the
-# wrong moment to find out.
+# Every gate a job runs is a `gates:*` script from package.json, never its own
+# inlined command, so that what runs here is what an executor ran in its worktree
+# (ADR-0003 decision 1). A gate that exists only here could not be run before the
+# work was merged, which is the wrong moment to find out. The rest a job calls:
+# `npm run release` and `scripts/release.js` for the release, `npm run demo` and
+# the pinned Playwright's browser installation for the demo, `gh release create`
+# for the publication, and the actions.
 name: ci
 
-# Every job runs on every trigger but a version tag (`AGENTS.md` §11, *Where
-# evidence comes from*). A push to a lane branch (`<type>/<lane scope>[-<slug>]`,
+# Every job but two runs on every trigger but a version tag (`AGENTS.md` §11,
+# *Where evidence comes from*): `publish` runs only for a publication, and
+# `deploy` only on a push of `main`. A push to a lane branch (`<type>/<lane scope>[-<slug>]`,
 # `AGENTS.md` §5, whose types are listed here), to a probe branch of one
 # (`<lane branch>--probe-<n>`,
 # which the same globs match) or to a `review/` branch runs the heavy gates on
@@ -458,10 +461,44 @@ jobs:
           TAG: ${{ needs.package.outputs.tag }}
           VERSION: ${{ needs.package.outputs.version }}
 
-  # The single required check. It needs every other job, so branch protection has
-  # one entry and a pull request shows one line that expands into everything that
-  # produced it (ADR-0003 decision 6). `always()` is what lets it observe a
-  # failure rather than being skipped by it.
+  # The web demo (E08-M01-S04): built from this repository's own history, run as
+  # it is in three engines, and uploaded as the Pages artifact, so that what
+  # `deploy` publishes is the folder that was tested. It needs `build` only so
+  # that a version tag skips it with the rest. `fetch-depth: 0` because the demo
+  # is that history and its tags, and refuses a shallow checkout.
+  demo:
+    name: demo
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run demo
+      - run: npm exec -- playwright install --with-deps chromium firefox webkit
+      - run: npm run gates:demo
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-web/
+          retention-days: 3
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-demo
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 3
+
+  # The single required check. It needs every other job but `deploy`, which comes
+  # after it, so branch protection has one entry and a pull request shows one line
+  # that expands into everything that produced it (ADR-0003 decision 6).
+  # `always()` is what lets it observe a failure rather than being skipped by it.
   gate:
     name: gate
     if: ${{ always() && !((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || (github.event_name == 'workflow_dispatch' && inputs.tag != '')) }}
@@ -476,6 +513,7 @@ jobs:
       - perf
       - size
       - package
+      - demo
     runs-on: ubuntu-latest
     steps:
       - name: Report what every job did
@@ -485,3 +523,24 @@ jobs:
         run: |
           echo "At least one gate did not succeed."
           exit 1
+
+  # The publication of the demo on GitHub Pages (E08-M01-S04), on a push of
+  # `main` and on nothing else, after `gate`: a page changes only when every gate
+  # of its run is green. `gate` does not need it, because a skipped job would fail
+  # `gate` on every other run. It checks nothing out and publishes the artifact
+  # `demo` uploaded. The repository's `github-pages` environment takes deployments
+  # from `main` only.
+  deploy:
+    name: deploy
+    needs: [gate, demo]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
