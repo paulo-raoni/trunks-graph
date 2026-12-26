@@ -22,16 +22,17 @@ export const PARSING_CONFIGURATION: readonly string[] = [
  * Configuration overridden for every invocation so that reading a repository runs
  * no program it names and contacts no address it names (E02-M04-S01):
  *
- * - `core.fsmonitor=`, the empty value, so that no file-system monitor is run. The
- *   value `false` is not used, because git 2.30.2 runs a program of that name;
+ * - `core.fsmonitor=`, the empty value, so that no file-system monitor is run on
+ *   any git from the floor up; `false` is not a substitute;
  * - `safe.bareRepository=explicit`: a folder inside a working tree that is shaped
  *   as a bare repository is not opened as one. Git before 2.38 does not know it;
  * - `lfs.url=invalid`: the address git-lfs would take from a committed
  *   `.lfsconfig` is replaced by one it cannot reach. Not `none:`, which git-lfs
  *   reads as an ssh host;
- * - `core.hooksPath`, the null device, so that no hook of the repository's hooks
- *   folder is run: the diff tool's `difftool --dir-diff` ran a `post-index-change`
- *   one. A diff tool, and any git it starts, inherits it with the rest.
+ * - `core.hooksPath`: the null device is given as the hooks path, so that no hook
+ *   in a repository's hooks folder runs, for any read and for a diff tool the
+ *   application starts (the directory diff's case is in `./git-reading.spec.ts`).
+ *   A diff tool, and any git it starts, inherits it with the rest.
  */
 export const SAFE_CONFIGURATION: readonly string[] = [
   '-c',

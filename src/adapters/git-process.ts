@@ -58,8 +58,8 @@ const REDIRECTING = [
  * contacts a network or waits for a person (E02-M04-S01).
  *
  * - `GIT_ALLOW_PROTOCOL=_` allows no transport. The value is a name no protocol
- *   has: on a git that does not know `GIT_NO_LAZY_FETCH`, the empty string and
- *   `none` were both got round through an alias, and `_` was not.
+ *   has; do not replace it by the empty string or `none`, which are not equivalent
+ *   on every git.
  * - `GIT_NO_LAZY_FETCH=1`: a missing object of a partial clone is not fetched.
  *   What needs it fails with git's own message.
  * - `GIT_TERMINAL_PROMPT=0`: git asks nothing on a terminal.
