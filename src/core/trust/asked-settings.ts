@@ -95,7 +95,8 @@ function isAsked({ key, value }: ListedSetting, ownWorktree: boolean): boolean {
   if (LFS_FILTER.test(key) && LFS_INSTALLS.includes(value)) {
     return false;
   }
-  if (isInclude(key) && value !== null && isExpandedByGit(value)) {
+  // A key with no value becomes the text `null`, which git has nothing to expand in.
+  if (isInclude(key) && isExpandedByGit(String(value))) {
     return true;
   }
   if (key === 'core.worktree' && ownWorktree) {
