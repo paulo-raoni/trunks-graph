@@ -83,6 +83,7 @@
       "src/adapters/git-process.ts",
       "src/adapters/git-repository-reader.ts",
       "src/adapters/git-settings.ts",
+      "src/adapters/git-stable-path.ts",
       "src/adapters/git-tag-details.ts",
       "src/adapters/git-trust.ts",
       "src/adapters/text-encoding.ts",

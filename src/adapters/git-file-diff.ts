@@ -27,6 +27,7 @@ import {
   objectTypeArgs,
 } from './git-commands';
 import { runGit } from './git-process';
+import { placePrinted } from './git-stable-path';
 import { createTextConverter } from './text-encoding';
 import { readUntracked } from './untracked-file';
 
@@ -113,7 +114,12 @@ async function readPlace(
   if (!outcome.ok) {
     return outcome;
   }
-  return { ok: true, value: diffPlaceOf(Buffer.concat(chunks).toString('utf8')) };
+  const place = placePrinted(repositoryPath, Buffer.concat(chunks));
+  if (!place.ok) {
+    return place;
+  }
+  const { top, names } = place.value;
+  return { ok: true, value: { ...diffPlaceOf(['.', ...names].join('\n')), top } };
 }
 
 /**

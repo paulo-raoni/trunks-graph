@@ -109,6 +109,10 @@ const FIRST_DOCUMENTED: ReadonlyMap<string, readonly [number, number]> = new Map
   ['--list', [1, 6]],
   ['--worktree', [2, 20]],
   ['--git-path', [2, 5]],
+  // Read by E02-M04-S01 the same way, 2026-12-26, from Documentation/git-config.txt of git/git at release
+  // tags: `--show-origin` is named at v2.8.0 and not at v2.7.6, and `--file` is present at v1.6.0.
+  ['--show-origin', [2, 8]],
+  ['--file', [1, 6]],
 ]);
 
 /** The requirement `docs/SETUP.md` states. */
@@ -134,6 +138,9 @@ function optionsOf(args: readonly string[]): string[] {
     }
     if (word.startsWith('--output=')) {
       return ['--output'];
+    }
+    if (word.startsWith('--file=')) {
+      return ['--file'];
     }
     return [/^-U\d+$/.test(word) ? '-U<number>' : word.startsWith('--format=') ? '--format' : word];
   });
@@ -205,6 +212,7 @@ async function filesOf(revision: string): Promise<CommitDetails['files']> {
 const SETTINGS_LISTS = [
   settingsArgs('repository', '--local'),
   settingsArgs('repository', '--worktree'),
+  settingsArgs('repository', '--file=a'),
   worktreeSettingsFileArgs('repository'),
 ];
 

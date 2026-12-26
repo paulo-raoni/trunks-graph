@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
@@ -231,15 +231,48 @@ test('an ordinary repository, a clone, a submodule, a linked worktree and git lf
   ]) {
     git(large, 'config', `filter.lfs.${String(key)}`, String(value));
   }
+  const others = [join(holder, 'module'), linked, large, ...otherOrdinaryRepositories(origin)];
+  for (const repository of [clone, join(holder, 'module')]) {
+    mkdirSync(join(repository, 'sub'));
+    others.push(join(repository, 'sub'));
+  }
   await launched(made, clone, async (application, page) => {
     await expectShown(page, clone, 'commit 3');
-    for (const repository of [join(holder, 'module'), linked, large]) {
+    for (const repository of others) {
       await choose(application, page, repository);
       await expectShown(page, repository, 'commit 3');
     }
     expect(await boxesAsked(application)).toBe(0);
   });
 });
+
+/**
+ * Repositories with ordinary includes, a `.git` kept apart, and, where links can be
+ * made, a `.git` and a `config` that are links.
+ */
+function otherOrdinaryRepositories(origin: string): string[] {
+  const including = ownFixture('including', 'linear', 3);
+  const absolute = join(made.folder, 'ordinary.gitconfig');
+  for (const file of [absolute, join(including, '.git', 'more')]) {
+    git(made.folder, 'config', '--file', file, 'user.name', 'b');
+  }
+  git(including, 'config', 'include.path', 'more');
+  git(including, 'config', '--add', 'include.path', absolute.replaceAll('\\', '/'));
+  git(including, 'config', 'includeIf.gitdir:**.path', 'more');
+  git(including, 'config', 'includeIf.onbranch:main.path', 'more');
+  const separate = ownFixture('separate', 'linear', 3);
+  git(separate, 'init', '--quiet', `--separate-git-dir=${join(made.folder, 'the-store')}`);
+  if (process.platform === 'win32') {
+    return [including, separate];
+  }
+  const moved = ownFixture('git-elsewhere', 'linear', 3);
+  renameSync(join(moved, '.git'), join(made.folder, 'elsewhere.git'));
+  symlinkSync(join(made.folder, 'elsewhere.git'), join(moved, '.git'));
+  const borrower = ownFixture('config-borrower', 'linear', 3);
+  rmSync(join(borrower, '.git', 'config'));
+  symlinkSync(join(origin, '.git', 'config'), join(borrower, '.git', 'config'));
+  return [including, separate, moved, borrower];
+}
 
 test('no spell-checker language is set when the first window is made', async () => {
   await launched(made, null, async (application) => {

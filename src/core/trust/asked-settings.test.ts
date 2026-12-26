@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { askedSettings, readsWorktreeSettings } from './asked-settings';
+import {
+  askedSettings,
+  isConditionalInclude,
+  isExpandedByGit,
+  isInclude,
+  readsWorktreeSettings,
+} from './asked-settings';
 import type { ListedSetting } from './asked-settings';
 
 /** A name between a section and a key that holds everything such a name may. */
@@ -171,6 +177,45 @@ describe('core.worktree', () => {
   it('is asked about otherwise, and the flag excuses no other key', () => {
     expect(asks('core.worktree', '../x', false)).toBe(true);
     expect(asks('core.excludesfile', '../x', true)).toBe(true);
+  });
+});
+
+describe('an include', () => {
+  const unconditional = 'include.path';
+  const conditional = ['includeif.gitdir:/x/.path', 'includeif.onbranch:a\rb.path'];
+  const neither = [
+    'includes.path',
+    'include.paths',
+    'ainclude.path',
+    'include.x',
+    'includeif.path',
+    'x.include.path',
+  ];
+
+  it.each([unconditional, ...conditional])('is told from %j', (key) => {
+    expect(isInclude(key)).toBe(true);
+    expect(isConditionalInclude(key)).toBe(key !== unconditional);
+  });
+
+  it.each(neither)('is not %j', (key) => {
+    expect([isInclude(key), isConditionalInclude(key)]).toEqual([false, false]);
+  });
+
+  const expanded = ['~name/x', '~name', '~', '%(prefix)/x', '%x'];
+  const written = ['x', '../x', '/x', '~/x', 'a~b', 'a%b', ''];
+
+  it.each(expanded)('asks where only git can expand %j', (value) => {
+    expect(isExpandedByGit(value)).toBe(true);
+    for (const key of [unconditional, ...conditional]) {
+      expect(askedSettings([{ key, value }], true)).toHaveLength(1);
+    }
+    expect(askedSettings([{ key: 'user.name', value }], true)).toEqual([]);
+  });
+
+  it.each(written)('is quiet about the path %j, and about none', (value) => {
+    expect(isExpandedByGit(value)).toBe(false);
+    expect(askedSettings([{ key: unconditional, value }], true)).toEqual([]);
+    expect(askedSettings([{ key: unconditional, value: null }], true)).toEqual([]);
   });
 });
 

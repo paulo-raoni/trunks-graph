@@ -1,12 +1,27 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { digestOf, settingsText } from './git-trust';
+import { createGitRepositoryReader } from './git-repository-reader';
+import { pageOutcome, quiet, scratch } from './git-reading.spec-support';
+import type { Scratch } from './git-reading.spec-support';
+import { checkedReader, digestOf, settingsText } from './git-trust';
 
 /**
  * The text a refusal carries, which is what the person is shown and what an
  * answer is kept for (E02-M04-S01): one line a setting, and one-to-one with the
  * list.
  */
+
+const reader = checkedReader(createGitRepositoryReader(), () => undefined);
+
+let made: Scratch;
+
+beforeAll(() => {
+  made = scratch();
+});
+
+afterAll(() => {
+  made.remove();
+});
 
 describe('what the person is shown', () => {
   /** `text` as the bytes git would print it, one character a byte. */
@@ -43,5 +58,21 @@ describe('what the person is shown', () => {
   it('is kept as the digest of the whole of it', () => {
     expect(digestOf('a')).toBe('ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb');
     expect(digestOf('a\n')).not.toBe(digestOf('a'));
+  });
+});
+
+describe('an include written for git to expand', () => {
+  it.each(['%(prefix)/none', '~nobody-of-this-name/none'])('is asked about: %s', async (value) => {
+    const [where] = quiet(made, `expanded-${String(value.length)}`);
+    made.git(where, 'config', 'includeIf.onbranch:none.path', value);
+    expect(await pageOutcome(reader, where)).toBe(`includeif.onbranch:none.path = ${value}`);
+  });
+});
+
+describe('a value that holds a line feed', () => {
+  it('is reported whole', async () => {
+    const [where] = quiet(made, 'two-lines');
+    made.git(where, 'config', 'diff.tool', 'one\ntwo = three');
+    expect(await pageOutcome(reader, where)).toBe('diff.tool = one\\u{a}two = three');
   });
 });

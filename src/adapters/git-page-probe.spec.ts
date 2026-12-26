@@ -10,6 +10,7 @@ import type { Result } from '../contracts/index';
 import type { RepositoryPage } from '../ports/index';
 
 import { ensureFixtures, fixtureAt } from './fixtures.spec-support';
+import { readGitPage } from './git-page';
 import { endedBy } from './git-process';
 import { createGitRepositoryReader } from './git-repository-reader';
 
@@ -86,4 +87,19 @@ describe('readPage, and when it asks whether the path is a repository', () => {
     );
     expect(outcome).toMatchObject({ ok: false, kind: FailureKind.Cancelled });
   });
+
+  // A script that removes itself: the read that runs it fails, and the probe finds no git.
+  if (process.platform !== 'win32') {
+    it('keeps that git is missing, when the probe finds it gone', async () => {
+      const scratch = mkdtempSync(join(tmpdir(), 'page-gone-'));
+      const git = join(scratch, 'git');
+      writeFileSync(git, '#!/bin/sh\nrm "$0"\nexit 1\n', { mode: 0o755 });
+      try {
+        const outcome = await readGitPage(git, { repositoryPath: scratch, pageSize: 10 });
+        expect(outcome).toMatchObject({ ok: false, kind: FailureKind.GitMissing });
+      } finally {
+        rmSync(scratch, { recursive: true, force: true });
+      }
+    });
+  }
 });
