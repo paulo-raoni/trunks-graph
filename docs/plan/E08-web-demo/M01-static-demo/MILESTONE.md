@@ -2,7 +2,7 @@
 
 **Epic:** E08 · Web demo
 **Base tag:** v0.9.0
-**State:** approved, in flight
+**State:** approved, paused on 2026-12-25 for E02-M04, no slice merged
 
 ## Goal
 

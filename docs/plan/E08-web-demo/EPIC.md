@@ -41,7 +41,7 @@ static files.
 
 | ID | title | state |
 | --- | --- | --- |
-| E08-M01 | Static demo | in flight |
+| E08-M01 | Static demo | paused for E02-M04 |
 
 Outcomes are in `docs/PLAN.md` §2.
 

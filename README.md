@@ -94,9 +94,14 @@ first 1 200 rows of a 50 000-commit test repository and found no difference.
 
 ### Safe by design
 
-This version **only reads** your repository. It runs read-only git commands and never writes, so you can open
-it on any work in progress without risk. Write actions (checkout, merge, rebase and the rest) come in later
-milestones, behind menus and confirmation dialogs.
+This version **only reads** your repository. It runs read-only git commands and none that writes, so you can
+open it on work in progress. Write actions (checkout, merge, rebase and the rest) come in later milestones,
+behind menus and confirmation dialogs.
+
+A repository can bring settings of its own that name programs for git to run. Trunks Graph switches off the
+ones git has a switch for, and contacts no network to read a repository. For the others it **asks you once**,
+showing the settings, and runs nothing unless you choose to trust the repository. It asks again if they change.
+[What is covered, and what is given up for it](docs/plan/E02-repositories-and-application-shell/M04-safe-opening/S01-safe-opening.md).
 
 ## Install
 
