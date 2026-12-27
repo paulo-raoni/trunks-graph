@@ -3,15 +3,17 @@ import type { GraphPage } from '../contracts/index';
 
 /** The text of the file: the snapshot of a page, with no address for an author. */
 
-/** An author's name that is itself an e-mail address. */
-const ADDRESS = /^[^\s@]+@[^\s@]+$/;
+/**
+ * What follows the name of the mailbox in an address: from an `@` inside a run to
+ * the run's end. White space and `<>()[]{},;:"` end a run. It looks behind the
+ * `@` and does not match what is before it, so a long run without one stays cheap.
+ */
+const FROM_AT_SIGN = /(?<=[^\s<>()[\]{},;:"@])@[^\s<>()[\]{},;:"]+/g;
 
-/** `page` with such a name cut at its `@`, because a snapshot holds no address. */
+/** `page` with every address in an author's name cut to the part before its `@`. */
 function withoutAddresses(page: GraphPage): GraphPage {
   const { people } = page.commits;
-  const names = people.names.map((name) =>
-    ADDRESS.test(name) ? name.slice(0, name.indexOf('@')) : name,
-  );
+  const names = people.names.map((name) => name.replace(FROM_AT_SIGN, ''));
   return { ...page, commits: { ...page.commits, people: { ...people, names } } };
 }
 

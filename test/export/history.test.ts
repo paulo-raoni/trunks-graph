@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import { fixtureAt } from '../../src/adapters/fixtures.spec-support';
 
@@ -12,6 +12,7 @@ import {
   folder,
   git,
   run,
+  type Written,
 } from './support';
 
 /** What a snapshot holds, read back and compared with git on the same repository. */
@@ -90,17 +91,44 @@ describe('a selection of branches', () => {
   );
 });
 
-describe('an author’s name that is an e-mail address', () => {
-  it('is written as the part before the @', () => {
+describe('an author’s name that holds an e-mail address', () => {
+  /** The name git records, and the name the file holds. */
+  const NAMES: [string, string][] = [
+    ['ada@corp.invalid', 'ada'],
+    ['Ada (ada@corp.invalid)', 'Ada (ada)'],
+    ['ada@corp.invalid Ada', 'ada Ada'],
+    ['a@b@c', 'a'],
+    ['Ada @ Corp', 'Ada @ Corp'],
+    ['@ada', '@ada'],
+    ['@ada@corp.invalid', '@ada'],
+    ['ada@corp.invalid, bob@corp.invalid', 'ada, bob'],
+  ];
+
+  let written: Written;
+  let recorded: string[];
+
+  beforeAll(() => {
     const repository = folder();
     git(repository, ['init', '--quiet', '--initial-branch=main']);
-    git(repository, ['commit', '--quiet', '--allow-empty', '-m', 'one'], {
-      GIT_AUTHOR_NAME: 'someone@example.invalid',
-      GIT_AUTHOR_EMAIL: 'someone@example.invalid',
-    });
-    git(repository, ['commit', '--quiet', '--allow-empty', '-m', 'two']);
-    const written = exportOf(repository);
-    expect(written.json.authors).toEqual(['Fixture Author', 'someone']);
-    expect(written.text).not.toContain('example.invalid');
+    for (const [name] of NAMES) {
+      git(repository, ['commit', '--quiet', '--allow-empty', '-m', name.replaceAll('@', 'at')], {
+        GIT_AUTHOR_NAME: name,
+        GIT_AUTHOR_EMAIL: 'someone@corp.invalid',
+      });
+    }
+    recorded = git(repository, ['log', '--reverse', '--format=%an']).trimEnd().split('\n');
+    written = exportOf(repository);
+  });
+
+  it.each(NAMES)('%s is written as %s', (name, expected) => {
+    expect(recorded).toContain(name);
+    const commit = written.json.commits.find(({ s }) => s === name.replaceAll('@', 'at'));
+    expect(written.json.authors[commit?.a ?? -1]).toBe(expected);
+  });
+
+  it('leaves no domain in the file, and one entry for two names that became one', () => {
+    expect(written.text).not.toContain('@corp.invalid');
+    expect(new Set(written.json.authors).size).toBe(written.json.authors.length);
+    expect(written.json.authors.filter((author) => author === '@ada')).toHaveLength(1);
   });
 });
