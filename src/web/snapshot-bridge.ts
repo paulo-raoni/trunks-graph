@@ -8,6 +8,7 @@ import type {
   DetailsLayout,
   Failure,
   GitGraphicalBridge,
+  GraphOptions,
   MenuActionKey,
   SnapshotRead,
 } from '../contracts/index';
@@ -31,6 +32,8 @@ export interface SnapshotHost {
   /** The names of the snapshots the build shipped, the first the default. */
   readonly names: readonly string[];
   readonly fetch: FetchSnapshot;
+  /** Whether the page was narrower than a desktop window can be when it loaded. */
+  readonly narrowPage: boolean;
   /** The browser's clipboard, which a browser may not give. */
   readonly clipboard: { readonly writeText: (text: string) => Promise<void> } | undefined;
   /** Say a text in the page's header, or nothing with an empty one. */
@@ -49,6 +52,17 @@ export const HIDDEN_ENTRIES: readonly MenuActionKey[] = [
   'tag:view-tag-details',
   'tag:create-archive',
 ];
+
+/**
+ * What a narrow page starts with, so that its columns can be read: no Author and
+ * Commit, and a Date that is the day alone, in a column the widest one fits.
+ */
+const NARROW_OPTIONS = {
+  authorColumn: false,
+  commitColumn: false,
+  dateFormat: 'date',
+  dateWidth: 112,
+} as const;
 
 /** A reply that succeeded. */
 interface Done<T> {
@@ -80,11 +94,15 @@ interface Kept {
   readonly layout: () => DetailsLayout;
 }
 
-function choices(): Kept {
+function choices(narrowPage: boolean): Kept {
   let theme: ThemeChoice = ThemeChoice.System;
   let details = DEFAULT_DETAILS_OPTIONS;
   let layout = DEFAULT_DETAILS_LAYOUT;
-  let graph = { ...DEFAULT_GRAPH_OPTIONS, hiddenMenuActions: HIDDEN_ENTRIES };
+  let graph: GraphOptions = {
+    ...DEFAULT_GRAPH_OPTIONS,
+    ...(narrowPage ? NARROW_OPTIONS : {}),
+    hiddenMenuActions: HIDDEN_ENTRIES,
+  };
   const members: Choices = {
     themeChoice: () => answered({ choice: theme }),
     chooseTheme: (request) => answered({ choice: (theme = request.choice) }),
@@ -128,7 +146,7 @@ function opening(host: SnapshotHost, layout: () => DetailsLayout): Open {
 }
 
 export function createSnapshotBridge(host: SnapshotHost): GitGraphicalBridge {
-  const chosen = choices();
+  const chosen = choices(host.narrowPage);
   const unanswered = (): Promise<Failure> =>
     Promise.resolve(refused('This demo draws a snapshot and cannot do that.'));
   return {

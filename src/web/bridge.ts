@@ -22,6 +22,8 @@ function start(): void {
     value: createSnapshotBridge({
       names,
       fetch: (address) => window.fetch(address),
+      // The same limit as `./web.css`, read once: a page turned later keeps its options.
+      narrowPage: window.matchMedia('(max-width: 719px)').matches,
       // Absent outside a secure context, whatever the DOM's types say.
       clipboard: window.navigator.clipboard,
       say: header.say,
