@@ -16,9 +16,10 @@ static files.
 
 `docs/INTEGRATION-WEB.md` §2, §3, §5 and §7.1:
 
-- **Snapshot schema version 1**: the JSON a snapshot is, written and read by one module, deterministic, with no e-mail
-  address, no file content and nothing from the working tree or the stash. The lane layout in it is the one the
-  desktop application's layout engine computes, and the encoding of `edges` is frozen when schema version 1 is.
+- **Snapshot schema version 1**: the JSON a snapshot is, written and read by one module, deterministic, without
+  git's e-mail fields (the limits are in `docs/INTEGRATION-WEB.md` §2), with no file content and nothing from the
+  working tree or the stash. The lane layout in it is the one the desktop application's layout engine computes, and the
+  encoding of `edges` is frozen when schema version 1 is.
 - **The exporter**: a command-line tool that writes a snapshot from a local clone, reading it through the git command
   line and touching no network.
 - **The demo app**: the renderer built for a browser, read-only, over one or more snapshots, shipped with a snapshot of
@@ -31,9 +32,8 @@ static files.
 - Any live mode, in which a server reads a repository a visitor names (issue #21, `docs/INTEGRATION-WEB.md` §7.2).
 - Any deploy to the owner's own server. Serving the same files there is the owner's step (`docs/INTEGRATION-WEB.md`
   §5).
-- Publishing the exporter to the npm registry. `docs/INTEGRATION-WEB.md` §3 shows it run through `npx`, which needs a
-  published package; `package.json` reads `"private": true` today. Until the owner decides to publish, the exporter
-  runs from a checkout of this repository.
+- Publishing the exporter to the npm registry. Until the owner decides to publish, the exporter runs from a
+  checkout of this repository, as `docs/INTEGRATION-WEB.md` §3 shows; `package.json` reads `"private": true`.
 - Every write action, and every view the snapshot holds no data for: the changed files of a commit, a file's diff,
   the working tree and the stashes.
 

@@ -24,13 +24,17 @@ the application working and points to this repository for the download, with no 
 | ID | title | wave | outcome |
 | --- | --- | --- | --- |
 | S01 | snapshot schema version 1 | 1 | One module in `src/contracts/` writes a page as a schema-version-1 snapshot and reads a snapshot back as the page the renderer draws; a page read back is identical to the page written, and the bytes are the same for the same input. |
-| S02 | the exporter | 2 | A command run from a checkout writes a snapshot of a local clone: the newest 1000 commits by default, laid out by the desktop application's layout engine, deterministic, with no e-mail address; its size for the default window is measured against the consumer's target of about 300 KB. |
+| S02 | the exporter | 2 | A command run from a checkout writes a snapshot of a local clone: the newest 1000 commits by default, laid out by the desktop application's layout engine, deterministic, without git's e-mail fields, within the limits of `docs/INTEGRATION-WEB.md` §2; its size for the default window is measured against the consumer's target of about 300 KB. |
 | S03 | the browser build | 2 | The renderer built for a browser over a snapshot-backed bridge: it opens a snapshot named in its address or chosen from a list, draws it, opens a commit's details, and offers no write action and no view the snapshot cannot answer. |
 | S04 | the published demo | 3 | Continuous integration builds the demo with a snapshot of this repository and deploys it to GitHub Pages from `main`; an end-to-end case loads the built folder in a browser with every other host refused. |
+| S05 | the demo on a phone | 4 | On a page narrower than the desktop window can be, the demo starts without the Author and Commit columns and with the date alone, so that Description and Date can be read, and the options panel stays inside a page 320 pixels wide; the desktop application does not change. |
 
 Scope and boundary of each slice live **only** in its task file (`AGENTS.md` §3). S02 and S03 run in one wave only if
 their task files come out file-disjoint, `package.json` and the build script included (`AGENTS.md` §5); otherwise S03
 runs after S02.
+
+S05 was added on 2026-12-27, after review round 01, whose finding C-04 it takes. It runs beside the fix lane of that
+round, with which it shares no path, and a second review round reads both (`AGENTS.md` §5 and §7).
 
 **The orchestrator's choices, for the owner to overrule:**
 
