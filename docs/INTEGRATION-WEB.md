@@ -75,8 +75,11 @@ The snapshot is UTF-8 JSON, minified by default. Its keys are short because ever
   `commits`.
 - **The layout is computed by the exporter**, with the same lane layout engine the desktop application uses. The
   component reads it and does no layout of its own.
-- **Never in a snapshot:** e-mail addresses, file contents, changed-file lists, or anything from the working tree
-  or the stash. A snapshot carries only what the page shows.
+- **Never in a snapshot:** the e-mail fields git records for an author and a committer, file contents, changed-file
+  lists, or anything from the working tree or the stash. A snapshot carries only what the page shows. In an author's
+  name, a word with an `@` inside it is cut to the part before the `@`; an address spelled another way (with spaces
+  around the `@`, a quoted part before it or a bracketed one after it) is not recognised. A subject, a reference's name
+  and the repository's name are written as they are, so one that spells an address puts it in the file.
 - **Deterministic:** the same repository state and the same options produce the same bytes, so that regenerating a
   snapshot gives a clean diff.
 - The format is frozen when schema version 1 is released, at the promotion of E08-M01. Before then this section may

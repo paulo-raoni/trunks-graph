@@ -37,8 +37,11 @@ were left out, and the bytes. A failure says why on standard error, exits non-ze
 - **A branch whose name holds a comma cannot be given** to `--branches`.
 - A local branch wins over a remote one of the same name. A name that is neither is an error, a tag's included.
 - Stashes and the working tree are never in the file.
-- An author's name that is itself an e-mail address is written as the part before its `@`. A name that only holds
-  one among other words is written as it is, and so are subjects and reference names.
+- The e-mail fields git records for an author and a committer are never written. In an author's name, a word with an
+  `@` inside it is cut to the part before the `@`, wherever it stands, and the rest of the name is kept; white space and
+  `<>()[]{},;:"` end a word. An address spelled another way (with spaces around the `@`, a quoted part before it or a
+  bracketed one after it) is not recognised. Subjects, reference names and the repository's name are written as they
+  are, so one that spells an address puts it in the file.
 
 ## What was built
 
