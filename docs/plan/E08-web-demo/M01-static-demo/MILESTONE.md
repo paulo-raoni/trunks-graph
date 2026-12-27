@@ -2,7 +2,7 @@
 
 **Epic:** E08 · Web demo
 **Base tag:** v0.10.0
-**State:** approved, in flight; it was paused from 2026-12-25 to 2026-12-26 for E02-M04
+**State:** delivered as v0.11.0; it was paused from 2026-12-25 to 2026-12-26 for E02-M04
 
 ## Goal
 
@@ -90,8 +90,8 @@ Filled in before promotion (`AGENTS.md` §8.5).
 
 | field | value |
 | --- | --- |
-| base tag | |
-| reviewed commit | |
-| review rounds | |
-| tasks | |
-| tag created | |
+| base tag | v0.10.0 |
+| reviewed commit | `bfbae7096c60dab7ca03d1ae25069550fe822bc2` (review round 02, `PASS`); round 01 read `046136514213bb2868188e3b773abc0afb503b78` and said `FAIL`, repaired by FIX-01 |
+| review rounds | 2; the second read FIX-01, S05 and the documents changed between the two |
+| tasks | S01, S02, S03, S04, S05, FIX-01 merged |
+| tag created | v0.11.0 |
