@@ -151,3 +151,91 @@ test('a snapshot the folder does not hold is a failure and no graph', async ({ p
   await expect(page.locator(ROWS)).toHaveCount(0);
   await expect(page.locator('.graph')).toBeHidden();
 });
+
+const HEAD = '.graph__head';
+
+/** The headings of the table's five columns, by what each says. */
+function headingOf(page: Page, column: string): Locator {
+  return page.locator(`${HEAD} .graph__heading--${column}`);
+}
+
+/** Hold the head to the columns of `shown`, and none of `hidden`. */
+async function headHolds(page: Page, shown: string[], hidden: string[]): Promise<void> {
+  await expect(page.locator(ROWS).first()).toBeVisible();
+  for (const column of shown) await expect(headingOf(page, column)).toBeVisible();
+  for (const column of hidden) await expect(headingOf(page, column)).toBeHidden();
+}
+
+const EVERY_COLUMN = ['graph', 'description', 'date', 'author', 'commit'];
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('the table leaves out Author and Commit, and the details say both', async ({
+    page,
+    site,
+  }) => {
+    const snapshot = shipped();
+    const opened = commitAt(snapshot, 1);
+    await page.goto(site.address);
+    await headHolds(page, ['graph', 'description', 'date'], ['author', 'commit']);
+    await rowOf(page, opened).locator('.row__date').tap();
+    await detailsAre(page, snapshot, opened);
+  });
+});
+
+/** The dates of the rows drawn whose text, with its padding, is wider than its cell. */
+async function cutDates(page: Page): Promise<string[]> {
+  return page.locator(`${ROWS} .row__date`).evaluateAll((elements) => {
+    interface Cell {
+      readonly textContent: string;
+      readonly getBoundingClientRect: () => { readonly width: number };
+    }
+    interface Range {
+      readonly selectNodeContents: (node: Cell) => void;
+      readonly getBoundingClientRect: () => { readonly width: number };
+    }
+    const scope = globalThis as unknown as {
+      readonly document: { readonly createRange: () => Range };
+      readonly getComputedStyle: (element: Cell) => {
+        readonly paddingLeft: string;
+        readonly paddingRight: string;
+      };
+    };
+    const cells = elements as unknown as Cell[];
+    const cut: string[] = [];
+    for (const cell of cells) {
+      const range = scope.document.createRange();
+      range.selectNodeContents(cell);
+      const style = scope.getComputedStyle(cell);
+      const needed =
+        range.getBoundingClientRect().width +
+        Number.parseFloat(style.paddingLeft) +
+        Number.parseFloat(style.paddingRight);
+      if (needed > cell.getBoundingClientRect().width) cut.push(cell.textContent);
+    }
+    return cut;
+  });
+}
+
+test('a narrow page cuts no date', async ({ page, site }) => {
+  await page.setViewportSize({ width: 600, height: 844 });
+  await page.goto(site.address);
+  await expect(page.locator(ROWS).first()).toBeVisible();
+  expect(await cutDates(page)).toEqual([]);
+});
+
+test('Author and Commit are left out under 720 pixels wide and no wider', async ({
+  page,
+  site,
+}) => {
+  await page.setViewportSize({ width: 719, height: 844 });
+  await page.goto(site.address);
+  await headHolds(page, ['graph', 'description', 'date'], ['author', 'commit']);
+  await page.setViewportSize({ width: 720, height: 844 });
+  await page.reload();
+  await headHolds(page, EVERY_COLUMN, []);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.reload();
+  await headHolds(page, EVERY_COLUMN, []);
+});

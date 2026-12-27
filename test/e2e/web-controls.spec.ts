@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { ElectronApplication, Page } from '@playwright/test';
 
 import { ROWS, served, withDemo } from './support/web-demo';
 
@@ -103,16 +103,103 @@ test('the menus hold only what a snapshot answers', async () => {
   });
 });
 
+/** Open the page in a window whose content is `width` wide, so that it loads at that width. */
+async function loadedAt(
+  application: ElectronApplication,
+  page: Page,
+  width: number,
+): Promise<void> {
+  await application.evaluate(({ BrowserWindow }, wide) => {
+    BrowserWindow.getAllWindows()[0]?.setContentSize(wide, 844);
+  }, width);
+  await page.goto('about:blank');
+  await page.goto(demo().address());
+  await expect.poll(() => page.evaluate('window.innerWidth')).toBe(width);
+  await expect(page.locator(ROWS)).toHaveCount(6);
+}
+
+/** What of the open panel is off a page `width` wide, or out of the panel. */
+async function misplaced(page: Page, width: number): Promise<string[]> {
+  return page.locator(PANEL).evaluate((panel, wide) => {
+    interface Box {
+      readonly left: number;
+      readonly right: number;
+    }
+    interface Element {
+      readonly textContent: string;
+      readonly scrollWidth: number;
+      readonly clientWidth: number;
+      readonly getBoundingClientRect: () => Box;
+      readonly checkVisibility: () => boolean;
+      readonly querySelectorAll: (selector: string) => Iterable<Element>;
+    }
+    const element = panel as unknown as Element;
+    const box = element.getBoundingClientRect();
+    const found: string[] = [];
+    if (box.left < 8 || box.right > wide - 8) {
+      found.push(`the panel, from ${String(box.left)} to ${String(box.right)}`);
+    }
+    if (element.scrollWidth > element.clientWidth) found.push('the panel scrolls sideways');
+    const held = element.querySelectorAll('label, input, select, button, .graph-options__label');
+    for (const control of held) {
+      if (!control.checkVisibility()) continue;
+      const { left, right } = control.getBoundingClientRect();
+      if (left < box.left || right > box.right) found.push(control.textContent);
+    }
+    return found;
+  }, width);
+}
+
 test("the options panel stays inside a phone's width", async () => {
   await withDemo(demo(), async ({ application, page }) => {
-    await application.evaluate(({ BrowserWindow }) => {
-      BrowserWindow.getAllWindows()[0]?.setContentSize(390, 844);
-    });
-    await page.goto(demo().address());
-    await expect.poll(() => page.evaluate('window.innerWidth')).toBe(390);
-    await page.locator('.graph-options__button').click();
-    const box = await page.locator(PANEL).boundingBox();
-    expect(box?.x).toBeGreaterThanOrEqual(0);
-    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
+    for (const width of [320, 390]) {
+      await loadedAt(application, page, width);
+      await page.locator('.graph-options__button').click();
+      await expect(page.locator(PANEL)).toBeVisible();
+      expect(await misplaced(page, width), `at ${String(width)}`).toEqual([]);
+    }
+  });
+});
+
+/** The dates of the rows drawn whose text, with its padding, is wider than its cell. */
+async function cutDates(page: Page): Promise<string[]> {
+  return page.locator(`${ROWS} .row__date`).evaluateAll((elements) => {
+    interface Cell {
+      readonly textContent: string;
+      readonly getBoundingClientRect: () => { readonly width: number };
+    }
+    interface Range {
+      readonly selectNodeContents: (node: Cell) => void;
+      readonly getBoundingClientRect: () => { readonly width: number };
+    }
+    const scope = globalThis as unknown as {
+      readonly document: { readonly createRange: () => Range };
+      readonly getComputedStyle: (element: Cell) => {
+        readonly paddingLeft: string;
+        readonly paddingRight: string;
+      };
+    };
+    const cells = elements as unknown as Cell[];
+    const cut: string[] = [];
+    for (const cell of cells) {
+      const range = scope.document.createRange();
+      range.selectNodeContents(cell);
+      const style = scope.getComputedStyle(cell);
+      const needed =
+        range.getBoundingClientRect().width +
+        Number.parseFloat(style.paddingLeft) +
+        Number.parseFloat(style.paddingRight);
+      if (needed > cell.getBoundingClientRect().width) cut.push(cell.textContent);
+    }
+    return cut;
+  });
+}
+
+test("no date is cut at a phone's width", async () => {
+  await withDemo(demo(), async ({ application, page }) => {
+    for (const width of [360, 390]) {
+      await loadedAt(application, page, width);
+      expect(await cutDates(page), `at ${String(width)}`).toEqual([]);
+    }
   });
 });

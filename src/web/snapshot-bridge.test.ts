@@ -43,6 +43,7 @@ function page(body: string = JSON.stringify(SNAPSHOT), status = 200): Page {
   const said: string[] = [];
   const host: SnapshotHost = {
     names: ['sample', 'other'],
+    narrowPage: false,
     fetch: (address) => {
       requested.push(address);
       return Promise.resolve({
@@ -182,6 +183,29 @@ describe("a person's choices", () => {
     });
     expect(await bridge.detailsOptions()).toEqual({ ok: true, value: DEFAULT_DETAILS_OPTIONS });
     expect(await bridge.themeChoice()).toEqual({ ok: true, value: { choice: 'system' } });
+  });
+
+  it('start on a narrow page with no Author or Commit, and the date alone', async () => {
+    const bridge = createSnapshotBridge({ ...page().host, narrowPage: true });
+    expect(await bridge.graphOptions()).toEqual({
+      ok: true,
+      value: {
+        ...DEFAULT_GRAPH_OPTIONS,
+        authorColumn: false,
+        commitColumn: false,
+        dateFormat: 'date',
+        dateWidth: 112,
+        hiddenMenuActions: HIDDEN_ENTRIES,
+      },
+    });
+  });
+
+  it('are kept on a narrow page, a column shown again and the time chosen back', async () => {
+    const bridge = createSnapshotBridge({ ...page().host, narrowPage: true });
+    const graph = { ...DEFAULT_GRAPH_OPTIONS, dateFormat: 'date-time', dateWidth: 140 } as const;
+    await bridge.chooseGraphOptions(graph);
+    await bridge.openRepository({ path: 'sample' });
+    expect(await bridge.graphOptions()).toEqual({ ok: true, value: graph });
   });
 
   it('apply for as long as the page', async () => {
