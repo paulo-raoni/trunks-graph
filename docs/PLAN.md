@@ -323,8 +323,8 @@ Standalone-only: the extension had the Marketplace for this.
 Standalone-only, like E07: a static web build of the viewer, from `docs/INTEGRATION-WEB.md` §2, §3, §5 and §7.1.
 The owner chose "a demo estática" on 2026-12-20 and approved the epic on 2026-12-21.
 
-- A snapshot, schema version 1, describes a window of a repository's history with its lane layout computed, with no
-  e-mail address and no file content, the same bytes for the same input. → M01
+- A snapshot, schema version 1, describes a window of a repository's history with its lane layout computed, without
+  git's e-mail fields and with no file content, the same bytes for the same input. → M01
 - An exporter writes a snapshot from a local clone, through the git command line, touching no network. → M01
 - A browser build of the viewer reads one or more snapshots in place of git, read-only, fetching nothing but its own
   files, and is published on GitHub Pages with a snapshot of this repository. → M01
@@ -1080,8 +1080,8 @@ task file (`AGENTS.md` §2), and its slices are written then.
 **Approved by the owner on 2026-12-21** ("aprova os dois, E01-M05 primeiro"): E01-M05, *Graph in view*, from two defects the
 owner met using v0.8.0 on a real work repository, comes first; E08-M01, *Static demo*, follows it.
 
-**Changed by the owner on 2026-12-25:** E02-M04, *Safe opening*, comes before E08-M01, which was already in flight and is
-paused until E02-M04 is promoted: "Aprovo o E02-M04".
+**Changed by the owner on 2026-12-25:** E02-M04, *Safe opening*, comes before E08-M01, which was already in flight and
+was paused until E02-M04 was promoted: "Aprovo o E02-M04".
 
 **Changed by the owner on 2026-12-16:** every epic with a milestone not yet delivered has an issue on the hosted
 repository, and each such milestone an issue of its own under it. They are done when time allows, or when a

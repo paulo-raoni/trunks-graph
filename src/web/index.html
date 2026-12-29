@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- The desktop page's policy, with the one request a snapshot needs: to the page's own host. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <!-- The snapshots this build ships, the first the default; scripts/web.js writes it. -->
+    <meta name="snapshots" content="" />
+    <title>Trunks Graph demo</title>
+    <link rel="icon" href="icon.png" />
+    <link rel="stylesheet" href="renderer.css" />
+    <link rel="stylesheet" href="web.css" />
+  </head>
+  <body>
+    <header class="web-header">
+      <strong>Trunks Graph</strong>
+      <span>Read-only demo, drawn from a snapshot.</span>
+      <nav class="web-header__snapshots" aria-label="Snapshots" hidden></nav>
+      <a href="https://github.com/paulo-raoni/trunks-graph">Source and download on GitHub</a>
+      <p class="web-header__status" role="status"></p>
+    </header>
+    <main id="app"></main>
+    <script src="bridge.js" defer></script>
+    <script src="renderer.js" defer></script>
+  </body>
+</html>

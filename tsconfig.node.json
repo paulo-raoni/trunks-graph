@@ -8,6 +8,7 @@
   "include": [
     "src/app/**/*.ts",
     "src/adapters/**/*.ts",
+    "src/export/**/*.ts",
     "src/preload/**/*.ts",
     "test/**/*.ts",
     "perf/**/*.ts"

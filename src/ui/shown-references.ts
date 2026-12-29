@@ -37,7 +37,7 @@ export function mountShownReferences(): ShownReferencesControl {
   let listener: (change: Partial<ShownReferences>) => void = () => undefined;
   const inputs = BOXES.map(([name, words]) => {
     const label = document.createElement('label');
-    label.className = 'bar__label';
+    label.className = 'bar__label graph-options__read';
     const input = document.createElement('input');
     input.type = 'checkbox';
     input.indeterminate = true;

@@ -220,8 +220,8 @@ build ─┬─ static      (format, lint, boundaries, types, contract, licences
 
 - `build` installs once with a cached store, builds, and publishes the artifacts every other job consumes.
   Nothing installs twice.
-- **`gate` is the single required status check.** It needs every other job, so branch protection has one
-  entry and a pull request shows one line that is green or red, expandable into everything that produced it.
+- **`gate` is the single required status check.** It needs every other job but the two publications,
+  `publish` and `deploy`, so branch protection has one entry and a pull request shows one line that is green or red, expandable into everything that produced it.
 - `concurrency` cancels superseded runs for the same branch, so the Actions list stays one row per commit
   that matters.
 - Failures upload what is needed to understand them: Playwright traces and screenshots, the Stryker HTML
@@ -232,6 +232,11 @@ build ─┬─ static      (format, lint, boundaries, types, contract, licences
   `publish` job, the only one with `contents: write`, creates the tag's release with both files. On those two
   events every other job is skipped, because the tagged commit already passed them on its way to `main`. The
   version of a published build comes from its tag; a build from source reports 0.0.0.
+- **The web demo** (E08-M01, approved by the owner on 2026-12-21): a `demo` job builds the static demo from this
+  repository's history, runs that folder in Playwright's Chromium, Firefox and WebKit (`gates:demo`, in no tier) and
+  uploads it. `gate` needs it. A `deploy` job publishes the same folder on GitHub Pages on a push of `main` only,
+  after `gate`, so every push of `main` publishes the page. `gate` does not need it, because it comes after it. It
+  is the only job with `pages: write`.
 
 **Branch protection is a repository setting.** Making `gate` a required check, and requiring it before a
 merge into `main`, is a change to the hosted repository that only the owner may authorise

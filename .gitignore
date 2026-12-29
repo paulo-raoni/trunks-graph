@@ -23,6 +23,7 @@ pnpm-debug.log*
 # --- Build output and reports ---
 dist/
 dist-ssr/
+dist-web/
 build/
 out/
 release/

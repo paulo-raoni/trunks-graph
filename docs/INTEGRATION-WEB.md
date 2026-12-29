@@ -1,16 +1,17 @@
 # Web integration contract
 
-**Status: draft, proposed 2026-11-15.** It needs two approvals before any work starts. The owner must approve the
-epic that builds it, as `AGENTS.md` §2 requires for any work outside the MVP. The first consumer, the owner's own
-website, must confirm the contract. Until both are given, nothing here is built. Tracked in issue #20. A hosted,
-live-reading mode is a separate question, tracked in issue #21, and this contract assumes none. §7, on abuse and
+**Status:** the snapshot, the exporter and the demo app (§2, §3 and §5) are approved by the owner, on 2026-12-21, and
+built by E08-M01. **The component (§4) is a draft**, proposed 2026-11-15. It needs two approvals before any work on it
+starts: the owner's, of the epic that builds it, as `AGENTS.md` §2 requires for any work outside the MVP, and that of
+the first consumer, the owner's own website, of the contract. Until both are given, it is not built. Tracked in issue
+#20. A hosted, live-reading mode is a separate question, tracked in issue #21, and this contract assumes none. §7, on abuse and
 load, was added on 2026-11-20. The same day the owner decided to keep the website's use static: snapshots and the
 demo app, presented on the website as a demo that points to this repository for download, and no live mode,
 because a live mode would load the owner's server.
 
-The requirements below are the website's answers of 2026-11-15, written down here in this project's words. This
-document has measured nothing yet. Each number in it is a **target set by the consumer**, and the slice that
-delivers each part measures it.
+The requirements below are the website's answers of 2026-11-15, written down here in this project's words. Each
+number in it is a **target set by the consumer**, and the slice that delivers each part measures it, in its slice
+document.
 
 ## 1 · What is delivered
 
@@ -74,8 +75,11 @@ The snapshot is UTF-8 JSON, minified by default. Its keys are short because ever
   `commits`.
 - **The layout is computed by the exporter**, with the same lane layout engine the desktop application uses. The
   component reads it and does no layout of its own.
-- **Never in a snapshot:** e-mail addresses, file contents, changed-file lists, or anything from the working tree
-  or the stash. A snapshot carries only what the page shows.
+- **Never in a snapshot:** the e-mail fields git records for an author and a committer, file contents, changed-file
+  lists, or anything from the working tree or the stash. A snapshot carries only what the page shows. In an author's
+  name, a word with an `@` inside it is cut to the part before the `@`; an address spelled another way (with spaces
+  around the `@`, a quoted part before it or a bracketed one after it) is not recognised. A subject, a reference's name
+  and the repository's name are written as they are, so one that spells an address puts it in the file.
 - **Deterministic:** the same repository state and the same options produce the same bytes, so that regenerating a
   snapshot gives a clean diff.
 - The format is frozen when schema version 1 is released, at the promotion of E08-M01. Before then this section may
@@ -89,14 +93,15 @@ The snapshot is UTF-8 JSON, minified by default. Its keys are short because ever
 ## 3 · Exporter
 
 ```
-npx git-graphical-standalone export <path to clone> --out <file.json>
+npm run export -- <path to clone> --out <file.json>
     [--max-commits <n>]      default 1000
     [--branches <a,b,...>]   default: every branch
     [--name <display name>] [--commit-url <template>] [--pretty]
 ```
 
 - It reads a local clone through the git command line and touches no network.
-- It runs from `npx` and adds nothing to the consumer's repository except the JSON it writes.
+- It runs from a checkout of this repository, after `npm ci`, and adds nothing to the consumer's repository except the
+  JSON it writes. Running it through `npx` needs a published package, which the owner has not decided on.
 
 ## 4 · Component
 

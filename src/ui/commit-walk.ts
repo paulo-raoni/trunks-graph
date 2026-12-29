@@ -57,11 +57,11 @@ export interface CommitWalkControl {
 /** The list Commit Order, with its label, disabled. */
 function orderList(): { label: HTMLLabelElement; select: HTMLSelectElement } {
   const label = document.createElement('label');
-  label.className = 'graph-options__label';
+  label.className = 'graph-options__label graph-options__read';
   label.htmlFor = ORDER_ID;
   label.textContent = 'Commit Order';
   const select = document.createElement('select');
-  select.className = 'graph-options__select';
+  select.className = 'graph-options__select graph-options__read';
   select.id = ORDER_ID;
   select.disabled = true;
   for (const order of COMMIT_ORDERS) {
@@ -105,7 +105,7 @@ export function mountCommitWalk(): CommitWalkControl {
   });
   const inputs = BOXES.map(([name, words]) => {
     const label = document.createElement('label');
-    label.className = 'bar__label';
+    label.className = 'bar__label graph-options__read';
     const input = document.createElement('input');
     input.type = 'checkbox';
     input.indeterminate = true;

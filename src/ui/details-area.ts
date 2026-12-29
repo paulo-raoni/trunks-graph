@@ -1,4 +1,9 @@
-import type { CommitDetails, DetailsPerson, UncommittedDetails } from '../contracts/index';
+import type {
+  CommitDetails,
+  DetailsPerson,
+  SnapshotDetails,
+  UncommittedDetails,
+} from '../contracts/index';
 
 /**
  * The area that opens under a row, and what it says (E04-M01-S09).
@@ -26,6 +31,9 @@ const UNCOMMITTED_NOTE = 'Displaying all uncommitted changes.';
 
 /** What the Parents line says for a root commit. */
 const NO_PARENTS = 'None';
+
+/** What it says for a parent a snapshot's window does not reach. */
+const OUTSIDE_SNAPSHOT = 'not in this snapshot';
 
 const DAYS = 'SunMonTueWedThuFriSat';
 const MONTHS = 'JanFebMarAprMayJunJulAugSepOctNovDec';
@@ -122,18 +130,18 @@ function sameMoment(left: DetailsPerson, right: DetailsPerson): boolean {
 /**
  * The Parents line: each full hash, comma-separated, a link where `follow` says
  * the parent is a row of the page and plain text where it is not; `None` for a
- * root commit.
+ * root commit, and {@link OUTSIDE_SNAPSHOT} for a parent with no hash.
  */
 function parentsLine(
-  parents: readonly string[],
+  parents: readonly (string | null)[],
   isRow: (hash: string) => boolean,
   follow: (hash: string) => void,
 ): HTMLElement {
   const nodes: (string | Node)[] = parents.length === 0 ? [NO_PARENTS] : [];
   for (const [at, hash] of parents.entries()) {
     nodes.push(at === 0 ? '' : ', ');
-    if (!isRow(hash)) {
-      nodes.push(hash);
+    if (hash === null || !isRow(hash)) {
+      nodes.push(hash ?? OUTSIDE_SNAPSHOT);
       continue;
     }
     const link = make('a', 'details__link');
@@ -187,6 +195,36 @@ function commitLines(
   ];
 }
 
+/**
+ * A commit as a snapshot holds it: its fields, the subject where the message
+ * goes, and its address, which opens in a new tab, when it has one.
+ */
+function snapshotLines(
+  details: SnapshotDetails,
+  isRow: (hash: string) => boolean,
+  follow: (hash: string) => void,
+): HTMLElement[] {
+  const { author, address } = details;
+  const message = make('div', 'details__message');
+  message.textContent = details.subject;
+  const lines = [
+    field('Commit:', details.hash),
+    parentsLine(details.parents, isRow, follow),
+    field('Author:', author.name),
+    field('Date:', dateText(author.time, author.offsetMinutes)),
+    message,
+  ];
+  if (address !== null) {
+    const link = make('a', 'details__link');
+    link.href = address;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = address;
+    lines.push(field('Address:', link));
+  }
+  return lines;
+}
+
 /** Say `text` in the left pane and nothing in the files pane. */
 export function writeNote(area: DetailsArea, text: string): void {
   area.info.textContent = text;
@@ -201,11 +239,14 @@ export function writeNote(area: DetailsArea, text: string): void {
  */
 export function writeDetails(
   area: DetailsArea,
-  details: CommitDetails | UncommittedDetails,
+  details: CommitDetails | UncommittedDetails | SnapshotDetails,
   isRow: (hash: string) => boolean,
   follow: (hash: string) => void,
 ): void {
-  if ('hash' in details) {
+  if ('subject' in details) {
+    area.info.replaceChildren(...snapshotLines(details, isRow, follow));
+    area.pane.clear();
+  } else if ('hash' in details) {
     area.info.replaceChildren(...commitLines(details, isRow, follow));
     area.pane.show(details.files, { kind: 'commit', hash: details.hash });
   } else {
